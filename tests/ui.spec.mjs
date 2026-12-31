@@ -1,0 +1,355 @@
+// The panels, controls and popups around the graph. They do not depend on the renderer, so they are tested with one.
+// Things are found by their text and position, not by how they are made.
+import fs from 'node:fs';
+import { test, expect } from './editor.mjs';
+
+test.beforeEach(({ renderer }) => test.skip(renderer !== 'three'));
+
+const visible = (page, text) => page.getByText(text, { exact: true }).filter({ visible: true });
+
+async function box(locator) {
+    const { x, y, width, height } = await locator.boundingBox();
+    return [x, y, width, height].map(Math.round);
+}
+
+const graphBox = (page) => box(page.locator('canvas#graph'));
+const previewBox = (page) => box(page.locator('#preview_canvas'));
+
+async function drag(page, from, to) {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 5 });
+    await page.mouse.up();
+}
+
+// The x at the right of a tab
+async function minimize(page, tab) {
+    const { x, y, width, height } = await visible(page, tab).first().boundingBox();
+    await page.mouse.click(x + width - 10, y + height / 2);
+}
+
+function row(page, panel, name) {
+    return page.locator(`${panel} li.cr`).filter({ has: page.getByText(name, { exact: true }) });
+}
+
+// Adds a node to an empty graph and selects it
+async function openWithNode(editor, type, properties = {}) {
+    await editor.open('empty_graph.json');
+    await editor.page.evaluate(({ type, properties }) => {
+        const node = LiteGraph.createNode(type);
+        node.pos = [40, 100];
+        Object.assign(node.properties, properties);
+        testGraph.add(node);
+        testGraph.findNodesByType('core/Output')[0].pos = [450, 100];
+        testGraph.list_of_graphcanvas[0].draw(true, true);
+    }, { type, properties });
+    await editor.select(type);
+}
+
+const property = (page, type, name) => page.evaluate(([type, name]) => testGraph.findNodesByType(type)[0].properties[name], [type, name]);
+
+test('the panels have their sizes', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    expect(await graphBox(page)).toEqual([332, 82, 636, 633]);
+    expect(await previewBox(page)).toEqual([6, 87, 308, 286]);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect.poll(() => graphBox(page)).toEqual([412, 82, 876, 813]);
+    await expect.poll(() => previewBox(page)).toEqual([6, 87, 388, 376]);
+});
+
+test('the borders between panels can be dragged', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await drag(page, [323, 500], [423, 500]);
+    await expect.poll(() => graphBox(page)).toEqual([431, 82, 537, 633]);
+    await expect.poll(async () => (await previewBox(page))[2]).toBe(407);
+    await drag(page, [976, 500], [876, 500]);
+    await expect.poll(() => graphBox(page)).toEqual([431, 82, 437, 633]);
+    const [, , , height] = await previewBox(page);
+    await drag(page, [200, 382], [200, 482]);
+    await expect.poll(async () => (await previewBox(page))[3] - height).toBeGreaterThan(97);
+    // the graph keeps a minimum size
+    await drag(page, [422, 500], [1200, 500]);
+    await expect.poll(async () => (await graphBox(page))[2]).toBeLessThan(15);
+});
+
+test('a panel can be minimized and restored', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await minimize(page, 'Preview');
+    await expect(page.locator('#preview_canvas')).toBeHidden();
+    const [x, y, width, height] = await box(visible(page, 'Preview')); // turned on its side
+    expect(x < 30 && width < height, `[${[x, y, width, height]}]`).toBe(true);
+    expect((await box(visible(page, 'Node Details')))[1]).toBeLessThan(80);
+
+    await minimize(page, 'Node Details');
+    await expect.poll(async () => (await graphBox(page))[0]).toBe(39);
+
+    await visible(page, 'Preview').click();
+    await expect.poll(async () => (await graphBox(page))[0]).toBe(332);
+    await expect.poll(async () => (await previewBox(page))[3]).toBeGreaterThan(600);
+    await visible(page, 'Node Details').click();
+    await expect.poll(() => previewBox(page)).toEqual([6, 87, 308, 286]);
+});
+
+test('the tabs of the right can be minimized', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await minimize(page, 'Palette');
+    await expect(page.locator('#Properties')).toBeVisible();
+    await expect(page.locator('.search')).toBeHidden();
+    await minimize(page, 'Properties');
+    await expect.poll(async () => (await graphBox(page))[2]).toBe(909);
+    await visible(page, 'Palette').click();
+    await expect(page.locator('.search')).toBeVisible();
+    await expect.poll(async () => (await graphBox(page))[2]).toBe(636);
+});
+
+test('Full Screen leaves the preview and the properties', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.locator('#change_layout').click();
+    await expect(page.locator('canvas#graph')).toBeHidden();
+    await expect(page.locator('#Properties')).toBeVisible();
+    await expect.poll(async () => (await previewBox(page))[3]).toBeGreaterThan(600);
+    const [, , width] = await previewBox(page);
+    expect(width).toBeGreaterThan(950);
+    await expect(page.locator('#change_layout')).toHaveText('Edit Graph');
+    await page.locator('#change_layout').click();
+    await expect(page.locator('#change_layout')).toHaveText('Full Screen');
+    await expect.poll(() => graphBox(page)).toEqual([332, 82, 636, 633]);
+    await expect.poll(() => previewBox(page)).toEqual([6, 87, 308, 286]);
+    await expect(page.locator('.search')).toBeVisible();
+});
+
+test('the Code tab hides the graph and comes back', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await visible(page, 'Code').click();
+    await expect(page.locator('canvas#graph')).toBeHidden();
+    await expect(page.locator('#code')).toBeVisible();
+    await visible(page, 'Graph').click();
+    await expect(page.locator('canvas#graph')).toBeVisible();
+    await expect(page.locator('#code')).toBeHidden();
+});
+
+test('a number can be typed and dragged', async ({ editor, page }) => {
+    await openWithNode(editor, 'constants/Number');
+    const input = editor.property('value').locator('input');
+    await expect(input).toHaveValue('1');
+    await input.fill('2.34567');
+    await input.press('Enter');
+    expect(await property(page, 'constants/Number', 'value')).toBe(2.34567);
+    await expect(input).toHaveValue('2.34567'); // with Enter it is not rounded
+    await input.fill('3.14159');
+    await input.blur();
+    expect(await property(page, 'constants/Number', 'value')).toBe(3.1); // without it, it is
+    await expect(input).toHaveValue('3.1');
+    await input.fill('nothing');
+    await input.blur();
+    expect(await property(page, 'constants/Number', 'value')).toBe(3.1);
+
+    await input.fill('1');
+    await input.press('Enter');
+    const { x, y } = await input.boundingBox();
+    await drag(page, [x + 20, y + 5], [x + 20, y - 15]); // 20 pixels up, in steps of 0.1
+    expect(await property(page, 'constants/Number', 'value')).toBeCloseTo(3, 5);
+    await expect(input).toHaveValue('3');
+    expect(await page.evaluate(() => testGraph.findNodesByType('constants/Number')[0].outputs[0].label)).toBe('3.000');
+});
+
+test('a slider follows the mouse', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await visible(page, 'Properties').first().click();
+    const light = row(page, '#Properties', 'light_dir_x');
+    const slider = light.locator('.slider');
+    const { x, y, width, height } = await slider.boundingBox();
+    await page.mouse.click(x + width / 4, y + height / 2);
+    const value = await page.evaluate(() => vik.app.scene_properties.light_dir_x);
+    expect(value).toBeCloseTo(-0.5, 1);
+    await expect(light.locator('input')).toHaveValue('-0.5');
+    await drag(page, [x + 5, y + 5], [x + width + 200, y + 5]);
+    expect(await page.evaluate(() => vik.app.scene_properties.light_dir_x)).toBe(1); // the maximum
+    await light.locator('input').fill('-7');
+    await light.locator('input').press('Enter');
+    expect(await page.evaluate(() => vik.app.scene_properties.light_dir_x)).toBe(-1);
+});
+
+test('the flags of the material can be changed', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await visible(page, 'Properties').first().click();
+    const flags = () => page.evaluate(() => [vik.app.view.flags.blending, vik.app.view.flags.blending_mode, vik.app.view.flags.two_sided]);
+    const before = await flags();
+    await row(page, '#Properties', 'blending').getByText('blending').click(); // the whole row can be clicked
+    await row(page, '#Properties', 'two_sided').locator('input').click();
+    await row(page, '#Properties', 'blending_mode').locator('select').selectOption('screen');
+    expect(await flags()).toEqual([!before[0], 'screen', !before[2]]);
+});
+
+test('the color picker changes the color', async ({ editor, page }) => {
+    await openWithNode(editor, 'constants/Color');
+    const color = editor.property('color');
+    const selector = color.locator('.selector');
+    await expect(selector).toBeHidden();
+    await color.locator('input').hover();
+    await expect(selector).toBeVisible();
+    const field = await color.locator('.saturation-field').boundingBox();
+    await page.mouse.click(field.x + field.width - 1, field.y + 1);
+    const [r, g, b] = (await property(page, 'constants/Color', 'color')).match(/[^#]{2}/g).map((part) => parseInt(part, 16));
+    expect(r > 245 && g < 10 && b < 10, `red expected, got ${[r, g, b]}`).toBe(true);
+    const hue = await color.locator('.hue-field').boundingBox();
+    await drag(page, [hue.x + 7, hue.y + 10], [hue.x + 7, hue.y + hue.height / 3]); // the top is red, then blue
+    const blue = (await property(page, 'constants/Color', 'color')).match(/[^#]{2}/g).map((part) => parseInt(part, 16));
+    expect(blue[2] > 240 && blue[0] < 40 && blue[1] < 40, `blue expected, got ${blue}`).toBe(true);
+    await color.locator('input').fill('#abc');
+    await color.locator('input').press('Enter');
+    expect(await property(page, 'constants/Color', 'color')).toBe('#aabbcc');
+    await color.locator('input').fill('not a color');
+    await color.locator('input').press('Enter');
+    await expect(color.locator('input')).toHaveValue('#aabbcc');
+});
+
+test('a global property is also in Properties, with its name', async ({ editor, page }) => {
+    await openWithNode(editor, 'constants/Number');
+    await expect(editor.property('global_name')).toHaveCount(0);
+    await editor.property('is_global').locator('input').click();
+    await expect(editor.property('global_name')).toHaveCount(1);
+    await visible(page, 'Properties').first().click();
+    const global = page.locator('#Properties li.folder li.folder');
+    await expect(global).toHaveCount(1);
+    await expect(global.locator('li.title')).toHaveText('Number');
+    const input = global.locator('li.cr').filter({ hasText: 'value' }).locator('input');
+    await input.fill('5');
+    await input.press('Enter');
+    await expect(editor.property('value').locator('input')).toHaveValue('5'); // both show the same
+    await global.locator('li.cr').filter({ hasText: 'is_global' }).locator('input').click();
+    await expect(global).toHaveCount(0);
+    expect(await property(page, 'constants/Number', 'is_global')).toBe(false);
+});
+
+test('removing a global node takes it from Properties', async ({ editor, page }) => {
+    await openWithNode(editor, 'constants/Number');
+    await editor.property('is_global').locator('input').click();
+    await expect(page.locator('#Properties li.folder li.folder')).toHaveCount(1);
+    await editor.select('constants/Number');
+    await page.keyboard.press('Delete');
+    await expect(page.locator('#Properties li.folder li.folder')).toHaveCount(0);
+    await expect(page.locator('#Details li.cr')).toHaveCount(0);
+});
+
+test('the globals of a graph are listed when it is opened', async ({ editor, page }) => {
+    await editor.open('lava.json');
+    await expect(page.locator('#Properties li.folder li.folder > div > ul > li.title')).toHaveText(['inner speed', 'outter speed', 'lava texture']);
+});
+
+test('folders open and close', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const color = page.locator('#palette [id="constants/Color"]');
+    const height = () => color.evaluate((element) => element.closest('li').getBoundingClientRect().height);
+    expect(await height()).toBe(27);
+    await visible(page, 'constants').click();
+    await expect.poll(height).toBeLessThan(3); // only its border
+    await visible(page, 'constants').click();
+    await expect.poll(height).toBe(27);
+});
+
+test('the options of a texture depend on its type', async ({ editor, page }) => {
+    await openWithNode(editor, 'texture/TextureSample');
+    await expect(editor.property('normal_map_type')).toHaveCount(0);
+    await editor.property('texture_type').locator('select').selectOption('Normal map');
+    await expect(editor.property('normal_map_type')).toHaveCount(1);
+});
+
+test('a texture is chosen in a popup', async ({ editor, page }) => {
+    await openWithNode(editor, 'texture/TextureSample');
+    await editor.property('Texture').click();
+    await expect(page.getByText('Load Texture')).toBeVisible();
+    await page.locator('#popup-list').getByText('lava.jpg').click();
+    await expect(page.locator('#w2ui-popup')).toHaveCount(0);
+    await expect(editor.property('name').locator('input')).toHaveValue('lava');
+    expect(await property(page, 'texture/TextureSample', 'texture_url')).toBe('assets/textures/texture/lava.jpg');
+});
+
+test('the environment is chosen in a popup', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await visible(page, 'Properties').first().click();
+    await row(page, '#Properties', 'environment').click();
+    await expect(page.getByText('Load Cubemap')).toBeVisible();
+    await page.locator('#popup-list').getByText('grimmnight_large.jpg').click();
+    await expect(row(page, '#Properties', 'environment_name').locator('input')).toHaveValue('grimmnight_large');
+    expect(await page.evaluate(() => vik.app.scene_properties.environment_name)).toBe('grimmnight_large');
+});
+
+test('a popup can be moved, and closes outside of it', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.locator('#load_graph').click();
+    const popup = page.locator('#w2ui-popup');
+    await expect(popup).toBeVisible();
+    await page.waitForTimeout(500); // it grows when it opens
+    const before = await box(popup);
+    expect(before).toEqual([320, 48, 640, 560]);
+    await drag(page, [600, 60], [650, 90]);
+    expect(await box(popup)).toEqual([370, 78, 640, 560]);
+    await page.mouse.click(100, 600);
+    await expect(popup).toHaveCount(0);
+});
+
+test('About can be maximized', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.locator('#about').click();
+    await expect(page.getByText('final degree', { exact: false })).toBeVisible();
+    const popup = page.locator('#w2ui-popup');
+    await page.waitForTimeout(500);
+    const before = await box(popup);
+    expect(before).toEqual([240, 36, 800, 600]);
+    await visible(page, 'Max').click();
+    await expect.poll(() => box(popup)).toEqual([5, 3, 1270, 710]);
+    await page.waitForTimeout(200);
+    await visible(page, 'Max').click();
+    await expect.poll(() => box(popup)).toEqual(before);
+    await page.waitForTimeout(200);
+    await visible(page, 'Close').click();
+    await expect(popup).toHaveCount(0);
+});
+
+test('Clean Up can be refused', async ({ editor, page }) => {
+    await editor.open();
+    await page.locator('#clean_graph').click();
+    await page.waitForTimeout(600);
+    await page.mouse.click(50, 650); // outside, it has to be answered
+    await expect(page.getByText('Are you sure you want to delete the graph?')).toBeVisible();
+    await page.getByRole('button', { name: 'No' }).click();
+    await expect(page.locator('#w2ui-popup')).toHaveCount(0);
+    expect(await editor.nodeTypes()).toHaveLength(5);
+});
+
+test('a mesh dropped on the preview is shown', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const mesh = fs.readFileSync(new URL('../assets/meshes/suzanne_low.obj', import.meta.url)).toString('base64');
+    await page.evaluate((base64) => {
+        const data = new DataTransfer();
+        data.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'mine.obj'));
+        document.getElementById('preview_canvas').dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+    }, mesh);
+    await expect.poll(() => page.evaluate(() => vik.app.view.mesh)).toBe('drop_mesh');
+    await page.locator('#box').click();
+    expect(await page.evaluate(() => vik.app.view.mesh)).toBe('box');
+    await page.locator('#drop_mesh').click();
+    expect(await page.evaluate(() => vik.app.view.mesh)).toBe('drop_mesh');
+});
+
+test('the search box brings the folders back', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.locator('.search').fill('fresnel');
+    await expect(visible(page, 'constants')).toHaveCount(0);
+    await page.locator('.search').fill('');
+    await expect(visible(page, 'constants')).toHaveCount(1);
+    await expect(page.locator('#palette [id="constants/Color"]')).toBeVisible();
+});
+
+test('the search of nodes is over the panels, and adds the one clicked', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const [x, y] = await graphBox(page);
+    await page.mouse.dblclick(x + 150, y + 300);
+    await page.keyboard.type('voronoi');
+    const result = page.locator('.litesearchbox .lite-search-item').first();
+    await expect(result).toHaveText('procedural/Voronoi');
+    // a real click, that fails if something covers it
+    await result.click({ timeout: 3000 });
+    expect(await editor.nodeTypes()).toContain('procedural/Voronoi');
+});

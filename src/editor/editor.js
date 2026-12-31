@@ -1,0 +1,424 @@
+import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphTexture, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
+import { loadList, paths } from './assets.js';
+import { known, readChoice, saveChoice } from './preferences.js';
+import { describeNode } from './properties.js';
+import { renderers } from './renderers.js';
+import { Textures } from './textures.js';
+
+const node_target = EZShaderLib.targets['three-nodes'];
+
+/**
+ * The graph, its shader and the preview. It does not know who is using it: whoever shows it calls its methods, and is told
+ * with subscribe() that something changed. on() is for what needs an answer from the person:
+ *
+ *   error  a message to show
+ *   pick   a node wants an image: {kind, properties}, to give to setTexture
+ */
+export class Editor {
+    // What the preview shows, renderers read it on each frame
+    view = {
+        mesh: 'lee',
+        flags: { flip_normals: false, depth_test: true, depth_write: true, blending: false, blending_mode: 'additive', two_sided: false },
+        show_grid: true,
+        show_skybox: true,
+    };
+
+    // The light, for the graphs that do not have their own
+    default_scene_properties = {
+        color: '#ffffff',
+        light_dir_x: 1.0,
+        light_dir_y: 1.0,
+        light_dir_z: 1.0,
+        alpha_threshold: 0.5,
+        environment_name: 'default',
+    };
+
+    scene_properties = this.default_scene_properties;
+    material_error = null; // what is wrong in the shader of the preview, if it does not compile
+    live_update = true;
+    code = null; // the last shader: {label, parts: [{id, title, language, text}]}
+    images = { texture: [], cubemap: [] }; // names of the files to choose from
+
+    // The properties that are shown: the ones of a node, and the ones of all the global nodes. They are described once,
+    // and `id` changes when it is done again.
+    details = { id: 0, node: null, rows: [] };
+    globals = [];
+    settings_id = 0;
+
+    #listeners = new Set();
+    #handlers = {};
+    #version = 0;
+    #renderer = null; // see renderers.js
+    #renderer_id = null;
+    #renderer_request = 0;
+    #pixel_ratio = window.devicePixelRatio;
+    #dropped_mesh = null; // content of the .obj dropped on the preview
+    #graph_canvas = null;
+    #preview = null; // the element with the canvas of the renderer
+
+    constructor() {
+        this.graph = new ShaderGraph();
+        this.graph.scene_properties = this.scene_properties;
+        this.graph.onUpdateExecutionOrder = () => this.compile(false, true);
+        this.graph.onNodeRemoved = (node) => this.#forget(node);
+
+        this.textures = new Textures(() => this.draw());
+        LiteGraph.shader_textures = this.textures;
+
+        const editor = this;
+        LiteGraph.extendNodeTypeProperties(LGraphTexture, 'Texture', function () {
+            editor.#handlers.pick?.({ kind: 'texture', properties: this });
+        });
+        LiteGraph.extendNodeTypeProperties(LGraphCubemap, 'Cubemap', function () {
+            editor.#handlers.pick?.({ kind: 'cubemap', properties: this });
+        });
+    }
+
+    // ---- Who is looking
+
+    subscribe = (listener) => {
+        this.#listeners.add(listener);
+        return () => this.#listeners.delete(listener);
+    };
+
+    // Changes each time that there is something new to show
+    getVersion = () => this.#version;
+
+    on(name, handler) {
+        this.#handlers[name] = handler;
+    }
+
+    #notify() {
+        ++this.#version;
+        for (const listener of this.#listeners) listener();
+    }
+
+    // ---- Start
+
+    // The elements are where the canvases go. They only have to be there, with a size.
+    async start(graph_element, preview_element) {
+        this.#createGraphCanvas(graph_element);
+        this.#preview = preview_element;
+        this.textures.setEnvironment('miramar_large', `${paths.cubemap}miramar_large.jpg`);
+        for (const kind of ['texture', 'cubemap']) {
+            loadList(kind).then((names) => {
+                this.images = { ...this.images, [kind]: names };
+                this.#notify();
+            }, console.error);
+        }
+        // the nodes say it when their code changes
+        window.addEventListener('contentChange', () => this.live_update ? this.compile() : this.draw());
+
+        const render = () => {
+            requestAnimationFrame(render);
+            this.#renderer?.render(this.view);
+        };
+        render();
+
+        const params = new URLSearchParams(document.location.search);
+        await this.setRenderer(known(params.get('renderer'), renderers) || readChoice('export', renderers) || 'three-nodes');
+        this.openGraph(params.get('graph') || 'lee.json');
+    }
+
+    #createGraphCanvas(element) {
+        const canvas = document.createElement('canvas');
+        canvas.id = 'graph';
+        canvas.className = 'graph';
+        element.append(canvas);
+        const graph_canvas = this.#graph_canvas = new ShaderGraphCanvas(canvas, this.graph);
+        graph_canvas.background_image = 'img/grid.png';
+        this.resizeGraph(...getSize(element));
+
+        // double click on the background to search a node, without the ones that are not in the palette
+        graph_canvas.onSearchBox = (helper, text) => Object.keys(LiteGraph.registered_node_types).filter((type) =>
+            !LiteGraph.registered_node_types[type].skip_list && type.toLowerCase().includes(text.toLowerCase()));
+
+        graph_canvas.onNodeSelected = (node) => this.select(node);
+
+        graph_canvas.onDropFile = (data, filename) => {
+            if (LGraphCanvas.getFileExtension(filename) !== 'json') return;
+            const content = JSON.parse(data);
+            this.graph.configure(content);
+            this.view.mesh = content.mesh || this.view.mesh;
+            this.#updateMaterial();
+            this.#resetProperties([]);
+            if (!this.live_update) this.compile(true, true);
+        };
+    }
+
+    resizeGraph(width, height) {
+        if (width > 0 && height > 0) this.#graph_canvas?.resize(width, height);
+    }
+
+    resizePreview(width, height) {
+        const canvas = this.#renderer?.canvas;
+        if (!canvas || !(width > 0 && height > 0)) return;
+        if (width === canvas.clientWidth && height === canvas.clientHeight && window.devicePixelRatio === this.#pixel_ratio) return;
+        this.#pixel_ratio = window.devicePixelRatio; // it changes with the zoom of the browser
+        this.#renderer.resize(width, height);
+    }
+
+    // ---- Renderer and material
+
+    // The ones for the menu: without the hidden ones, unless the address asks for one
+    getRenderers() {
+        const asked = new URLSearchParams(document.location.search).get('renderer');
+        return Object.entries(renderers).filter(([id, { hidden }]) => !hidden || id === asked).map(([id, { label }]) => ({ id, label }));
+    }
+
+    get renderer_id() {
+        return this.#renderer_id;
+    }
+
+    /**
+     * Changes the engine that draws the preview. The graph, the mesh and the properties stay the same.
+     * If the new one can't start the current one is kept.
+     */
+    async setRenderer(id) {
+        const request = ++this.#renderer_request;
+        try {
+            const engine = await renderers[id].load();
+            const renderer = await engine.create(...getSize(this.#preview));
+            if (request !== this.#renderer_request) { // another one was chosen in the meantime
+                renderer.dispose();
+                return;
+            }
+            this.#renderer?.dispose();
+            this.#renderer = renderer;
+            this.#renderer_id = id;
+            this.#preview.append(renderer.canvas);
+            this.resizePreview(...getSize(this.#preview)); // it can be another one since it was asked
+            if (this.#dropped_mesh) renderer.addMesh('drop_mesh', this.#dropped_mesh);
+            this.textures.setRenderer(renderer);
+            this.graph.shader_target = EZShaderLib.targets[renderers[id].target];
+            this.#updateMaterial();
+            this.compile(true, true);
+        } catch (error) {
+            console.error(error);
+            if (request !== this.#renderer_request) return;
+            const { fallback, label } = renderers[id];
+            if (!this.#renderer && fallback) return this.setRenderer(fallback); // a preview is always needed
+            this.#handlers.error?.(`${label} could not start: ${error.message || error}`);
+        }
+    }
+
+    chooseRenderer(id) {
+        saveChoice('export', id);
+        return this.setRenderer(id);
+    }
+
+    // The material of the graph, only the node materials have it
+    get materials() {
+        if (this.graph.shader_target !== node_target) return null;
+        return Object.entries(node_target.materials).map(([id, { label }]) => ({ id, label }));
+    }
+
+    get material_id() {
+        return this.graph.material;
+    }
+
+    chooseMaterial(id) {
+        this.graph.material = id;
+        this.compile(true, true);
+    }
+
+    #updateMaterial() {
+        if (!node_target.materials[this.graph.material]) this.graph.material = node_target.default_material; // from a file with something else
+        this.#notify();
+    }
+
+    // ---- Shader
+
+    compile(force, draw) {
+        if (this.#renderer && (this.live_update || force)) {
+            let error = null;
+            this.graph.shader_output = null;
+            try {
+                this.graph.runStep(1);
+            } catch (reason) { // the target refuses to write something in the graph
+                error = reason.message || String(reason);
+            }
+
+            const shader = this.graph.shader_output;
+            if (shader) this.#addSceneGlobals(shader);
+            this.material_error = this.#renderer.setMaterial(shader);
+            if (error) {
+                this.material_error = error;
+                console.error(error);
+            }
+            if (shader && this.material_error) {
+                console.log(shader.material_code || `vertex:\n${shader.vertex_code}\nfragment:\n${shader.fragment_code}`);
+                console.error(this.material_error);
+            }
+            if (shader) this.code = describeCode(shader, this.graph.shader_target.label);
+            if (draw) this.draw();
+        }
+        this.#notify();
+    }
+
+    draw() {
+        this.#graph_canvas?.draw(true, true);
+    }
+
+    #addSceneGlobals(shader) {
+        const value = this.scene_properties;
+        shader.globals.light_dir = { name: 'u_light_dir', value, getValue() { return [this.value.light_dir_x, this.value.light_dir_y, this.value.light_dir_z]; } };
+        shader.globals.light_color = { name: 'u_light_color', is_color: true, value, getValue() { return LiteGraph.hexToColor(this.value.color, true); } };
+        shader.globals.alpha_threshold = { name: 'u_alpha_threshold', value, getValue() { return this.value.alpha_threshold; } };
+    }
+
+    setLiveUpdate(value) {
+        this.live_update = value;
+        if (value) this.compile();
+        else this.#notify();
+    }
+
+    // ---- Files
+
+    openGraph(name) {
+        const onPreConfigure = (data) => {
+            this.view.mesh = data.mesh || this.view.mesh;
+            this.view.flags = data.node_flags || this.view.flags;
+            this.scene_properties = this.graph.scene_properties = data.scene_properties || this.default_scene_properties;
+        };
+        const onComplete = () => {
+            this.#updateMaterial();
+            this.#resetProperties(this.graph._nodes);
+            if (!this.live_update) this.compile(true, true); // a graph just opened is always shown
+        };
+        this.graph.loadFromURL(paths.graph + name, onPreConfigure, onComplete);
+    }
+
+    clear() {
+        this.graph.clear();
+        this.openGraph('empty_graph.json');
+    }
+
+    // The files are {name, url}
+    saveGraph() {
+        const content = this.graph.serialize();
+        content.mesh = this.view.mesh;
+        content.node_flags = this.view.flags;
+        content.scene_properties = this.graph.scene_properties;
+        return { name: 'graph.json', url: `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(content))}` };
+    }
+
+    // null if there is no shader
+    exportShader() {
+        const shader = this.graph.shader_output;
+        if (!shader) return null;
+        const { name, content } = this.graph.shader_target.exportFile(shader, this.view.flags);
+        return { name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(content)}` };
+    }
+
+    // ---- Preview
+
+    setMesh(name) {
+        this.view.mesh = name;
+    }
+
+    toggleGrid() {
+        this.view.show_grid = !this.view.show_grid;
+    }
+
+    toggleSkybox() {
+        this.view.show_skybox = !this.view.show_skybox;
+    }
+
+    async dropMesh(file) {
+        if (!file || !this.#renderer || !/\.obj$/i.test(file.name)) return;
+        const content = await file.text();
+        this.#renderer.addMesh('drop_mesh', content);
+        this.#dropped_mesh = content;
+        this.view.mesh = 'drop_mesh';
+    }
+
+    setEnvironment(file) {
+        this.scene_properties.environment_name = LiteGraph.removeExtension(file);
+        this.textures.setEnvironment(this.scene_properties.environment_name, paths.cubemap + file);
+        this.#notify();
+    }
+
+    // ---- Properties
+
+    // Shows the properties of a node, or nothing without it
+    select(node) {
+        this.details = { id: this.details.id + 1, node, rows: node ? describeNode(node) : [] };
+        this.#notify();
+    }
+
+    setNodeProperty(node, row, value) {
+        node.properties[row.name] = value;
+        if (row.callback) node[row.callback]();
+        if (row.name === 'is_global') {
+            if (value) this.#addGlobal(node);
+            else this.#removeGlobal(node);
+            this.compile(false, true);
+        } else if (node.properties.is_global !== true) {
+            this.compile(false, true);
+        } else {
+            this.draw(); // the shader reads it, it is not in its code
+        }
+        this.#notify();
+    }
+
+    // For the light and the flags of the material, that are read on each frame
+    setSetting(object, name, value) {
+        object[name] = value;
+        this.#notify();
+    }
+
+    // To describe the settings again
+    reloadSettings() {
+        ++this.settings_id;
+        this.#notify();
+    }
+
+    // The answer to `pick`
+    setTexture({ kind, properties }, file) {
+        properties.name = LiteGraph.removeExtension(file);
+        properties.texture_url = paths[kind] + file;
+        this.compile(false, true);
+    }
+
+    #addGlobal(node) {
+        this.globals = [...this.globals, { node, title: node.properties.global_name || node.title + node.id, rows: describeNode(node) }];
+    }
+
+    #removeGlobal(node) {
+        this.globals = this.globals.filter((global) => global.node !== node);
+    }
+
+    #forget(node) {
+        this.#removeGlobal(node);
+        this.select(null);
+    }
+
+    #resetProperties(nodes) {
+        this.scene_properties.environment_name ??= 'default';
+        this.globals = [];
+        for (const node of nodes) {
+            if (!node.properties.is_global) continue;
+            this.#addGlobal(node);
+            const callback = node.options?.is_global?.callback;
+            if (callback) node[callback]();
+        }
+        ++this.settings_id;
+        this.select(null);
+    }
+}
+
+function getSize(element) {
+    const { paddingLeft, paddingRight, paddingTop, paddingBottom } = getComputedStyle(element);
+    return [
+        element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
+        element.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom),
+    ];
+}
+
+function describeCode(shader, label) {
+    const parts = shader.material_code
+        ? [{ id: 'material_code', title: 'Material Code', language: 'javascript' }]
+        : [{ id: 'vertex_code', title: 'Vertex Code', language: 'glsl' }, { id: 'fragment_code', title: 'Fragment Code', language: 'glsl' }];
+    return { label, parts: parts.map((part) => ({ ...part, text: shader[part.id] })) };
+}

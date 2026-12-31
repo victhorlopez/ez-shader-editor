@@ -1,4 +1,4 @@
-// three.js with the shader of the graph as it is, in a RawShaderMaterial. See js/renderers.js for what a renderer has to do.
+// three.js with the shader of the graph as it is, in a RawShaderMaterial. See src/editor/renderers.js for what a renderer has to do.
 // The import map of index.html says where three.js is.
 import * as THREE from 'three';
 import { ThreePreview, getFaces } from './three-common.js';

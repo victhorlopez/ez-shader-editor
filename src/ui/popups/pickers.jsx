@@ -1,0 +1,48 @@
+import { useEffect, useState } from 'react';
+import { loadList, paths } from '../../editor/assets.js';
+import { useEditor } from '../useEditor.js';
+import { Popup } from './Popup.jsx';
+
+const list = 'm-0 w-full list-none p-0 font-row text-[11px] leading-[27px] text-text text-shadow-[0_-1px_0_#111]';
+
+// To choose one of the images that come with the editor
+export function ImagePicker({ kind, onPick, onClosed }) {
+    const names = useEditor().images[kind];
+    const prefix = paths[kind] + (kind === 'cubemap' ? 'thumb_' : ''); // cubemaps are big
+    return <Popup title={kind === 'cubemap' ? 'Load Cubemap' : 'Load Texture'} width={300} height={700} onClosed={onClosed}>
+        {(close) => <div className="mt-[40px] h-4/5 w-full">
+            <ul id="popup-list" className={list}>
+                {names.map((name) => <li key={name} className="h-[100px] cursor-pointer overflow-hidden border-y border-t-title border-b-button bg-button pr-[4px] pl-[5px] hover:border-b-accent hover:bg-[#3a3a3a]"
+                    onClick={() => { close(); onPick(name); }}>
+                    <img src={prefix + name} alt="" className="float-right h-[100px] w-[100px]" />
+                    <span className="float-left h-[100px] w-3/5 overflow-hidden text-center leading-[100px] text-ellipsis">{name}</span>
+                </li>)}
+            </ul>
+        </div>}
+    </Popup>;
+}
+
+function Example({ name, onClick }) {
+    const [has_image, setHasImage] = useState(true);
+    return <li id={name} className="cursor-pointer overflow-hidden border border-title bg-button hover:border-accent hover:bg-[#3a3a3a]" onClick={onClick}>
+        {/* the background is what is seen if there is no image */}
+        <div className="graph-image aspect-square bg-line">
+            {has_image && <img src={`${paths.graph}thumbs/${name.toLowerCase()}.jpg`} alt="" loading="lazy" className="block h-full w-full" onError={() => setHasImage(false)} />}
+        </div>
+        <span className="block overflow-hidden px-[4px] text-center text-ellipsis">{name.replaceAll('_', ' ')}</span>
+    </li>;
+}
+
+// To open one of the examples. The images are made with: npm run thumbnails
+export function GraphPicker({ onClosed }) {
+    const editor = useEditor();
+    const [names, setNames] = useState([]);
+    useEffect(() => { loadList('graph').then(setNames, console.error); }, []);
+    return <Popup title="Load Graph" width={640} height={560} onClosed={onClosed}>
+        {(close) => <div className="mt-[40px] h-4/5 w-full">
+            <ul id="popup-list" className={`${list} grid! grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-[10px] p-[10px]!`}>
+                {names.map((name) => <Example key={name} name={name} onClick={() => { editor.openGraph(`${name.toLowerCase()}.json`); close(); }} />)}
+            </ul>
+        </div>}
+    </Popup>;
+}

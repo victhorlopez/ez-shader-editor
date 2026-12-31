@@ -1,0 +1,104 @@
+/*
+ * The look of the editor. The colors and fonts are here, and the components use them with Tailwind.
+ * Tailwind's reset is left out: it would change the menus of litegraph and the code view.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source('.');
+
+@theme {
+    --color-back: #222;       /* behind the panels */
+    --color-panel: #3d3d3d;
+    --color-title: #444;      /* titles of folders, and fields */
+    --color-button: #333;
+    --color-line: #555;
+    --color-text: #aaa;
+    --color-light: #c0c8d5;
+    --color-bright: #e5e6e7;
+    --color-field: #999;      /* text of the fields */
+    --color-accent: #2fa1d6;
+    --color-number: #2fa1d6;
+    --color-string: #1ed36f;
+    --color-boolean: #806787;
+
+    --font-tab: Verdana, Arial;
+    --font-row: 'Lucida Grande', sans-serif;
+    --font-bar: Arial, sans-serif;
+}
+
+@layer base {
+    #layout, #layout *, #w2ui-popup, #w2ui-popup * {
+        box-sizing: border-box;
+    }
+
+    /* Also for the search and the dialogs of litegraph */
+    input[type=button], button {
+        color: #aaa;
+        background-image: linear-gradient(#222, #3d3d3d);
+        border: 1px solid #111;
+        border-top: none;
+        border-left-color: #333;
+    }
+    input[type=button]:hover, button:hover {
+        color: #c0c8d5;
+        background-color: #36415f;
+    }
+    input[type=button]:active, button:active {
+        color: white;
+        background-color: #282f3e;
+    }
+    input[type=text], input[type=password], select, textarea {
+        padding: 4px;
+        border: 1px solid #777f8c;
+        border-radius: 3px;
+        color: #c0c8d5;
+    }
+    select {
+        padding: 2px;
+    }
+}
+
+/* The menus of litegraph are over the panels. Not in a layer, to win over its css */
+.litegraph.litemenubar-panel {
+    z-index: 123;
+    color: #aaa !important;
+    border-bottom-color: #555 !important;
+}
+
+/* The search of nodes, that opens with a double click on the graph */
+.litegraph.litesearchbox {
+    z-index: 123;
+    color: #aaa;
+}
+
+@utility scroll-thin {
+    &::-webkit-scrollbar {
+        background: #3d3d3d;
+        width: 11px;
+    }
+    &::-webkit-scrollbar-thumb {
+        background: transparent;
+        width: 5px;
+        border-left: 5px solid rgba(0, 0, 0, 0.2);
+        border-right: 6px solid rgba(0, 0, 0, 0.2);
+        border-radius: 0;
+    }
+}
+
+.search::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    height: 1px;
+    width: 8px;
+    cursor: pointer;
+}
+.search::-webkit-search-cancel-button:before {
+    height: 1px;
+    width: 10px;
+    content: 'x';
+    font-family: Arial;
+    line-height: 0;
+    font-size: 13px;
+    color: #999;
+    font-weight: bold;
+    cursor: pointer;
+}

@@ -1,4 +1,4 @@
-// three.js with a node material, lit by the lights and the environment of the scene. See js/renderers.js for what a renderer has to do.
+// three.js with a node material, lit by the lights and the environment of the scene. See src/editor/renderers.js for what a renderer has to do.
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { ThreePreview, getFaces } from './three-common.js';

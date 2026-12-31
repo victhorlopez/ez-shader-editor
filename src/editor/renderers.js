@@ -20,24 +20,28 @@
  *
  * All of them have the meshes sphere, box, plane, torus, lee and pool. The camera is moved with the mouse.
  */
-var vik = vik || {};
 
-vik.renderers = {
-    "three-nodes": {
-        label: "Node material",
-        target: "three-nodes", // the one in EZShaderLib.targets that it understands
-        fallback: "three", // used if it can't start
-        load: function () { return import("./renderers/three-nodes.js"); }
+// They are not in the bundle: the page loads them when they are needed, with the import map of index.html.
+function load(file) {
+    return () => import(/* @vite-ignore */ new URL(`js/renderers/${file}`, document.baseURI).href);
+}
+
+export const renderers = {
+    'three-nodes': {
+        label: 'Node material',
+        target: 'three-nodes', // the one in EZShaderLib.targets that it understands
+        fallback: 'three', // used if it can't start
+        load: load('three-nodes.js'),
     },
     three: {
-        label: "Raw shader (expert)",
-        target: "three",
-        load: function () { return import("./renderers/three.js"); }
+        label: 'Raw shader (expert)',
+        target: 'three',
+        load: load('three.js'),
     },
     ez: {
-        label: "ez-render",
-        target: "webgl",
+        label: 'ez-render',
+        target: 'webgl',
         hidden: true,
-        load: function () { return import("./renderers/ez.js"); }
-    }
+        load: load('ez.js'),
+    },
 };

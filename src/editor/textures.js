@@ -1,0 +1,77 @@
+/**
+ * Images used by the graph and the environment. They are loaded here once, so the nodes can draw them and
+ * each renderer can make its own textures from them.
+ */
+export class Textures {
+    entries = {}; // name: {cube, source}, source is null while it is loading
+    renderer = null;
+    environment = null;
+
+    // onLoad is called when there is a new image to draw in the graph
+    constructor(onLoad) {
+        this.onLoad = onLoad;
+    }
+
+    add(name, is_cube) {
+        const entry = this.entries[name] = { cube: !!is_cube, source: null };
+        this.update(name);
+        return entry;
+    }
+
+    update(name) {
+        this.renderer?.setTexture(name, this.entries[name].source, this.entries[name].cube);
+    }
+
+    loadImage(name, entry, url, onComplete) {
+        const image = new Image();
+        image.onload = () => {
+            if (this.entries[name] === entry) { // it was not replaced while loading
+                entry.source = image;
+                this.update(name);
+                this.onLoad();
+            }
+            onComplete?.();
+        };
+        image.onerror = onComplete || null;
+        image.src = url;
+    }
+
+    load(name, url, is_cube) {
+        // graphs give the environment a url, but it is the one chosen in the properties
+        if (this.entries[name] || !url || name === 'cube_default') return;
+        this.loadImage(name, this.add(name, is_cube), url);
+    }
+
+    loadFile(name, file, is_cube) {
+        const entry = this.add(name, is_cube);
+        if (/\.dds$/i.test(file.name)) {
+            const reader = new FileReader();
+            reader.onload = () => {
+                entry.source = reader.result;
+                this.update(name);
+            };
+            reader.readAsArrayBuffer(file);
+            return;
+        }
+        const url = URL.createObjectURL(file);
+        this.loadImage(name, entry, url, () => URL.revokeObjectURL(url));
+    }
+
+    getImage(name) {
+        const entry = this.entries[name === 'cube_default' ? this.environment : name];
+        return entry && !entry.cube && entry.source instanceof Image ? entry.source : null;
+    }
+
+    setEnvironment(name, url) {
+        this.environment = name;
+        this.load(name, url, true);
+        this.renderer?.setEnvironment(name);
+    }
+
+    // gives a new renderer everything that is loaded
+    setRenderer(renderer) {
+        this.renderer = renderer;
+        Object.keys(this.entries).forEach((name) => this.update(name));
+        if (this.environment) renderer.setEnvironment(this.environment);
+    }
+}

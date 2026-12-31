@@ -1,4 +1,4 @@
-// ez-render, on top of litegl. See js/renderers.js for what a renderer has to do.
+// ez-render, on top of litegl. See src/editor/renderers.js for what a renderer has to do.
 // This is the only file of the editor that can use EZ, GL or the global gl.
 
 const libraries = ['gl-matrix.js', 'litegl.js', 'ez.render.js'].map((name) => new URL(`../external/${name}`, import.meta.url).href);

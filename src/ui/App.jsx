@@ -1,0 +1,106 @@
+import { useEffect, useRef, useState } from 'react';
+import { EditorContext } from './useEditor.js';
+import { Panel, Strip } from './layout/Panel.jsx';
+import { Splitter } from './layout/Splitter.jsx';
+import * as layouts from './layout/model.js';
+import { Code } from './panels/Code.jsx';
+import { Details } from './panels/Details.jsx';
+import { Palette } from './panels/Palette.jsx';
+import { PreviewButtons } from './panels/Preview.jsx';
+import { Properties } from './panels/Properties.jsx';
+import { TopBar } from './panels/TopBar.jsx';
+import { About } from './popups/About.jsx';
+import { Alert, Confirm } from './popups/dialogs.jsx';
+import { GraphPicker, ImagePicker } from './popups/pickers.jsx';
+
+const titles = { Details: 'Node Details' };
+
+function useWindowSize() {
+    const [size, setSize] = useState(() => [window.innerWidth, window.innerHeight]);
+    useEffect(() => {
+        const update = () => setSize([window.innerWidth, window.innerHeight]);
+        window.addEventListener('resize', update);
+        return () => window.removeEventListener('resize', update);
+    }, []);
+    return size;
+}
+
+// Calls onResize(width, height) with the space inside of an element, each time that it changes
+function useSize(element, onResize) {
+    useEffect(() => {
+        const observer = new ResizeObserver(([{ contentRect }]) => onResize(contentRect.width, contentRect.height));
+        observer.observe(element.current);
+        return () => observer.disconnect();
+    }, []);
+}
+
+export function App({ editor }) {
+    const [layout, setLayout] = useState(layouts.initial);
+    const [center_tab, setCenterTab] = useState('Graph');
+    const [popup, setPopup] = useState(null);
+    const [width, height] = useWindowSize();
+    const graph = useRef(null);
+    const preview = useRef(null);
+
+    // The canvases are put by the editor in these two elements, so React never draws anything else inside
+    useEffect(() => {
+        editor.on('error', (message) => setPopup({ type: 'alert', message }));
+        editor.on('pick', (request) => setPopup({ type: 'image', kind: request.kind, onPick: (file) => editor.setTexture(request, file) }));
+        editor.start(graph.current, preview.current);
+    }, []);
+    useSize(graph, (width, height) => editor.resizeGraph(width, height));
+    useSize(preview, (width, height) => editor.resizePreview(width, height));
+
+    const areas = layouts.measure(layout, width, height);
+
+    function getPanel(id) {
+        const group = layout.groups[id];
+        return {
+            area: areas.groups[id],
+            active: group.active,
+            onSelect: (tab) => setLayout(layouts.activate(layout, id, tab)),
+            tabs: group.tabs.filter((tab) => !group.minimized.includes(tab)).map((tab) => ({
+                id: tab, title: titles[tab] || tab, onClose: () => setLayout(layouts.minimize(layout, id, tab)),
+            })),
+        };
+    }
+
+    function getMinimized(column) {
+        return layout.columns[column].groups.toReversed().flatMap((id) => layout.groups[id].minimized.toSorted().map((tab) => ({
+            id: tab, title: titles[tab] || tab, onRestore: () => setLayout(layouts.restore(layout, id, tab)),
+        })));
+    }
+
+    const popups = {
+        graph: () => <GraphPicker onClosed={() => setPopup(null)} />,
+        image: ({ kind, onPick }) => <ImagePicker kind={kind} onPick={onPick} onClosed={() => setPopup(null)} />,
+        clear: () => <Confirm message="Are you sure you want to delete the graph?" onYes={() => editor.clear()} onClosed={() => setPopup(null)} />,
+        about: () => <About onClosed={() => setPopup(null)} />,
+        alert: ({ message }) => <Alert message={message} onClosed={() => setPopup(null)} />,
+    };
+
+    return <EditorContext value={editor}>
+        <TopBar is_full_screen={!!layout.full_screen} onFullScreen={() => setLayout(layouts.toggleFullScreen(layout))}
+            onLoad={() => setPopup({ type: 'graph' })} onClear={() => setPopup({ type: 'clear' })} onAbout={() => setPopup({ type: 'about' })} />
+
+        <Panel {...getPanel('preview')} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.dropMesh(event.dataTransfer.files[0]); }}>
+            <PreviewButtons />
+            <div ref={preview} className="h-full w-full" />
+        </Panel>
+        <Panel {...getPanel('details')} className="p-[6px]"><Details /></Panel>
+        <Panel area={areas.center} active={center_tab} onSelect={setCenterTab} tabs={[{ id: 'Graph', title: 'Graph' }, { id: 'Code', title: 'Code' }]} className="p-[5px]">
+            <Code hidden={center_tab !== 'Code'} />
+            <div ref={graph} className={`h-full w-full ${center_tab === 'Graph' ? '' : 'hidden'}`} />
+        </Panel>
+        <Panel {...getPanel('side')}>
+            <Palette hidden={layout.groups.side.active !== 'Palette'} />
+            <Properties hidden={layout.groups.side.active !== 'Properties'} onEnvironment={() => setPopup({ type: 'image', kind: 'cubemap', onPick: (file) => editor.setEnvironment(file) })} />
+        </Panel>
+
+        {Object.entries(areas.strips).map(([column, area]) => <Strip key={column} side={column} area={area} tabs={getMinimized(column)} />)}
+        {areas.splitters.map(({ id, horizontal, ...area }) => <Splitter key={id} area={area} horizontal={horizontal} limits={layouts.getLimits(layout, id, width, height)}
+            onMove={(distance) => setLayout(layouts.moveSplitter(layout, id, distance, width, height))} />)}
+
+        {popup && popups[popup.type](popup)}
+    </EditorContext>;
+}

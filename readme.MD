@@ -39,11 +39,20 @@ Renderers and targets
 Each option of "Export as" is a renderer, that draws the preview, with its target, that is how its code is written. [ez-render](https://github.com/victhorlopez/ez-render) is hidden, but `?renderer=ez` in the address still opens it.
 `?backend=webgl` draws the node materials without WebGPU.
 
-To add a renderer, write a file in `js/renderers` and add it to `js/renderers.js`, that explains what it has to do.
+To add a renderer, write a file in `js/renderers` and add it to `src/editor/renderers.js`, that explains what it has to do.
 Only the files in `js/renderers` can use an engine: the rest of the editor does not know which one is running.
 To add a target, write a file in `src/targets` of ez-node-shaderlib. `glsl.js` explains what it needs.
 
 three.js is in `js/external/three`, version 0.188.0, without changes.
+
+Structure of the editor
+-----
+ * `src/editor`: the graph, compiling, files, textures and the choice of renderer. It does not know about the UI: it only notifies that something changed.
+ * `src/ui`: the UI, made with React and Tailwind. It calls the methods of the editor and draws its state again when notified. The colors and fonts are in `theme.css`, and the generic controls in `controls`.
+ * `js/renderers`: the engines of the preview, loaded only when they are used.
+
+`npm run build` makes `js/editor.bundle.js` and `css/editor.css` from `src`, so don't edit those two. They are committed because the page is served as it is in the repo.
+`npm run watch` builds them again with each change.
 
 Building
 -----
@@ -59,11 +68,12 @@ Get them with `git clone --recurse-submodules`, or in an existing clone:
     git submodule sync
     git submodule update --init
 
-Edit the `src` folders of the first two, then run this here (needs Node.js, nothing to install):
+Edit the `src` folders of the first two, or the one of the editor, then run this here (needs Node.js):
 
+    npm install
     npm run build
 
-It builds both and copies them to `js/external`. `npm run check` tells you if anything is out of date.
+It builds both libraries, copies them to `js/external`, and builds the editor. `npm run check` tells you if anything is out of date.
 Each library has its own `build.mjs`, that also works without the editor. New source files must be added to its list.
 
 To save a library change, check out its main branch inside its `libs` folder, commit and push there first, then commit the updated `libs` entry and bundles here.
@@ -103,12 +113,10 @@ Other libraries
 The project includes some other libraries to fulfill other requirements
 
  For the UI:
- * Dat.gui (https://code.google.com/p/dat-gui/)  
- * w2ui (http://w2ui.com/web/)
+ * React (https://react.dev)
+ * Tailwind CSS (https://tailwindcss.com)
  For the icons:
  * Font-awesome: (http://fortawesome.github.io/Font-Awesome/)
- General utility:
- * Jquery: (https://jquery.com/).
 
  Assets 
 -----

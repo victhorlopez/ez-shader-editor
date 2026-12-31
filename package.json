@@ -6,10 +6,17 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
+    "watch": "vite build --watch",
     "thumbnails": "node thumbnails.mjs",
     "test": "npm run check && npm test --prefix libs/ez-node-shaderlib && playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1"
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6"
   }
 }
