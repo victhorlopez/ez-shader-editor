@@ -289,7 +289,7 @@ body #layout .dg .selector {
 .top-button {
     color:#aaa;
     float:left;
-    width:120px;
+    width:112px;
     text-align: center;
     background-image: linear-gradient(#222, #3d3d3d);
     border: 1px solid #111111;
@@ -304,6 +304,22 @@ body #layout .dg .selector {
 .top-button:hover, #top-buttons .pressed  {
     background-image: linear-gradient(#3a3a3a, #4f4f4f);
     color:#E5E6E7;
+}
+
+.top-select {
+    cursor: default;
+}
+.top-select i {
+    padding-top: 4px;
+}
+.top-select select {
+    width: 100px;
+    margin-bottom: 4px;
+    color: inherit;
+    background-color: #333;
+    border: 1px solid #555;
+    font: inherit;
+    font-size: 14px;
 }
 
 .top-button i {

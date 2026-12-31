@@ -1,0 +1,37 @@
+precision highp float;
+in vec3 position;
+in vec3 normal;
+in vec2 uv;
+out vec2 v_coord;
+out vec3 v_normal;
+out vec3 v_pos;
+uniform float u_time;
+uniform vec3 cameraPosition;
+uniform mat4 modelMatrix;
+uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix;
+uniform vec3 u_light_dir;
+uniform vec4 u_light_color;
+uniform float u_alpha_threshold;
+void main() {
+      v_coord = uv;
+      v_normal = (modelMatrix * vec4(normal, 0.0)).xyz;
+      vec3 pos = position;
+      vec2 panner_39 = v_coord;
+      panner_39.x += 1.000 * u_time;
+      panner_39.y += 1.000 * u_time;
+      float float_B41 = 0.500;
+      vec2 fract_40 = fract(panner_39);
+      vec2 sub_41 = fract_40 - float_B41;
+      vec2 abs_42 = abs(sub_41);
+      float float_B43 = 2.000;
+      vec2 mul_43 = abs_42 * float_B43;
+      float float_B45 = 2.000;
+      float float_44 = mul_43.x;
+      float pow_45 = pow(float_44,float_B45);
+      float float_B46 = 0.100;
+      float mul_46 = pow_45 * float_B46;
+      pos += normal * mul_46;
+      v_pos = (modelMatrix * vec4(pos,1.0)).xyz;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(pos,1.0);
+}

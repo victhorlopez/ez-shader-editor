@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
-    "test": "npm run check && playwright test"
+    "test": "npm run check && npm test --prefix libs/ez-node-shaderlib && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1"

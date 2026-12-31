@@ -223,6 +223,27 @@ vik.ui = (function () {
         node.appendChild(div);
     }
 
+    // `options` has a label for each id
+    function addTopBarSelect(name, icon_class, title, options){
+        var div = document.createElement("div");
+        div.className = "top-button top-select";
+        var icon = document.createElement("i");
+        icon.className = icon_class;
+        var select = document.createElement("select");
+        select.id = name + "_select";
+        select.title = title;
+        select.setAttribute("aria-label", title);
+        for(var id in options)
+            select.add(new Option(options[id].label, id));
+        div.appendChild(icon);
+        div.appendChild(select);
+        document.getElementById("top-buttons").appendChild(div);
+    }
+
+    module.setSelected = function(name, id) {
+        document.getElementById(name + "_select").value = id;
+    }
+
     function addMeshChangerButton(mesh,icon_class,text, options){
         options = options || {};
         var node = document.getElementById("mesh-changer");
@@ -243,10 +264,11 @@ vik.ui = (function () {
     function addButtons() {
         addTopBarButton("load_graph","fa fa-upload","Load");
         addTopBarButton("download_code","fa fa-download","Download", {download:"graph.json"});
+        addTopBarButton("export_code","fa fa-file-code-o","Export");
+        addTopBarSelect("renderer", "fa fa-eye", "Renderer", vik.renderers);
         addTopBarButton("live_update","fa fa-refresh fa-spin","Live Update", {div_class:"pressed"});
         addTopBarButton("apply","fa fa-check-circle","Apply");
         addTopBarButton("clean_graph","fa fa-trash-o","Clean Up");
-        //addTopBarButton("change_canvas","fa fa-cubes","Canvas", {div_class:"pressed"});
         addTopBarButton("change_layout","fa fa-desktop","Full Screen");
         addTopBarButton("about","fa fa-info","About");
         addTopBarButton("contact","fa fa-linkedin-square","Contact", {div_class:"contact", anchor_href:"https://www.linkedin.com/in/victhorlopez/"});
@@ -494,7 +516,7 @@ vik.ui = (function () {
             list_nodes[i].addEventListener("click", function () {
                 w2popup.close();
                 that.environment_name = LiteGraph.removeExtension(this.id);
-                vik.app.setDefaultCubeMap( that.environment_name , vik.app.CUBEMAPS_PATH +""+ this.id);
+                vik.textures.setEnvironment( that.environment_name , vik.app.CUBEMAPS_PATH +""+ this.id);
                 module.updateFolder(properties_gui.__folders["Environment"]);
             });
         }
@@ -505,7 +527,7 @@ vik.ui = (function () {
         var properties = vik.app.scene_properties;
         properties.environment = loadEnvironment;
         if(properties["environment_name"]=== undefined) properties["environment_name"]= "default";
-        var node = vik.app.main_node;
+        var node = vik.app.view;
         for(var i in properties_gui.items){
             properties_gui.remove(properties_gui.items[i]);
         }

@@ -11,14 +11,19 @@ vik.app = (function () {
     var module = {};
     var gcanvas = null;
     var graph = null;
-    var graph_gl = null;
-    var renderer = null;
-    var main_node = new EZ.EMesh();
-    module.main_node = main_node;
-    var node_grid = null;
-    var node_box = null;
+    var renderer = null; // see js/renderers.js
+    var renderer_id = null;
+    var dropped_mesh = null; // content of the .obj dropped on the preview
+    // what the preview shows, renderers read it on each frame
+    var view = {
+        mesh: "lee",
+        flags: {flip_normals: false, depth_test: true, depth_write: true, blending: false, blending_mode: "additive", two_sided: false},
+        show_grid: true,
+        show_skybox: true
+    };
+    module.view = view;
+    module.material_error = null; // what is wrong in the shader of the preview, if it does not compile
     var live_update = true;
-    var textures = {};
     var scene_default_properties =  {
         // lighting options
         color: "#ffffff",
@@ -31,117 +36,84 @@ vik.app = (function () {
     };
     module.scene_properties = scene_default_properties;
 
-    var canvas2webgl = window.location.href.indexOf('?3d') > -1;
-    //var url_graph = window.location.href.indexOf('?3d') > -1;
-
     module.CUBEMAPS_PATH = "assets/textures/cubemap/";
     module.TEXTURES_PATH = "assets/textures/texture/";
 
 
-
-
-    LiteGraph.current_ctx = LiteGraph.CANVAS_2D;
-
     module.init = function () {
-        window.addEventListener("load", vik.ui.init());
+        vik.ui.init();
         loadContent();
         loadListeners();
-        var graph = getGraphFromURL() || 'lee.json';
-        module.changeGraph(graph);
+
+        var params = new URLSearchParams(document.location.search);
+        module.setRenderer(known(params.get("renderer"), vik.renderers) || readChoice("renderer", vik.renderers) || "ez").then(function () {
+            module.changeGraph(params.get("graph") || "lee.json");
+        });
     }
 
-    module.loadTexture = function (name, url, sync_load, params) {
-
-        sync_load.data.callbacksToComplete++;
-        renderer.addTextureFromURL(name, url, params, sync_load.onComplete);
-
-
+    function known(id, options) {
+        return Object.prototype.hasOwnProperty.call(options, id) ? id : null;
     }
-    module.loadCubeMap = function (name, url, sync_load, params) {
 
-        return renderer.addCubeMapFromURL(name, url, params);
-    }
-    module.setDefaultCubeMap = function (name, url, sync_load, params) {
-        if(gl.textures[name]){
-            gl.textures["cube_default"] = gl.textures[name];
-        } else {
-            gl.textures["cube_default"] = gl.textures[name] = module.loadCubeMap(name, url, null, {temp_color:[34,34,34,255], is_cross:1, minFilter: gl.LINEAR_MIPMAP_LINEAR});;
+    // The choices of the menus are remembered, unless the browser does not allow it
+    function readChoice(name, options) {
+        try {
+            return known(localStorage.getItem("ez-shader-editor." + name), options);
+        } catch (err) {
+            return null;
         }
     }
 
-    module.loadTextures = function (name, url) {
-        module.setDefaultCubeMap("miramar_large", module.CUBEMAPS_PATH +"miramar_large.jpg", null, {temp_color:[34,34,34,255], is_cross:1, minFilter: gl.LINEAR_MIPMAP_LINEAR});
-        renderer.addMesh("torus", GL.Mesh.fromURL("assets/meshes/torus.obj"));
+    function saveChoice(name, id) {
+        try {
+            localStorage.setItem("ez-shader-editor." + name, id);
+        } catch (err) {}
+    }
 
-        // we read the list of assets and store the filename and its paths into a map
-        var request = new XMLHttpRequest();
-        request.open('GET', module.TEXTURES_PATH +"list.txt");
-        request.onreadystatechange = function () {
-            if (request.readyState == 4 && request.status == 200) {
-                var txt = request.responseText.split(/\r?\n/);
-                for (var i in txt) {
-                    var filename = LiteGraph.removeExtension(txt[i]);
-                    textures[filename] = module.TEXTURES_PATH  + txt[i];
-                }
+    var renderer_request = 0;
+
+    /**
+     * Changes the engine that draws the preview. The graph, the mesh and the properties stay the same.
+     * If the new one can't start the current one is kept.
+     */
+    module.setRenderer = function (id) {
+        var request = ++renderer_request;
+        var container = $("#layout_layout2_panel_main div.w2ui-panel-content");
+        return vik.renderers[id].load().then(function (engine) {
+            return engine.create(container.width(), container.height());
+        }).then(function (new_renderer) {
+            if (request != renderer_request) { // another one was chosen in the meantime
+                new_renderer.dispose();
+                return;
             }
-        }
-        request.send();
+            if (renderer)
+                renderer.dispose();
+            renderer = new_renderer;
+            renderer_id = id;
+            container.append(renderer.canvas);
+            if (dropped_mesh)
+                renderer.addMesh("drop_mesh", dropped_mesh);
+            vik.textures.setRenderer(renderer);
+            graph.shader_target = EZShaderLib.targets[vik.renderers[id].target];
+            vik.ui.setSelected("renderer", id);
+            module.compile(true, true);
+        }).catch(function (err) {
+            console.error(err);
+            if (request != renderer_request)
+                return;
+            vik.ui.setSelected("renderer", renderer_id);
+            if (!renderer && id != "ez") // a preview is always needed
+                return module.setRenderer("ez");
+            w2alert(vik.renderers[id].label + " could not start: " + (err.message || err));
+        });
     }
 
-    function getGraphFromURL() {
-        var qs = document.location.search;
-        console.log("qs "+qs);
-        qs = qs.split('+').join(' ');
-    
-        var params = {},
-            tokens,
-            re = /[?&]?([^=]+)=([^&]*)/g;
-    
-        while (tokens = re.exec(qs)) {
-            params[decodeURIComponent(tokens[1])] = decodeURIComponent(tokens[2]);
-        }
-    
-        return params.graph;
+    module.chooseRenderer = function (id) {
+        saveChoice("renderer", id);
+        return module.setRenderer(id);
     }
 
     function loadContent() {
-
-        // ez render
-        var container = $("#layout_layout2_panel_main div.w2ui-panel-content");
-        renderer = new EZ.Renderer();
-        var w = container.width();
-        var h = container.height();
-        renderer.createCanvas(w, h, "preview_canvas");
-        renderer.append(container[0]);
-        renderer.color = [0.2, 0.2, 0.2];
-
-        var camera = new EZ.ECamera(45, w / h, 0.1, 1000);
-        camera.position = [0, 0.5, 2];
-        camera.target = [0, 0.5, 0];
-        var scene = new EZ.EScene();
-        main_node.mesh = "lee";
-        main_node.flags.blend = false;
-        main_node.shader = "phong";
-        main_node.position = [0, 0.5, 0];
-        main_node.render_priority = EZ.PRIORITY_ALPHA;
-        scene.addChild(main_node);
-
-        node_box = new EZ.EMesh();
-        node_box.mesh = "box";
-        node_box.followEntity(camera);
-        node_box.setSkyBox();
-        node_box.shader = "cubemap";
-        node_box.setTexture("cube_default", "cube_default");
-        node_box.scale = [50, 50, 50];
-        scene.addChild(node_box);
-
-        scene.addChild(camera);
-
-        node_grid = new EZ.EMesh();
-        node_grid.mesh = "grid";
-        node_grid.flags.primitive = gl.LINES;
-        node_grid.scale = [50, 50, 50];
-        scene.addChild(node_grid);
 
         // litegraph
         graph = new LGraph();
@@ -157,13 +129,13 @@ vik.app = (function () {
         }
 
 
-        module.changeCanvas();
-        module.loadTextures();
-
+        createCanvas();
+        vik.textures.setEnvironment("miramar_large", module.CUBEMAPS_PATH + "miramar_large.jpg");
 
         function render() {
             requestAnimationFrame(render);
-            renderer.render(scene, camera);
+            if (renderer)
+                renderer.render(view);
         }
         render();
 
@@ -176,51 +148,19 @@ vik.app = (function () {
     }
 
     module.compile = function (force_compile, draw) {
-        if (live_update || force_compile) {
+        if (renderer && (live_update || force_compile)) {
 
             graph.runStep(1);
 
-            renderer.context.makeCurrent();
             var shader = graph.shader_output;
             if (shader)
-            {
-                try {
-                    gl.shaders["current"] = new GL.Shader(shader.vertex_code, shader.fragment_code);
-                    gl.shaders["current"].globals = shader.globals;
-                    addEnvironmentGlobals(shader);
-                }
-                catch (err) {
-                    gl.shaders["current"] = gl.shaders["phong"];
-                    if (LiteGraph.showcode) {
-                        console.log("vertex:\n" + graph.shader_output.vertex_code + "\nfragment:\n" + graph.shader_output.fragment_code);
-                        console.error(err);
-                    }
-                }
-
-                var shader_textures = shader.textures;
-                main_node.clearTextures();
-                for (var i in shader_textures) {
-                    var texture_name = shader_textures[i];
-                    // we add the texture to our node
-                    main_node.setTexture(texture_name, texture_name);
-                }
-                for (var i in shader.cubemaps) {
-                    var texture_name = shader.cubemaps[i];
-                    main_node.setTexture(texture_name, texture_name);
-                }
-                main_node.setTexture("cube_default", "cube_default");
-                main_node.shader = "current";
-                module.createCodeHighlighted(shader);
+                addEnvironmentGlobals(shader);
+            module.material_error = renderer.setMaterial(shader);
+            if (shader && module.material_error && LiteGraph.showcode) {
+                console.log("vertex:\n" + shader.vertex_code + "\nfragment:\n" + shader.fragment_code);
+                console.error(module.material_error);
             }
-            else
-            {
-                gl.shaders["current"] = gl.shaders["phong"];
-            }
-
-            if (canvas2webgl)
-                graph_gl.makeCurrent(); // we change the context so stuff like downloading from the gpu in execution doesn't bug
-            else
-                renderer.context.makeCurrent();
+            updateCode();
 
             if (draw)
                 gcanvas.draw(true, true);
@@ -231,20 +171,23 @@ vik.app = (function () {
         gcanvas.draw(true, true);
     }
 
-    module.createCodeHighlighted = function (shader) {
-        // code creation
-        var code_div = $("#code");//document.getElementById("code");
+    function updateCode() {
+        var shader = graph.shader_output;
+        if (!shader)
+            return;
+        var code_div = $("#code");
         code_div.height(code_div.parent().parent().height() - 30);
-        if (graph.shader_output) {
-            code_div[0].innerHTML = '<div class="dg"><ul>' +
-                '<li class="code-title">Vertex Code</li>' +
-                '<pre><code class="glsl" id="vertex_code">' + shader.vertex_code + ' </pre></code>' +
-                '<li class="code-title">Fragment Code</li>' +
-                '<pre><code class="glsl" id="fragment_code">' + shader.fragment_code + '</pre></code>' +
-                '</ul></div>';
-            hljs.highlightBlock(document.getElementById("vertex_code"));
-            hljs.highlightBlock(document.getElementById("fragment_code"));
-        }
+        var label = " (" + graph.shader_target.label + ")";
+        code_div[0].innerHTML = '<div class="dg"><ul>' +
+            '<li class="code-title">Vertex Code' + label + '</li>' +
+            '<pre><code class="glsl" id="vertex_code"></code></pre>' +
+            '<li class="code-title">Fragment Code' + label + '</li>' +
+            '<pre><code class="glsl" id="fragment_code"></code></pre>' +
+            '</ul></div>';
+        document.getElementById("vertex_code").textContent = shader.vertex_code;
+        document.getElementById("fragment_code").textContent = shader.fragment_code;
+        hljs.highlightBlock(document.getElementById("vertex_code"));
+        hljs.highlightBlock(document.getElementById("fragment_code"));
     }
 
     module.resize = function () {
@@ -253,12 +196,12 @@ vik.app = (function () {
         var h = parent.height();
         gcanvas.resize(w, h);
 
-        parent = renderer.context.canvas.parentNode;
-        w = $(parent).width();
-        h = $(parent).height();
-
-        if ((w > 0 || h > 0) && (w != renderer.context.canvas.width || h != renderer.context.canvas.height)) {
-            renderer.resize(w, h);
+        if (renderer) {
+            parent = $(renderer.canvas.parentNode);
+            w = parent.width();
+            h = parent.height();
+            if (w > 0 && h > 0 && (w != renderer.canvas.width || h != renderer.canvas.height))
+                renderer.resize(w, h);
         }
         vik.ui.onResize();
     }
@@ -268,29 +211,12 @@ vik.app = (function () {
         if (live_update) module.compile();
     }
 
-    module.changeCanvas = function () {
+    function createCanvas() {
         var container = $("#layout_main_layout_panel_main div.w2ui-panel-content");
-        $("#layout_main_layout_panel_main div.w2ui-panel-content canvas").remove();
         var h = container.height();
         var w = container.width();
-        if (!graph_gl) {
-            graph_gl = GL.create({width: w, height: h - 20, alpha: false});
-            graph_gl.canvas.id = "graph";
-        }
-        if (gcanvas)
-            gcanvas.stopRendering();
-
-        if (canvas2webgl) {
-            graph_gl.makeCurrent();
-            graph_gl.canvas.className = "";
-            container.append(gl.canvas);
-            gcanvas = new LGraphCanvas(gl.canvas, graph);
-        } else {
-            renderer.context.makeCurrent();
-            var html = "<canvas id='graph' class='graph' width='" + w + "' height='" + h + "'></canvas>";
-            container.append(html);
-            gcanvas = new LGraphCanvas(document.getElementById("graph"), graph);
-        }
+        container.append("<canvas id='graph' class='graph' width='" + w + "' height='" + h + "'></canvas>");
+        gcanvas = new LGraphCanvas(document.getElementById("graph"), graph);
         gcanvas.background_image = "img/grid.png";
         gcanvas.resize(w, h);
 
@@ -302,13 +228,6 @@ vik.app = (function () {
             });
         }
 
-        gcanvas.onClearRect = function () {
-            if (canvas2webgl) {
-                gl.clearColor(0.2, 0.2, 0.2, 1);
-                gl.clear(gl.COLOR_BUFFER_BIT);
-            }
-        }
-
         gcanvas.onNodeSelected = function (node) {
             vik.ui.updateLeftPanel(node);
         }
@@ -318,21 +237,17 @@ vik.app = (function () {
             if (ext == "json") {
                 var obj = JSON.parse(data);
                 graph.configure(obj);
-                main_node.mesh = obj.mesh;
+                view.mesh = obj.mesh || view.mesh;
                 vik.ui.reset();
                 if (!live_update) module.compile(true, true);
-            } else {
-                var gl = canvas2webgl ? renderer.context : graph_gl;
-                //var tex = LGraphTexture.loadTextureFromFile(data, filename, file, null, gl);
             }
         }
-        module.compile(true, true);
     }
 
     module.changeGraph = function (graph_name) {
         function onPreConfigure(data) {
-            main_node.mesh = data.mesh;
-            main_node.flags = data.node_flags || main_node.flags;
+            view.mesh = data.mesh || view.mesh;
+            view.flags = data.node_flags || view.flags;
             module.scene_properties = graph.scene_properties = data.scene_properties || scene_default_properties;
 
         }
@@ -393,12 +308,27 @@ vik.app = (function () {
         var code_downloader = document.getElementById("download_code");
         code_downloader.addEventListener("click", function () {
             var json = graph.serialize();
-            json.mesh = main_node.mesh;
-            json.node_flags = main_node.flags;
+            json.mesh = view.mesh;
+            json.node_flags = view.flags;
             json.scene_properties = graph.scene_properties;
             var data = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(json));
             this.href = data;
             return true;
+        });
+
+        document.getElementById("export_code").addEventListener("click", function (event) {
+            var shader = graph.shader_output;
+            if (!shader) {
+                event.preventDefault();
+                return;
+            }
+            var file = graph.shader_target.exportFile(shader, view.flags);
+            this.download = file.name;
+            this.href = "data:text/javascript;charset=utf-8," + encodeURIComponent(file.content);
+        });
+
+        document.getElementById("renderer_select").addEventListener("change", function () {
+            module.chooseRenderer(this.value);
         });
 
         var live_update_el = document.getElementById("live_update");
@@ -417,21 +347,6 @@ vik.app = (function () {
             }
 
         });
-
-//        var change_canvas_but = document.getElementById("change_canvas");
-//        change_canvas_but.addEventListener("click", function () {
-////            var div = this.parentNode;
-////            if (!canvas2webgl) {
-////                canvas2webgl = true;
-////                this.childNodes[1].nodeValue = "WebGL";
-////                LiteGraph.current_ctx = LiteGraph.CANVAS_WEBGL;
-////            } else {
-////                canvas2webgl = false;
-////                this.childNodes[1].nodeValue = "Canvas";
-////                LiteGraph.current_ctx = LiteGraph.CANVAS_2D;
-////            }
-////            module.changeCanvas();
-//        });
 
         var change_layout_but = document.getElementById("change_layout");
         change_layout_but.addEventListener("click", function () {
@@ -496,11 +411,11 @@ vik.app = (function () {
         for (var i = 0; i < mesh_buttons.length; i++) {
             mesh_buttons[i].childNodes[0].addEventListener("click", function () {
                 if (this.id == "grid") {
-                    node_grid.visible = !node_grid.visible;
+                    view.show_grid = !view.show_grid;
                 } else if (this.id == "cubemap") {
-                    node_box.visible = !node_box.visible;
+                    view.show_skybox = !view.show_skybox;
                 } else if (this.id != "") {
-                    main_node.mesh = this.id;
+                    view.mesh = this.id;
                 }
             });
         }
@@ -529,13 +444,13 @@ vik.app = (function () {
         doc.ondrop = function (event) {
 
             var file = event.dataTransfer.files[0];
-            var filename = file.name;
+            if (!file || !renderer || !/\.obj$/i.test(file.name))
+                return false;
             var reader = new FileReader();
             reader.onload = function (event) {
-                //console.log(event.target);
-                var data = event.target.result;
-                renderer.addMesh("drop_mesh", GL.Mesh.fromData(filename, data, gl));
-                main_node.mesh = "drop_mesh";
+                renderer.addMesh("drop_mesh", event.target.result);
+                dropped_mesh = event.target.result;
+                view.mesh = "drop_mesh";
             };
             reader.readAsText(file);
             return false;

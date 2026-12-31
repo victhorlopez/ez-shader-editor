@@ -1,4 +1,4 @@
-// Generated from ez-render/src by ez-shader-editor/build.mjs. Do not edit.
+// Generated from src/ of ez-render by its build.mjs. Do not edit.
 
 /**
  * Created by vik on 17/01/2015.

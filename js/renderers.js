@@ -1,0 +1,33 @@
+/**
+ * The engines that can draw the preview. Nothing outside js/renderers can use an engine directly.
+ *
+ * `load` is called when the engine is chosen, so only the libraries of that one are downloaded. The module
+ * exports create(width, height), that returns a promise of an object with:
+ *
+ *   canvas                          the canvas of the preview
+ *   resize(width, height)
+ *   addMesh(name, text)             adds a mesh with the content of an .obj
+ *   setTexture(name, source, cube)  source is an image, the content of a .dds, or null while it is loading.
+ *                                   A cubemap image is a horizontal cross, or its six faces in a column.
+ *   setEnvironment(name)            the cubemap of the skybox, that shaders know as "cube_default"
+ *   setMaterial(shader)             shader is the output of a graph for the target of the renderer. Returns null, or
+ *                                   the errors if it does not compile, and then a plain material is used instead
+ *   render(view)                    view is {mesh, flags, show_grid, show_skybox}
+ *   dispose()
+ *
+ * All of them have the meshes sphere, box, plane, torus and lee. The camera is moved with the mouse.
+ */
+var vik = vik || {};
+
+vik.renderers = {
+    ez: {
+        label: "ez-render",
+        target: "webgl", // the one in EZShaderLib.targets that it understands
+        load: function () { return import("./renderers/ez.js"); }
+    },
+    three: {
+        label: "three.js",
+        target: "three",
+        load: function () { return import("./renderers/three.js"); }
+    }
+};
