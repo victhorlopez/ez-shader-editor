@@ -26,6 +26,7 @@ LGraph1ParamNode.prototype.onExecute = function()
 
 LGraph1ParamNode.prototype.processInputCode = function(scope, priority_modifier)
 {
+    this.codes = []; // without its inputs the node has no code
 
     var code_A = this.getInputCode(0); // normal
 
@@ -114,6 +115,7 @@ LGraph2ParamNode.prototype.onExecute = function()
 
 LGraph2ParamNode.prototype.processInputCode = function(scope)
 {
+    this.codes = []; // without its inputs the node has no code
     var output_code = LiteGraph.EMPTY_CODE;
 
     var code_A = this.getInputCode(0) || this.onGetNullCode(0, scope);
@@ -207,6 +209,7 @@ LGraph3ParamNode.prototype.onExecute = function()
 
 LGraph3ParamNode.prototype.processInputCode = function(scope)
 {
+    this.codes = []; // without its inputs the node has no code
 
     var output_code = LiteGraph.EMPTY_CODE;
 
@@ -1012,6 +1015,27 @@ LGraphShader.prototype.getFullCode = function(slot, scope, modifier) {
             node.processInputCode(scope);
     }
     var code = this.getInputCode(slot) || LiteGraph.EMPTY_CODE; // 0 it's the color
+    return this.convertCode(slot, code);
+}
+
+// a node can be connected here before its own type is known, so the type may not be the one of the input
+LGraphShader.prototype.convertCode = function(slot, code) {
+    var name = code.getOutputVar();
+    if(!name)
+        return code;
+    var type = this.getConnectedType(slot);
+    var is_vector = this.inputs[slot].type == "vec3";
+    var converted = name;
+    if(is_vector && type == "float")
+        converted = "vec3("+name+")";
+    else if(is_vector && type == "vec2")
+        converted = "vec3("+name+", 0.0)";
+    else if(!is_vector && type != "float")
+        converted = name+".x";
+    if(converted == name)
+        return code;
+    code = code.clone();
+    code.output_var = converted;
     return code;
 }
 
@@ -1097,48 +1121,42 @@ LGraphCompsToVec.prototype.onExecute = function()
 //
 //}
 
+// size of the vector, up to the last connected input
+LGraphCompsToVec.prototype.getSize = function()
+{
+    for(var i = this.inputs.length - 1; i >= 0; i--)
+        if(this.inputs[i].link != null)
+            return i + 1;
+    return 0;
+}
+
 LGraphCompsToVec.prototype.processInputCode = function(scope)
 {
-    var comps = 0;
-    var x = this.getInputCode(0) || LiteGraph.EMPTY_CODE;
-    comps += x.getOutputVar() ? 1 : 0;
-    var y = this.getInputCode(1) || LiteGraph.EMPTY_CODE;
-    comps += y.getOutputVar() ? 1 : 0;
-    var z = this.getInputCode(2) || LiteGraph.EMPTY_CODE;
-    comps += z.getOutputVar() ? 1 : 0;
-    var v = this.getInputCode(3) || LiteGraph.EMPTY_CODE;
-    comps += v.getOutputVar() ? 1 : 0;
-    var type = (comps < 2) ? "float" : "vec"+comps;
+    var size = this.getSize();
+    var type = size < 2 ? "float" : "vec"+size;
+    var codes = [];
+    var vars = [];
+    for(var i = 0; i < Math.max(size, 1); i++){
+        codes[i] = this.getInputCode(i) || LiteGraph.EMPTY_CODE;
+        vars[i] = codes[i].getOutputVar() || "0.0"; // the gaps are filled with 0
+    }
 
     this.shader_piece.setType(type);
     var output_code = this.codes[0] = this.shader_piece.getCode(
         { out_var:type+"_"+this.id,
-            a:this.valueToString(type,comps, x.getOutputVar(),y.getOutputVar(),z.getOutputVar(),v.getOutputVar()),
+            a:type+"("+vars.join(",")+")",
             scope:scope,
             order:this.order
         });
-    output_code.merge(x);
-    output_code.merge(y);
-    output_code.merge(z);
-    output_code.merge(v);
-}
-LGraphCompsToVec.prototype.valueToString = function(type,comps,x,y,z,v)
-{
-    var comps_str = Array.prototype.slice.call(arguments,2,2+ parseInt(comps));
-    var val = comps_str.join(",");
-    val = type+"("+val+")";
-    return val;
+    for(var i = 0; i < codes.length; i++)
+        output_code.merge(codes[i]);
 }
 
-// the output type depends on how many inputs are connected
+// the output type depends on the connected inputs
 LGraphCompsToVec.prototype.updateOutputType = function()
 {
-    var connected = 0;
-    for(var i = 0; i < this.inputs.length; i++)
-        if(this.inputs[i].link != null)
-            connected++;
     this.outputs[0].types = {};
-    this.outputs[0].types[this.output_array_types[connected]] = 1;
+    this.outputs[0].types[this.output_array_types[this.getSize()]] = 1;
 }
 
 LGraphCompsToVec.prototype.onInputDisconnect = LGraphCompsToVec.prototype.updateOutputType;
@@ -1782,6 +1800,7 @@ LGraphVecToComps.prototype.onExecute = function()
 
 LGraphVecToComps.prototype.processInputCode = function(scope)
 {
+    this.codes = []; // without its inputs the node has no code
     var input_code = this.getInputCode(0);
 
     if(input_code){
@@ -1848,7 +1867,7 @@ LGraphVecToVec.prototype.processInputCode = function(scope)
         {   out_var:"float_"+this.id,
             out_type:"float",
             in_type:this.getInputType(),
-            a: v.getOutputVar(),
+            a: v.getOutputVar() || "0.0",
             scope:scope,
             order:this.order
         });
@@ -1858,7 +1877,7 @@ LGraphVecToVec.prototype.processInputCode = function(scope)
         {   out_var:"vec2_"+this.id,
             out_type:"vec2",
             in_type:this.getInputType(),
-            a: v.getOutputVar(),
+            a: v.getOutputVar() || "0.0",
             scope:scope,
             order:this.order
         });
@@ -1868,7 +1887,7 @@ LGraphVecToVec.prototype.processInputCode = function(scope)
         {   out_var:"vec3_"+this.id,
             out_type:"vec3",
             in_type:this.getInputType(),
-            a: v.getOutputVar(),
+            a: v.getOutputVar() || "0.0",
             scope:scope,
             order:this.order
         });
@@ -1878,7 +1897,7 @@ LGraphVecToVec.prototype.processInputCode = function(scope)
         {   out_var:"vec4_"+this.id,
             out_type:"vec4",
             in_type:this.getInputType(),
-            a: v.getOutputVar(),
+            a: v.getOutputVar() || "0.0",
             scope:scope,
             order:this.order
         });
@@ -2186,7 +2205,13 @@ LGraphClamp.prototype.onGetNullCode = function(slot, scope)
         return code;
     }
 
-    return LiteGraph.EMPTY_CODE;
+    // x is not connected
+    return this.number_piece.getCode({
+        out_var:"float_"+this.id+""+ slot,
+        a:"0.000",
+        scope:scope,
+        order:this.order-1
+    });
 
 }
 
@@ -2202,6 +2227,14 @@ LGraphClamp.prototype.onDrawBackground = function(ctx)
     if(!this.isInputConnected(2))
         this.inputs[2].label += "="+this.properties["max"].toFixed(3);
 
+}
+
+LGraphClamp.prototype.convertInputs = function(vars)
+{
+    // glsl accepts float limits with any value, otherwise the three need to have the same type
+    if(this.getConnectedType(1) == "float" && this.getConnectedType(2) == "float")
+        return vars;
+    return this.matchInputTypes(vars);
 }
 
 LiteGraph.extendClass(LGraphClamp,LGraph3ParamNode);
@@ -2375,15 +2408,17 @@ LGraphIf.prototype.processInputCode = function(scope)
 
 
 
+    var out_type = this.getOutputType();
+    var zero = out_type+"(0.0)"; // for the results that are not connected
     var output_code = this.codes[0] = this.shader_piece.getCode(
         {
             out_var:"if_"+this.id,
-            out_type: this.getOutputType(),
+            out_type: out_type,
             a: A.getOutputVar() || "0.0",
             b: B.getOutputVar() || "0.0",
-            gt_out: gt.getOutputVar(),
-            lt_out: lt.getOutputVar(),
-            eq_out: eq.getOutputVar(),
+            gt_out: gt.getOutputVar() || zero,
+            lt_out: lt.getOutputVar() || zero,
+            eq_out: eq.getOutputVar() || zero,
             gt: gt_str[scope -1],
             lt: lt_str[scope -1],
             eq: eq_str[scope -1],
@@ -2732,7 +2767,13 @@ LGraphSmooth.prototype.onGetNullCode = function(slot, scope)
         return code;
     }
 
-    return LiteGraph.EMPTY_CODE;
+    // the value is not connected
+    return this.number_piece.getCode({
+        out_var:"float_"+this.id+""+ slot,
+        a:"0.000",
+        scope:scope,
+        order:this.order-1
+    });
 
 }
 

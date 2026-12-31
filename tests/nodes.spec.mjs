@@ -103,6 +103,103 @@ test('nodes accept any mix of types they can be wired with', async ({ editor, pa
     expect(failures).toEqual([]);
 });
 
+test('nodes compile with inputs left unconnected', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const cases = await page.locator('#palette [draggable="true"]').evaluateAll((items) => items.flatMap(({ id }) => {
+        const node = LiteGraph.createNode(id);
+        const inputs = (node.inputs || []).map((input, index) => index);
+        const slot = id.startsWith('texture/') ? 1 : 0; // slot 0 is the image itself
+        const without = (list) => ({ type: id, slot, sources: Object.fromEntries(list.map((index) => [index, null])) });
+        return id === 'core/Output' || !inputs.length ? [] : [...inputs.map((index) => without([index])), without(inputs)];
+    }));
+    const failures = [];
+    for (const item of cases) {
+        // With no inputs CompsToVec has no type, so it can't be connected to anything.
+        if (item.type === 'coordinates/CompsToVec' && Object.keys(item.sources).length === 4) continue;
+        const problem = await page.evaluate(tryNode, item);
+        if (problem) failures.push(`${item.type} without ${Object.keys(item.sources)}: ${problem}`);
+    }
+    expect(failures).toEqual([]);
+});
+
+test('a texture without image can feed any node', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const failures = await page.evaluate(() => ['math/Mul', 'math/Dot', 'math/Pow', 'math/Mix', 'math/Clamp', 'math/SmoothStep', 'math/Sin', 'coordinates/VecToComps', 'coordinates/VecToVec'].filter((type) => {
+        testGraph.clear();
+        const [output, node, texture] = ['core/Output', type, 'texture/TextureSample'].map((type) => {
+            const node = LiteGraph.createNode(type);
+            testGraph.add(node);
+            return node;
+        });
+        texture.connect(1, node, 0);
+        node.connect(0, output, 0);
+        if (output.inputs[0].link == null) node.connect(0, output, 5);
+        vik.app.compile(true, true);
+        return gl.shaders.current === gl.shaders.phong;
+    }));
+    expect(failures).toEqual([]);
+});
+
+test('unplugging an input removes its code', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.evaluate(() => {
+        const [sin, color] = ['math/Sin', 'constants/Color'].map((type) => {
+            const node = LiteGraph.createNode(type);
+            testGraph.add(node);
+            return node;
+        });
+        color.connect(0, sin, 0);
+        sin.connect(0, testGraph.findNodesByType('core/Output')[0], 0);
+    });
+    expect((await editor.expectCompiled()).fragment).toContain('sin(');
+    await page.evaluate(() => testGraph.findNodesByType('math/Sin')[0].disconnectInput(0));
+    expect((await editor.expectCompiled()).fragment).not.toContain('sin(');
+});
+
+test('CompsToVec fills the gaps with 0', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    expect(await page.evaluate(tryNode, { type: 'coordinates/CompsToVec', sources: { 1: null, 3: null } })).toBeNull();
+    expect((await editor.shader()).fragment).toMatch(/vec3 vec3_\d+ = vec3\(float_\d+,0\.0,float_\d+\);/);
+});
+
+// The type of these nodes is not known until their inputs are connected.
+for (const type of ['math/Clamp', 'math/SmoothStep', 'math/Mix', 'math/If', 'math/Mul', 'math/Sin', 'coordinates/CompsToVec']) {
+    test(`${type} can be connected to Output first`, async ({ editor, page }) => {
+        await editor.open('empty_graph.json');
+        const failures = await page.evaluate((type) => {
+            const failures = [];
+            const create = (type) => {
+                const node = LiteGraph.createNode(type);
+                testGraph.add(node);
+                return node;
+            };
+            for (const [name, slot] of [['albedo', 0], ['alpha', 5]]) {
+                for (const source of ['constants/Number', 'constants/ConstVec2', 'constants/ConstVec4']) {
+                    testGraph.clear();
+                    const output = create('core/Output');
+                    const node = create(type);
+                    const check = (step) => {
+                        vik.app.compile(true, true);
+                        if (gl.shaders.current === gl.shaders.phong) failures.push(`${name}, ${source}, ${step}`);
+                    };
+                    node.connect(0, output, slot);
+                    check('nothing connected');
+                    node.inputs.forEach((input, index) => {
+                        create(source).connect(0, node, index);
+                        check(`input ${index} connected`);
+                    });
+                    node.inputs.forEach((input, index) => {
+                        if (input.link != null) node.disconnectInput(index);
+                        check(`input ${index} unplugged`);
+                    });
+                }
+            }
+            return failures;
+        }, type);
+        expect(failures).toEqual([]);
+    });
+}
+
 // GLSL can't compare vectors.
 for (const file of ['empty_graph.json', 'lava.json']) {
     test(`If only compares floats, ${file}`, async ({ editor, page }) => {

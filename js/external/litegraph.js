@@ -2869,9 +2869,9 @@ LGraphNode.prototype.getInputCode = function(slot)
 {
     var link_id = this.inputs[slot].link;
     var link = this.graph.links[link_id];
-    if(link)
-        return this.graph.getNodeById( link.origin_id ).codes[link.origin_slot];
-    return null;
+    var code = link && this.graph.getNodeById( link.origin_id ).codes[link.origin_slot];
+    // a node without code to give is the same as not being connected
+    return code && code.getOutputVar() ? code : null;
 }
 
 /**
@@ -2885,7 +2885,7 @@ LGraphNode.prototype.getConnectedType = function(slot)
         return "float";
     var node = this.graph.getNodeById( link.origin_id );
     var output = node.outputs[link.origin_slot];
-    return LiteGraph.getOtputTypeFromMap(output.use_t ? node.T_out_types : output.types);
+    return LiteGraph.getOtputTypeFromMap(output.use_t ? node.T_out_types : output.types) || "float";
 }
 
 /**
