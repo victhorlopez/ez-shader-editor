@@ -6,6 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
+    "thumbnails": "node thumbnails.mjs",
     "test": "npm run check && npm test --prefix libs/ez-node-shaderlib && playwright test"
   },
   "devDependencies": {

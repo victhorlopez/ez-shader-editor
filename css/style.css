@@ -371,6 +371,40 @@ img.texture-selector{
     width: 60%;
 }
 
+.w2ui-inner-popup .graph-popup ul{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+    padding: 10px;
+}
+body #w2ui-popup .graph-popup .cr.function{
+    height: auto;
+    padding: 0;
+    border: 1px solid #444;
+    overflow: hidden;
+    cursor: pointer;
+}
+body #w2ui-popup .graph-popup ul .function:hover{
+    border-color: #2fa1d6;
+}
+/* the background is what is seen if there is no image */
+.w2ui-inner-popup .graph-image{
+    aspect-ratio: 1;
+    background: #555;
+}
+.w2ui-inner-popup .graph-image img{
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.w2ui-inner-popup .graph-popup .property-name{
+    display: block;
+    float: none;
+    width: auto;
+    padding: 0 4px;
+    text-align: center;
+}
+
 #mesh-changer {
     position: absolute;
     right: 15px;

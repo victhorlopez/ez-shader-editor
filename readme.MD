@@ -77,6 +77,14 @@ The graph, the canvas and the nodes of the editor inherit from its classes, they
 
 Then copy its `css/litegraph.css` to `css/external`, and run `npm run build` and `npm test` here.
 
+Examples of the Load menu
+-----
+They are the graphs listed in `graphs/list.txt`. When you add or change one, make its image again (needs `npm install` and Chrome):
+
+    npm run thumbnails -- lava
+
+Without a name it makes all of them. They are saved in `graphs/thumbs`.
+
 Testing
 -----
 The tests drive the real editor in Chrome, which must be installed:

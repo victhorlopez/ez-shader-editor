@@ -101,6 +101,40 @@ test('Load menu opens a graph', async ({ editor, page }) => {
     await editor.expectCompiled();
 });
 
+test('Load menu shows an image of each graph', async ({ editor, page }) => {
+    const names = fs.readFileSync(new URL('../graphs/list.txt', import.meta.url), 'utf8').split(/\r?\n/);
+    for (const name of names) {
+        for (const file of [`${name}.json`, `thumbs/${name}.jpg`]) {
+            expect(fs.existsSync(new URL(`../graphs/${file.toLowerCase()}`, import.meta.url)), `graphs/${file.toLowerCase()} should exist`).toBe(true);
+        }
+    }
+    await editor.open();
+    await page.locator('#load_graph').click();
+    const images = page.locator('#popup-list img');
+    await expect(images).toHaveCount(names.length);
+    for (const image of await images.all()) {
+        await image.scrollIntoViewIfNeeded(); // they are loaded when they are seen
+        await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBe(256);
+    }
+    await images.nth(names.indexOf('Reflection')).click();
+    await expect.poll(() => editor.nodeTypes()).toContain('texture/TextureSampleCube');
+    await expect(page.locator('#w2ui-popup')).toHaveCount(0);
+    await editor.expectCompiled();
+});
+
+test('Load menu works without the image of a graph', async ({ editor, page }) => {
+    await editor.open();
+    await page.route('**/thumbs/reflection.jpg', (route) => route.abort());
+    await page.locator('#load_graph').click();
+    const entry = page.locator('#popup-list #Reflection');
+    await expect(entry.locator('img')).toHaveCount(0);
+    const [square, name, card] = await Promise.all([entry.locator('.graph-image'), entry.getByText('Reflection'), entry].map((part) => part.boundingBox()));
+    expect(Math.abs(square.width - square.height)).toBeLessThan(1);
+    expect(name.y + name.height, 'the name should be inside the card').toBeLessThanOrEqual(card.y + card.height);
+    await entry.click();
+    await expect.poll(() => editor.nodeTypes()).toContain('texture/TextureSampleCube');
+});
+
 test('Clean Up empties the graph', async ({ editor, page }) => {
     await editor.open();
     await page.locator('#clean_graph').click();

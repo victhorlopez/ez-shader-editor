@@ -415,6 +415,8 @@ vik.app = (function () {
 
                 w2popup.open({
                     title: 'Load Graph',
+                    width: 640,
+                    height: 560,
                     body: '<div class="w2ui-inner-popup">' + list + '</div>'
                 });
 
@@ -435,9 +437,11 @@ vik.app = (function () {
             request.onreadystatechange = function () {
                 if (request.readyState == 4 && request.status == 200) {
                     var txt = request.responseText.split(/\r?\n/);
-                    var html = '<div class="dg"><ul id="popup-list">';
+                    // the images are made with: npm run thumbnails
+                    var html = '<div class="dg graph-popup"><ul id="popup-list">';
                     for (var i in txt) {
-                        html += '<li class="cr function" id="' + txt[i] + '"> <span class="property-name">' + txt[i] + '</span></li>';
+                        html += '<li class="cr function" id="' + txt[i] + '"><div class="graph-image"><img src="graphs/thumbs/' + txt[i].toLowerCase() + '.jpg" alt="" loading="lazy" onerror="this.remove()"></div>' +
+                            '<span class="property-name">' + txt[i].replace(/_/g, ' ') + '</span></li>';
                     }
                     html += '</ul></div>';
                     onComplete(html);
