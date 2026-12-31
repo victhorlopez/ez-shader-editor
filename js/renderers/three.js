@@ -71,7 +71,13 @@ class ThreeRenderer extends ThreePreview {
             { u_cubemap: { value: this.grey_cube } }, { side: THREE.BackSide, depthTest: false, depthWrite: false }));
         this.box.scale.setScalar(50);
         this.box.frustumCulled = false;
+        this.box.renderOrder = -1; // it does not use the depth, so it has to be the first
         this.scene.add(this.box);
+
+        // only for the pool, the shader of the graph has its own light
+        const light = new THREE.DirectionalLight(0xffffff, 2.5);
+        light.position.set(1, 1, 1);
+        this.scene.add(light, new THREE.AmbientLight(0xffffff, 0.8));
 
         this.resize(width, height);
     }

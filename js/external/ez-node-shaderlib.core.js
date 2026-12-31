@@ -1364,6 +1364,33 @@ PPanner.prototype.getCode = function ( params) {
     return new ShaderCode(vertex, fragment, out_var);
 }
 
+/**
+ * Pieces of the nodes that calculate a pattern. `method` is the method of the target that writes it, and `helper` the
+ * function that it calls, if any.
+ */
+function PProcedural(id, method, helper, includes)
+{
+    this.id = id;
+    this.getBodyCode = function(args){ return EZShaderLib.target[method].apply(EZShaderLib.target, args); };
+    this.getHelperCode = function(){ return helper ? EZShaderLib.target.helper(helper) : ""; };
+    this.getIncludes = function(){ return includes || {}; };
+}
+
+// args are the ones of the method of the target, after the name
+PProcedural.prototype.getCode = function (params) {
+    var order = params.hasOwnProperty("order") ? params.order : Number.MAX_VALUE;
+    var is_vertex = params.scope == CodePiece.VERTEX;
+    var vertex = new CodePiece(order);
+    var fragment = new CodePiece(order);
+    var code = is_vertex ? vertex : fragment;
+    code.setBody(this.getBodyCode([params.out_var].concat(params.args, is_vertex)));
+    code.setIncludesFromMap(this.getIncludes());
+    var helper = this.getHelperCode();
+    if(helper)
+        code.addHeaderLine(helper);
+    return new ShaderCode(vertex, fragment, params.out_var);
+}
+
 var PTextureSampleCube = {};
 
 PTextureSampleCube.id = "texture_sample_cube";
@@ -1500,6 +1527,81 @@ PTime.getCode = function (params) {
     return new ShaderCode(vertex, fragment, "u_time");
 }
 
+// Functions that some nodes call, for every dialect of GLSL. The ones of three_nodes.js do the same, so the patterns do not
+// change with the target: a change here has to be done there too.
+EZShaderLib.glsl_helpers = {
+
+    // Sum of `octaves` of gradient noise, in 0..1
+    fractalNoise: "vec3 noiseGradient(vec3 p) {\n" +
+        "      p = fract(p * vec3(0.1031, 0.1030, 0.0973));\n" +
+        "      p += dot(p, p.yxz + 33.33);\n" +
+        "      return fract((p.xxy + p.yxx) * p.zyx) * 2.0 - 1.0;\n" +
+        "}\n" +
+        "float gradientNoise(vec3 p) {\n" +
+        "      vec3 i = floor(p);\n" +
+        "      vec3 f = fract(p);\n" +
+        "      vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);\n" +
+        ["0.0", "1.0"].map(function(z){
+            return "      float n" + z.charAt(0) + " = mix(" + ["0.0", "1.0"].map(function(y){
+                return "mix(" + ["0.0", "1.0"].map(function(x){
+                    var corner = "vec3(" + [x, y, z].join(", ") + ")";
+                    return "dot(noiseGradient(i + " + corner + "), f - " + corner + ")";
+                }).join(", ") + ", u.x)";
+            }).join(",\n            ") + ", u.y);\n";
+        }).join("") +
+        "      return mix(n0, n1, u.z);\n" +
+        "}\n" +
+        "float fractalNoise(vec3 p, float octaves) {\n" +
+        "      float sum = 0.0;\n" +
+        "      float total = 0.0;\n" +
+        "      float amplitude = 1.0;\n" +
+        "      for (int i = 0; i < 6; i++) {\n" +
+        "            if (float(i) >= octaves) break;\n" +
+        "            sum += amplitude * gradientNoise(p);\n" +
+        "            total += amplitude;\n" +
+        "            amplitude *= 0.5;\n" +
+        "            p = p * 2.0 + 17.3;\n" +
+        "      }\n" +
+        "      return clamp(0.5 + 0.9 * sum / total, 0.0, 1.0);\n" +
+        "}\n",
+
+    // x: distance to the nearest point, y: distance to the edge of the cell, z: random number of the cell
+    voronoi: "vec3 voronoiHash(vec2 cell) {\n" +
+        "      vec3 p = fract(cell.xyx * vec3(0.1031, 0.1030, 0.0973));\n" +
+        "      p += dot(p, p.yzx + 33.33);\n" +
+        "      return fract((p.xxy + p.yzz) * p.zyx);\n" +
+        "}\n" +
+        "vec2 voronoiPoint(vec2 cell, float time, float jitter) {\n" +
+        "      return 0.5 + 0.5 * jitter * sin(time + 6.2831853 * voronoiHash(cell).xy);\n" +
+        "}\n" +
+        "vec3 voronoi(vec2 p, float time, float jitter) {\n" +
+        "      vec2 cell = floor(p);\n" +
+        "      vec2 f = fract(p);\n" +
+        "      vec2 nearest = vec2(8.0);\n" +
+        "      vec2 nearest_cell = vec2(0.0);\n" +
+        "      for (int y = -1; y <= 1; y++)\n" +
+        "      for (int x = -1; x <= 1; x++) {\n" +
+        "            vec2 g = vec2(float(x), float(y));\n" +
+        "            vec2 r = g + voronoiPoint(cell + g, time, jitter) - f;\n" +
+        "            if (dot(r, r) < dot(nearest, nearest)) {\n" +
+        "                  nearest = r;\n" +
+        "                  nearest_cell = g;\n" +
+        "            }\n" +
+        "      }\n" +
+        "      // https://iquilezles.org/articles/voronoilines/\n" +
+        "      float edge = 8.0;\n" +
+        "      for (int y = -2; y <= 2; y++)\n" +
+        "      for (int x = -2; x <= 2; x++) {\n" +
+        "            vec2 g = nearest_cell + vec2(float(x), float(y));\n" +
+        "            vec2 r = g + voronoiPoint(cell + g, time, jitter) - f;\n" +
+        "            vec2 side = r - nearest;\n" +
+        "            if (dot(side, side) > 0.00001)\n" +
+        "                  edge = min(edge, dot(0.5 * (nearest + r), normalize(side)));\n" +
+        "      }\n" +
+        "      return vec3(length(nearest), edge, voronoiHash(cell + nearest_cell).z);\n" +
+        "}\n"
+};
+
 /**
  * A target is the adapter between the pieces and a language. All of them have these methods, so the pieces never ask which
  * target is running:
@@ -1516,6 +1618,12 @@ PTime.getCode = function (params) {
  *   fresnel(name, normal, exp)
  *   panner(type, name, uv, dx, dy, time)
  *   reflectedVector()              declares reflected_vector
+ *   noise(name, uv, scale, octaves, time)          declares a float in 0..1
+ *   voronoi(name, uv, scale, time, jitter)         declares a vec3: distance to the point, distance to the edge, random number
+ *   heightToNormal(name, height, strength, is_vertex)     declares a normal in world space. There are no derivatives in the
+ *                                  vertex shader, so it is zero there
+ *   sceneDepth(name, is_vertex)    declares the distance to what is behind the surface, 1000 if the scene can't be read
+ *   helper(name)                   code of a function that the ones above call, or nothing if the target adds it by itself
  *   exportFile(shader, flags)      returns {name, content}, what is given to the user
  *
  *   label                          name shown to people
@@ -1572,6 +1680,33 @@ EZShaderLib.glsl = {
             "      " + name + ".x += " + dx + " * " + time + ";\n" +
             "      " + name + ".y += " + dy + " * " + time + ";\n";
     },
+
+    noise: function(name, uv, scale, octaves, time)
+    {
+        return this.declare("float", name, "fractalNoise(vec3(" + uv + " * " + scale + ", " + time + "), " + octaves + ")");
+    },
+
+    voronoi: function(name, uv, scale, time, jitter)
+    {
+        return this.declare("vec3", name, "voronoi(" + uv + " * " + scale + ", " + time + ", " + jitter + ")");
+    },
+
+    // Mikkelsen 2010, Bump Mapping Unparametrized Surfaces on the GPU
+    heightToNormal: function(name, height, strength, is_vertex)
+    {
+        if(is_vertex)
+            return this.declare("vec3", name, "vec3(0.0)");
+        return "vec3 " + name + "_x = cross(dFdy(v_pos), normal);\n" +
+            "      vec3 " + name + "_y = cross(normal, dFdx(v_pos));\n" +
+            "      float " + name + "_det = dot(dFdx(v_pos), " + name + "_x);\n" +
+            "      vec3 " + name + "_slope = sign(" + name + "_det) * (dFdx(" + height + ") * " + name + "_x + dFdy(" + height + ") * " + name + "_y);\n" +
+            "      vec3 " + name + " = normalize(abs(" + name + "_det) * normal - " + strength + " * " + name + "_slope);\n";
+    },
+
+    // the shader does not have the depth of the scene
+    sceneDepth: function(name) { return this.declare("float", name, "1000.0"); },
+
+    helper: function(name) { return EZShaderLib.glsl_helpers[name]; },
 
     reflectedVector: function()
     {
@@ -1787,7 +1922,77 @@ var PROPERTIES = {
 // What a graph can call. Anything else is an error, see checkCode.
 var FUNCTIONS = ["float", "vec2", "vec3", "vec4", "texture", "cubeTexture", "add", "sub", "mul", "div", "length", "exp", "exp2",
     "sin", "normalize", "cos", "tan", "asin", "acos", "atan", "abs", "sign", "floor", "ceil", "fract", "distance", "dot", "cross",
-    "reflect", "mod", "min", "max", "step", "pow", "refract", "mix", "smoothstep", "clamp", "negate", "select", "greaterThan", "lessThan"];
+    "reflect", "mod", "min", "max", "step", "pow", "refract", "mix", "smoothstep", "clamp", "negate", "select", "greaterThan", "lessThan",
+    "dFdx", "dFdy", "fractalNoise", "voronoi", "sceneDistance"];
+
+// Functions that are not in three.js, they are only written if they are used. The same as the ones of glsl_helpers.js, so the
+// patterns do not change with the target.
+var HELPERS = {
+    sceneDistance: [
+        "// from the surface to what is behind it, in the direction of the camera",
+        "const sceneDistance = () => distance(getViewPosition(screenUV, viewportDepthTexture(screenUV).x, cameraProjectionMatrixInverse), positionView);"
+    ],
+    fractalNoise: [
+        "const noiseGradient = Fn(([position]) => {",
+        "    const p = fract(position.mul(vec3(0.1031, 0.1030, 0.0973))).toVar();",
+        "    p.addAssign(dot(p, p.yxz.add(33.33)));",
+        "    return fract(p.xxy.add(p.yxx).mul(p.zyx)).mul(2.0).sub(1.0);",
+        "}, { position: 'vec3', return: 'vec3' });",
+        "const gradientNoise = Fn(([p]) => {",
+        "    const i = floor(p).toVar();",
+        "    const f = fract(p).toVar();",
+        "    const u = f.mul(f).mul(f).mul(f.mul(f.mul(6.0).sub(15.0)).add(10.0)).toVar();",
+        "    const corner = (x, y, z) => dot(noiseGradient(i.add(vec3(x, y, z))), f.sub(vec3(x, y, z)));",
+        "    const side = (z) => mix(mix(corner(0, 0, z), corner(1, 0, z), u.x), mix(corner(0, 1, z), corner(1, 1, z), u.x), u.y);",
+        "    return mix(side(0), side(1), u.z);",
+        "}, { p: 'vec3', return: 'float' });",
+        "const fractalNoise = (p, octaves) => {",
+        "    let sum = float(0.0), total = 0, amplitude = 1;",
+        "    for (let i = 0; i < octaves; i++) {",
+        "        sum = sum.add(gradientNoise(p).mul(amplitude));",
+        "        total += amplitude;",
+        "        amplitude *= 0.5;",
+        "        p = p.mul(2.0).add(17.3);",
+        "    }",
+        "    return clamp(sum.mul(0.9 / total).add(0.5), 0.0, 1.0);",
+        "};"
+    ],
+    voronoi: [
+        "const voronoiHash = Fn(([cell]) => {",
+        "    const p = fract(cell.xyx.mul(vec3(0.1031, 0.1030, 0.0973))).toVar();",
+        "    p.addAssign(dot(p, p.yzx.add(33.33)));",
+        "    return fract(p.xxy.add(p.yzz).mul(p.zyx));",
+        "}, { cell: 'vec2', return: 'vec3' });",
+        "const voronoiPoint = Fn(([cell, time, jitter]) => sin(voronoiHash(cell).xy.mul(6.2831853).add(time)).mul(jitter).mul(0.5).add(0.5),",
+        "    { cell: 'vec2', time: 'float', jitter: 'float', return: 'vec2' });",
+        "// x: distance to the nearest point, y: distance to the edge of the cell, z: random number of the cell",
+        "const voronoi = Fn(([p, time, jitter]) => {",
+        "    const cell = floor(p).toVar();",
+        "    const f = fract(p).toVar();",
+        "    const nearest = vec2(8.0).toVar();",
+        "    const nearest_cell = vec2(0.0).toVar();",
+        "    Loop({ start: -1, end: 1, condition: '<=' }, { start: -1, end: 1, condition: '<=' }, ({ i, j }) => {",
+        "        const g = vec2(float(j), float(i)).toVar();",
+        "        const r = g.add(voronoiPoint(cell.add(g), time, jitter)).sub(f).toVar();",
+        "        If(dot(r, r).lessThan(dot(nearest, nearest)), () => {",
+        "            nearest.assign(r);",
+        "            nearest_cell.assign(g);",
+        "        });",
+        "    });",
+        "    // https://iquilezles.org/articles/voronoilines/",
+        "    const edge = float(8.0).toVar();",
+        "    Loop({ start: -2, end: 2, condition: '<=' }, { start: -2, end: 2, condition: '<=' }, ({ i, j }) => {",
+        "        const g = nearest_cell.add(vec2(float(j), float(i))).toVar();",
+        "        const r = g.add(voronoiPoint(cell.add(g), time, jitter)).sub(f).toVar();",
+        "        const side = r.sub(nearest).toVar();",
+        "        If(dot(side, side).greaterThan(0.00001), () => {",
+        "            edge.assign(min(edge, dot(nearest.add(r).mul(0.5), normalize(side))));",
+        "        });",
+        "    });",
+        "    return vec3(length(nearest), edge, voronoiHash(cell.add(nearest_cell)).z);",
+        "}, { p: 'vec2', time: 'float', jitter: 'float', return: 'vec3' });"
+    ]
+};
 
 // The variables that pieces expect to find, with the ones that they need. They are only written if they are used.
 var FRAGMENT_VARIABLES = [
@@ -1824,7 +2029,9 @@ var VERTEX_VARIABLES = [
 
 var IMPORTS = FUNCTIONS.concat("mat3", "uniform", "uv", "time", "deltaTime", "positionWorld", "positionView", "positionLocal",
     "normalLocal", "normalWorldGeometry", "negateOnBackSide", "cameraPosition", "cameraNear", "cameraFar", "cameraViewMatrix",
-    "modelWorldMatrix", "transformDirection", "dFdx", "dFdy", "inverseSqrt", "greaterThanEqual");
+    "cameraProjectionMatrix", "getScreenPosition", "viewportOpaqueMipTexture", "modelWorldMatrix", "transformDirection", "inverseSqrt", "greaterThanEqual", "Fn", "If", "Loop",
+    "getViewPosition", "screenUV", "viewportDepthTexture", "cameraProjectionMatrixInverse")
+    .filter(function(name){ return !HELPERS[name]; });
 
 function getWords(code)
 {
@@ -1950,6 +2157,30 @@ EZShaderLib.targets["three-nodes"] = {
     {
         return this.declare(type, name, "add(" + uv + ",mul(vec2(" + dx + "," + dy + ")," + time + "))");
     },
+    noise: function(name, uv, scale, octaves, time)
+    {
+        return this.declare("float", name, "fractalNoise(vec3(mul(" + uv + "," + scale + ")," + time + ")," + octaves + ")");
+    },
+    voronoi: function(name, uv, scale, time, jitter)
+    {
+        return this.declare("vec3", name, "voronoi(mul(" + uv + "," + scale + ")," + time + "," + jitter + ")");
+    },
+    heightToNormal: function(name, height, strength, is_vertex)
+    {
+        if(is_vertex)
+            return this.declare("vec3", name, "vec3(0.0,0.0,0.0)");
+        var x = name + "_x", y = name + "_y", det = name + "_det", slope = name + "_slope";
+        return this.declare("vec3", x, "cross(dFdy(v_pos),normal)") +
+            this.declare("vec3", y, "cross(normal,dFdx(v_pos))") +
+            this.declare("float", det, "dot(dFdx(v_pos)," + x + ")") +
+            this.declare("vec3", slope, "mul(sign(" + det + "),add(mul(dFdx(" + height + ")," + x + "),mul(dFdy(" + height + ")," + y + ")))") +
+            this.declare("vec3", name, "normalize(sub(mul(abs(" + det + "),normal),mul(" + slope + "," + strength + ")))");
+    },
+    sceneDepth: function(name, is_vertex)
+    {
+        return this.declare("float", name, is_vertex ? "1000.0" : "sceneDistance()");
+    },
+    helper: function() { return ""; }, // createShader adds the ones of HELPERS
     reflectedVector: function() { return this.declare("vec3", "reflected_vector", "reflect(view_dir,normal)"); },
     sample2D: function(id, uv) { return "texture(" + id + ", " + uv + ")"; },
     sampleCube: function(id, dir) { return "cubeTexture(" + id + ", " + dir + ")"; },
@@ -2011,7 +2242,10 @@ EZShaderLib.targets["three-nodes"] = {
         for(var name in vars)
             if(name != "vertex offset")
                 values[name] = name == "albedo" || name == "emission" || name == "sheen" ? vars[name] + ".xyz" : vars[name];
+        var adds_refraction = vars.refraction && vars.albedo && !vars.transmission;
         Object.keys(PROPERTIES).forEach(function(name){
+            if(adds_refraction && (name == "emission" || name == "thickness"))
+                return; // they are written with the refraction
             if(values[name])
                 assigned.push("material." + PROPERTIES[name] + " = " + values[name] + ";");
         });
@@ -2024,7 +2258,18 @@ EZShaderLib.targets["three-nodes"] = {
             assigned.push("material.shininessNode = " + vars.gloss + ";");
         if(vars["alpha clip"])
             assigned.push("material.maskNode = greaterThanEqual(" + vars["alpha clip"] + ", u_alpha_threshold);");
-        if(vars.refraction){ // it is seen as glass unless the graph says something else
+        if(adds_refraction){
+            // The transmission of three.js is multiplied by the albedo. Here what is behind is added to it, like in the other
+            // targets, so the albedo can be a reflection. With a backdrop three.js draws the material after what is behind.
+            var thickness = vars.thickness || "1.0";
+            assigned.push("const refracted_pos = add(v_pos, mul(refract(view_dir, normal, div(1.0, " + vars.refraction + ")), " + thickness + "));",
+                "const refracted_uv = getScreenPosition(mul(cameraViewMatrix, vec4(refracted_pos, 1.0)).xyz, cameraProjectionMatrix);",
+                "const refraction_color = viewportOpaqueMipTexture(refracted_uv).xyz;",
+                "material.emissiveNode = " + (values.emission ? "add(" + values.emission + ", refraction_color)" : "refraction_color") + ";",
+                "material.backdropNode = refraction_color;",
+                "material.backdropAlphaNode = float(0.0); // it is already in emissiveNode");
+            if(!vars.roughness) assigned.push("material.roughness = 0;");
+        } else if(vars.refraction){ // it is seen as glass unless the graph says something else
             if(!vars.transmission) assigned.push("material.transmission = 1;");
             if(!vars.thickness) assigned.push("material.thickness = 1;");
             if(!vars.roughness) assigned.push("material.roughness = 0;");
@@ -2032,7 +2277,7 @@ EZShaderLib.targets["three-nodes"] = {
 
         var lines = getLines(fragment);
         var stage = writeStage(FRAGMENT_VARIABLES, lines, Object.keys(values).map(function(name){ return values[name]; })
-            .concat(vars.normal ? "normal" : []));
+            .concat(vars.normal ? "normal" : [], adds_refraction ? ["normal", "view_dir", "v_pos"] : []));
         var names = checkCode(lines, known.concat(stage.names));
         for(var name in values)
             checkExpression(values[name], names);
@@ -2053,6 +2298,15 @@ EZShaderLib.targets["three-nodes"] = {
         }
         if(uniforms.length)
             code.push("material.uniforms = { " + uniforms.map(function(uniform){ return uniform[0]; }).join(", ") + " };");
+
+        var used = getWords(code.join("\n"));
+        if(used.sceneDistance && !vars.refraction && !vars.transmission)
+            code.push("material.backdropNode = vec3(0.0); // only to draw it after what is behind",
+                "material.backdropAlphaNode = float(0.0);");
+        Object.keys(HELPERS).reverse().forEach(function(name){
+            if(used[name])
+                code = HELPERS[name].concat(code);
+        });
 
         var material_code = code.join("\n");
         var words = getWords(material_code);
@@ -2118,7 +2372,7 @@ EZShaderLib.targets["three-nodes"] = {
             textures[sampler.uniform] = {name: sampler.name, cube: !!sampler.cube, colorSpace: sampler.color ? "srgb" : ""};
         });
         var has_textures = shader.samplers.length > 0;
-        var uses_transmission = /\.transmission(Node)? = /.test(shader.material_code);
+        var uses_transmission = /\.(transmission(Node)?|backdropNode) = /.test(shader.material_code);
         return {
             name: "material.three.js",
             content: "// Made with ez-shader-editor. A material of three.js (r188 or later) that works with the lights of your scene.\n" +

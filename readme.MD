@@ -22,9 +22,17 @@ The Export button gives a file for [three.js](https://threejs.org), of the kind 
 Colors are calculated in linear light, like in three.js and most editors, so the same graph can look different as a raw shader. Images that are colors have to be converted, and the ones with data, like masks or roughness, can't be. The `color_space` property of the texture nodes says which one it is: Auto finds it in the connections, and Color and Data choose it. `Material_linear` is the graph `Material` with its colors adjusted for this.
 
 The names of the textures are in the file. `loadTextures` is only there if the material has some. The global properties of the graph are in `material.uniforms`, like `material.uniforms.float_3.value = 1`.
-It needs three.js r188 or later and `WebGPURenderer`, that uses WebGL 2 if there is no WebGPU. `WebGLRenderer` also works with [WebGLNodesHandler](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/WebGLNodesHandler.js), but without transmission.
+It needs three.js r188 or later and `WebGPURenderer`, that uses WebGL 2 if there is no WebGPU. `WebGLRenderer` also works with [WebGLNodesHandler](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/WebGLNodesHandler.js), but without transmission or refraction.
+
+With `refraction`, what is behind the object is added to the albedo, like in the raw shader. If `transmission` is also connected it is the one of three.js, where the albedo tints what is behind.
 
 **Raw shader (expert)** is a `RawShaderMaterial` with all the GLSL code, for `WebGLRenderer`. It has its own light, in its uniforms, so it ignores the ones of the scene.
+
+Patterns
+-----
+The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the texture coordinates if there is nothing connected, and they only move with a `Time` connected. `HeightToNormal` makes the normal of Output from any height. `Stylized_water` is an example with the three.
+
+`SceneDepth`, in `coordinates`, is the distance from the surface to what is seen behind it: with it water can be clear at the shore and dark where it is deep. The material has to be drawn after the rest of the scene, and the exported one already is. It only works in node materials with `WebGPURenderer`: in the raw shader it is always far. The Pool button of the preview has something to see through the water.
 
 Renderers and targets
 -----

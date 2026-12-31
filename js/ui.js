@@ -292,6 +292,7 @@ vik.ui = (function () {
         addMeshChangerButton("sphere","fa fa-globe","Sphere");
         addMeshChangerButton("box","fa fa-cube","Cube");
         addMeshChangerButton("plane","fa fa-square-o","Plane");
+        addMeshChangerButton("pool","fa fa-tint","Pool, to see through water");
         addMeshChangerButton("torus","fa fa-circle-o","Torus");
         addMeshChangerButton("lee","fa fa-user","Lee");
         addMeshChangerButton("grid","fa fa-th","Toggle Grid");

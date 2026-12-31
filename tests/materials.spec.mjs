@@ -255,3 +255,70 @@ test('the color space of an image can be chosen', async ({ editor, page }) => {
     await expect(editor.property('texture_type')).toBeVisible();
     await expect(editor.property('color_space')).toHaveCount(0);
 });
+
+for (const graph of ['water.json', 'glass.json']) {
+    test(`${graph} is as bright as in the raw shader`, async ({ editor, page }) => {
+        await editor.open(graph);
+        await page.evaluate(() => { vik.app.view.show_grid = false; }); // the raw shader only refracts the skybox
+        const brightness = async () => sum(await editor.previewColor(120)); // the water moves, so a small part of it is not enough
+        await page.waitForTimeout(500);
+        const nodes = await brightness();
+        await page.locator('#renderer_select').selectOption('three');
+        await expect(page.locator('#fragment_code')).toHaveCount(1);
+        await page.waitForTimeout(500);
+        const raw = await brightness();
+        expect(nodes / raw, `${nodes} and ${raw}`).toBeGreaterThan(0.6); // the waves change it up to a quarter, multiplying by the albedo gives 0.25
+        expect(nodes / raw, `${nodes} and ${raw}`).toBeLessThan(1.25);
+    });
+}
+
+test('SceneDepth is the distance to what is behind', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    for (const material of ['basic', 'physical']) { // the second one is not transparent by itself
+        await page.evaluate((material) => {
+            testGraph.clear();
+            testGraph.material = material;
+            vik.app.view.mesh = 'pool';
+            const [output, depth, half, grey, black] = ['core/Output', 'coordinates/SceneDepth', 'math/Mul', 'coordinates/CompsToVec', 'constants/Color'].map((type) => {
+                const node = LiteGraph.createNode(type);
+                testGraph.add(node);
+                return node;
+            });
+            half.properties.B = 0.5;
+            black.properties.color = '#000000';
+            depth.connect(0, half, 0);
+            for (let i = 0; i < 3; ++i) half.connect(0, grey, i);
+            grey.connect(0, output, material === 'basic' ? 0 : 2);
+            if (material === 'physical') {
+                black.connect(0, output, 0);
+                const none = LiteGraph.createNode('constants/Number');
+                testGraph.add(none);
+                none.properties.value = 0;
+                none.connect(0, output, 3); // no reflections
+            }
+            vik.app.compile(true, true);
+        }, material);
+        await editor.expectCompiled();
+        // from the center of the water, in the direction of the camera, until the sand of createPool
+        const direction = [-1.5, -2.6].map((value) => value / Math.hypot(1.5, 2.6));
+        const getHeight = (z) => 0.1 - 0.35 * (z + 1.5) + 0.05 * Math.sin(z * 2) + 0.03 * Math.sin(z * 9);
+        let expected = 0;
+        while (direction[0] * expected > getHeight(direction[1] * expected)) expected += 0.001;
+        const read = async () => {
+            const value = (await editor.previewColor(6))[0] / 255;
+            return 2 * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        };
+        await expect.poll(async () => Math.abs(await read() - expected), `${material}, expected ${expected}`).toBeLessThan(0.05);
+    }
+});
+
+test('the refraction of Stylized_water shows what is below only where there is little water', async ({ editor, page }) => {
+    await editor.open('stylized_water.json');
+    const { fragment } = await editor.expectCompiled();
+    expect(fragment).toMatch(/material\.transmissionNode = /);
+    expect(fragment).toMatch(/material\.thicknessNode = /);
+    expect(fragment).not.toContain('backdropNode'); // the transmission is the one of three.js
+    await page.locator('#cubemap').click();
+    const [red, green, blue] = await editor.previewColor(60);
+    expect(blue, `${[red, green, blue]}`).toBeGreaterThan(red);
+});

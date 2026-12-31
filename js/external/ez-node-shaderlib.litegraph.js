@@ -1641,6 +1641,22 @@ LGraphPixelNormalWS.prototype.processInputCode = function(scope)
 
 LiteGraph.registerShaderNodeType("coordinates/"+LGraphPixelNormalWS.title, LGraphPixelNormalWS);
 
+function LGraphSceneDepth()
+{
+    this.addShaderOutput("distance","float", {float:1});
+    this.shader_piece = new PProcedural("scene_depth", "sceneDepth");
+}
+
+LGraphSceneDepth.title = "SceneDepth";
+LGraphSceneDepth.desc = "Distance from the surface to what is seen behind it, like the depth of water. Only in node materials: the others can't read the scene, so it is always far";
+
+LGraphSceneDepth.prototype.processInputCode = function(scope)
+{
+    this.codes[0] = this.shader_piece.getCode({out_var:"scene_depth_"+this.id, args:[], scope:scope, order:this.order});
+}
+
+LiteGraph.registerShaderNodeType("coordinates/"+LGraphSceneDepth.title, LGraphSceneDepth);
+
 //UVS
 function LGraphUVs()
 {
@@ -3415,3 +3431,116 @@ LGraphSubOp.desc = "Substraction of the inputs";
 
 LiteGraph.extendClass(LGraphSubOp,LGraphOperation);
 LiteGraph.registerShaderNodeType("math/"+LGraphSubOp.title, LGraphSubOp);
+
+// The coordinates of the patterns, the ones of the mesh if there is nothing connected
+function getPatternInputs(node, scope)
+{
+    var coordinate = node.getInputCode(0) || PUVs.getCode({order:node.order-1, scope:scope});
+    var time = node.getInputCode(1); // it does not move without it
+    return {
+        coordinate: coordinate.getOutputVar(),
+        time: time ? time.getOutputVar() : "0.0",
+        mergeIn: function(code){
+            code.merge(coordinate);
+            if(time)
+                code.merge(time);
+        }
+    };
+}
+
+function LGraphNoise()
+{
+    this.addShaderOutput("result","float", {float:1});
+    this.addShaderInput("coordinate","vec2", {vec2:1});
+    this.addShaderInput("time","float", {float:1});
+    this.properties = { Scale:5.0,
+                        Octaves:3 };
+    this.options = {    Scale:{step:0.1},
+                        Octaves:{min:1, max:6, step:1}
+    };
+    this.shader_piece = new PProcedural("noise", "noise", "fractalNoise");
+}
+
+LGraphNoise.title = "Noise";
+LGraphNoise.desc = "Smooth random pattern, from 0 to 1. Time changes its shape";
+
+LGraphNoise.prototype.processInputCode = function(scope)
+{
+    var inputs = getPatternInputs(this, scope);
+    var octaves = Math.min(6, Math.max(1, Math.round(this.properties.Octaves)));
+    var code = this.codes[0] = this.shader_piece.getCode({
+        out_var:"noise_"+this.id,
+        args:[inputs.coordinate, Number(this.properties.Scale).toFixed(3), octaves.toFixed(1), inputs.time],
+        scope:scope,
+        order:this.order
+    });
+    inputs.mergeIn(code);
+}
+
+LiteGraph.registerShaderNodeType("procedural/"+LGraphNoise.title, LGraphNoise);
+
+function LGraphVoronoi()
+{
+    this.addShaderOutput("distance","float", {float:1});
+    this.addShaderOutput("edge","float", {float:1});
+    this.addShaderOutput("cell","float", {float:1});
+    this.addShaderInput("coordinate","vec2", {vec2:1});
+    this.addShaderInput("time","float", {float:1});
+    this.properties = { Scale:5.0,
+                        Jitter:1.0 };
+    this.options = {    Scale:{step:0.1},
+                        Jitter:{min:0, max:1, step:0.01}
+    };
+    this.shader_piece = new PProcedural("voronoi", "voronoi", "voronoi");
+}
+
+LGraphVoronoi.title = "Voronoi";
+LGraphVoronoi.desc = "Cells: distance to their point, distance to their edge, and a random number for each one. Time moves them";
+
+LGraphVoronoi.prototype.processInputCode = function(scope)
+{
+    var inputs = getPatternInputs(this, scope);
+    var code = this.shader_piece.getCode({
+        out_var:"voronoi_"+this.id,
+        args:[inputs.coordinate, Number(this.properties.Scale).toFixed(3), inputs.time, Number(this.properties.Jitter).toFixed(3)],
+        scope:scope,
+        order:this.order
+    });
+    inputs.mergeIn(code);
+    this.codes = ["x", "y", "z"].map(function(channel){
+        var output = code.clone();
+        output.output_var = code.getOutputVar()+"."+channel;
+        return output;
+    });
+}
+
+LiteGraph.registerShaderNodeType("procedural/"+LGraphVoronoi.title, LGraphVoronoi);
+
+function LGraphHeightToNormal()
+{
+    this.addShaderOutput("normal","vec3", {vec3:1});
+    this.addShaderInput("height","float", {float:1});
+    this.properties = { Strength:0.1 };
+    this.options = { Strength:{step:0.01} };
+    this.shader_piece = new PProcedural("height_to_normal", "heightToNormal", null, {v_pos:1, v_normal:1});
+}
+
+LGraphHeightToNormal.title = "HeightToNormal";
+LGraphHeightToNormal.desc = "Normal of a surface with a height, for the normal of Output. Strength is how tall it is";
+
+LGraphHeightToNormal.prototype.processInputCode = function(scope)
+{
+    this.codes = []; // without a height there is nothing to change
+    var height = this.getInputCode(0);
+    if(!height)
+        return;
+    var code = this.codes[0] = this.shader_piece.getCode({
+        out_var:"bump_"+this.id,
+        args:[height.getOutputVar(), Number(this.properties.Strength).toFixed(4)],
+        scope:scope,
+        order:this.order
+    });
+    code.merge(height);
+}
+
+LiteGraph.registerShaderNodeType("procedural/"+LGraphHeightToNormal.title, LGraphHeightToNormal);

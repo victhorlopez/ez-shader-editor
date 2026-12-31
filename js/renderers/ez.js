@@ -62,6 +62,7 @@ class EzRenderer {
         this.grid.scale = [50, 50, 50];
         this.scene.addChild(this.grid);
 
+        this.renderer.addMesh('pool', GL.Mesh.plane({ xz: true, size: 3, detail: 150 }, this.context)); // only the water
         this.renderer.addMesh('torus', GL.Mesh.fromURL('assets/meshes/torus.obj'));
         this.context.textures.cube_default = this.createTexture(null, true);
     }

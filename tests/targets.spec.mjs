@@ -117,3 +117,81 @@ test('without node materials the raw shader is used', async ({ page, renderer })
     await expect(page.locator('#renderer_select')).toHaveValue('three');
     await expect(page.locator('#preview_canvas')).toBeVisible();
 });
+
+// GLSL and TSL have their own version of these functions
+test('the patterns are the same in every target', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three-nodes');
+    editor.changes_renderer = true;
+    await editor.open('empty_graph.json');
+    const linear = (value) => (value /= 255) <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    const cases = [];
+    for (const scale of [1.3, 2.9, 4.4]) for (const [type, slot] of [['Noise', 0], ['Voronoi', 0], ['Voronoi', 1], ['Voronoi', 2]]) cases.push({ type, slot, scale });
+    const measure = async (id) => {
+        await page.locator('#renderer_select').selectOption(id);
+        await expect.poll(() => page.evaluate(() => testGraph.shader_target.label && !!testGraph.shader_target.materials)).toBe(id === 'three-nodes');
+        const values = [];
+        for (const item of cases) {
+            await page.evaluate(({ type, slot, scale }) => {
+                testGraph.clear();
+                testGraph.material = 'basic';
+                vik.app.view.mesh = 'plane';
+                const add = (type, properties) => {
+                    const node = LiteGraph.createNode(type);
+                    Object.assign(node.properties, properties);
+                    testGraph.add(node);
+                    return node;
+                };
+                const output = add('core/Output');
+                const node = add(`procedural/${type}`, { Scale: scale });
+                add('constants/Number', { value: 0.7 }).connect(0, node, 1);
+                // in the raw shader the emission is the only one without light, and in Basic it is the color
+                const is_raw = !testGraph.shader_target.materials;
+                const grey = add('coordinates/CompsToVec');
+                for (let i = 0; i < 3; ++i) node.connect(slot, grey, i);
+                if (!grey.connect(0, output, is_raw ? 2 : 0)) throw new Error('not connected');
+                if (is_raw) {
+                    add('constants/Color', { color: '#000000' }).connect(0, output, 0);
+                    add('constants/Number', { value: 0 }).connect(0, output, 3);
+                }
+                vik.app.compile(true, true);
+            }, item);
+            await editor.expectCompiled();
+            const [red] = await editor.previewColor();
+            values.push(id === 'three-nodes' ? linear(red) : red / 255);
+        }
+        return values;
+    };
+    const nodes = await measure('three-nodes');
+    const raw = await measure('three');
+    expect(Math.max(...raw) - Math.min(...raw)).toBeGreaterThan(0.3); // not a flat color
+    raw.forEach((value, i) => expect(Math.abs(value - nodes[i]), `${JSON.stringify(cases[i])}: ${value} and ${nodes[i]}`).toBeLessThan(0.03));
+});
+
+test('HeightToNormal leans away from what is higher', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.evaluate(() => {
+        vik.app.view.mesh = 'plane';
+        const add = (type) => {
+            const node = LiteGraph.createNode(type);
+            testGraph.add(node);
+            return node;
+        };
+        const output = testGraph.findNodesByType('core/Output')[0];
+        const [uvs, split, bump, none] = ['coordinates/TextureCoords', 'coordinates/VecToComps', 'procedural/HeightToNormal', 'constants/Number'].map(add);
+        bump.properties.Strength = 1;
+        none.properties.value = 0;
+        uvs.connect(0, split, 0);
+        split.connect(0, bump, 0); // higher to the right
+        bump.connect(0, output, 1);
+        none.connect(0, output, 3);
+        vik.app.compile(true, true);
+    });
+    const lit_from = async (x) => {
+        await page.evaluate((x) => Object.assign(vik.app.scene_properties, { light_dir_x: x, light_dir_y: 0, light_dir_z: 0 }), x);
+        await editor.expectCompiled();
+        return (await editor.previewColor())[0];
+    };
+    const left = await lit_from(-1);
+    const right = await lit_from(1);
+    expect(left).toBeGreaterThan(right + 80);
+});

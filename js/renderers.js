@@ -18,7 +18,7 @@
  *   render(view)                    view is {mesh, flags, show_grid, show_skybox}
  *   dispose()
  *
- * All of them have the meshes sphere, box, plane, torus and lee. The camera is moved with the mouse.
+ * All of them have the meshes sphere, box, plane, torus, lee and pool. The camera is moved with the mouse.
  */
 var vik = vik || {};
 

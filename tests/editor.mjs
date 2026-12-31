@@ -66,15 +66,15 @@ class Editor {
     }
 
     // Average colour of the middle of the preview, read in the frame it was drawn.
-    previewColor() {
-        return this.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
+    previewColor(size = 20) {
+        return this.page.evaluate((size) => new Promise((resolve) => requestAnimationFrame(() => {
             const source = document.getElementById('preview_canvas');
             const copy = document.createElement('canvas');
             copy.width = copy.height = 1;
             const context = copy.getContext('2d');
-            context.drawImage(source, source.width / 2 - 10, source.height / 2 - 10, 20, 20, 0, 0, 1, 1);
+            context.drawImage(source, (source.width - size) / 2, (source.height - size) / 2, size, size, 0, 0, 1, 1);
             resolve([...context.getImageData(0, 0, 1, 1).data].slice(0, 3));
-        })));
+        })), size);
     }
 
     // Page position of a point of the graph, or of a node's slot.
