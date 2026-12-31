@@ -14,26 +14,11 @@ uniform float float_135;
 uniform sampler2D u_lava_texture;
 uniform samplerCube u_cube_default_texture;
 uniform sampler2D u_cloud_texture;
-
-mat3 computeTBN(){
-      vec3 dp1 = dFdx( v_pos );
-      vec3 dp2 = dFdy( v_pos );
-      vec2 duv1 = dFdx( v_coord );
-      vec2 duv2 = dFdy( v_coord );
-      vec3 dp2perp = cross( dp2, v_normal );
-      vec3 dp1perp = cross( v_normal, dp1 );
-      vec3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
-      vec3 binormal = dp2perp * duv1.y + dp1perp * duv2.y;
-      float invmax = inversesqrt( max( dot(tangent,tangent), dot(binormal,binormal) ) );
-      return mat3( tangent * invmax, binormal * invmax, v_normal );
-}
-
 void main() {
       vec3 normal = normalize(v_normal);
       vec3 view_dir = normalize(v_pos - cameraPosition);
       vec3 light_dir = normalize(u_light_dir);
       vec3 half_dir = normalize(view_dir + light_dir);
-      mat3 TBN = computeTBN();
       vec2 vec2_7 = vec2(1.500,-1.500);
       vec2 vec2_11 = vec2(-0.500,2.000);
       float float_63 = 1.000;
