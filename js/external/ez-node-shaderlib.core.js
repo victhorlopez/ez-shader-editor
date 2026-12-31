@@ -1406,12 +1406,13 @@ PTextureSampleCube.getCode = function (params) {
 var PTextureSample = {};
 
 PTextureSample.id = "texture_sample";
-PTextureSample.includes = {v_pos:1, v_coord:1, camera_to_pixel_ws:1, u_eye:1};
+// Not a property of PTextureSample: the graphs are saved with a copy of it, and loading them would overwrite the includes
+var texture_sample_includes = {v_pos:1, v_coord:1, camera_to_pixel_ws:1, u_eye:1};
 
 PTextureSample.getVertexCode = function (output, input, texture_id, texture_type, scope, order) {
     var code = new CodePiece(order);
     var code_str = "";
-    code.setIncludesFromMap(PTextureSample.includes);
+    code.setIncludesFromMap(texture_sample_includes);
     if(scope == CodePiece.VERTEX) {
         code_str = EZShaderLib.target.declare("vec4", output, EZShaderLib.target.sample2D(texture_id, input));
         code.addHeaderLine("uniform sampler2D "+texture_id+";\n");
@@ -1427,8 +1428,9 @@ PTextureSample.getFragmentCode = function (output, input, texture_id, texture_ty
     var code_str = "";
     if(scope == CodePiece.FRAGMENT) {
         code.addHeaderLine("uniform sampler2D " + texture_id + ";\n");
+        // only tangent space normal maps need the TBN matrix
         if(texture_type == EZShaderLib.TANGENT_MAP)
-            PTextureSample.includes.TBN = 1;
+            code.setIncludesFromMap({TBN:1});
         code_str = EZShaderLib.target.readTexture(output, texture_id, input, texture_type);
     }
 //    else if( texture_type == EZShaderLib.BUMP_MAP){
@@ -1443,10 +1445,10 @@ PTextureSample.getFragmentCode = function (output, input, texture_id, texture_ty
 //                    "      vec3 vb = normalize(vec3(size.yx,s12-s10));\n" +
 //                    "      "+output+" = vec4( cross(va,vb), s11 );\n";
 //
-//        code.setIncludesFromMap(PTextureSample.includes);
+//        code.setIncludesFromMap(texture_sample_includes);
 //    }
 
-    code.setIncludesFromMap(PTextureSample.includes);
+    code.setIncludesFromMap(texture_sample_includes);
     code.setBody(code_str);
 
     return code;
@@ -1462,7 +1464,6 @@ PTextureSample.getCode = function (params) {
     var scope = params.scope;
     var order = params.hasOwnProperty("order") ? params.order : Number.MAX_VALUE;
 
-    PTextureSample.includes.TBN = 0;
     var vertex = this.getVertexCode(out_var, input, texture_id, texture_type, scope , order);
 
     var fragment = this.getFragmentCode(out_var, input, texture_id, texture_type, scope, order);
