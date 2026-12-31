@@ -1391,6 +1391,46 @@ PProcedural.prototype.getCode = function (params) {
     return new ShaderCode(vertex, fragment, params.out_var);
 }
 
+/**
+ * Adds to the fragment code of `code` a copy of it for the next pixel, in the direction of `derivative` (dFdx or dFdy).
+ * The difference between both is exact in each pixel, dFdx of the result is the same for every 2x2 pixels.
+ * @return {String} the variable of the copy, or null if the value does not depend on the position
+ */
+PProcedural.addNextPixel = function (code, derivative) {
+    var target = EZShaderLib.target;
+    var suffix = derivative == "dFdx" ? "_nx" : "_ny";
+    var renamed = Object.create(null);
+    var used = {};
+    var piece = code.fragment;
+    var body = piece.getBody();
+    var rename = function(text){
+        return text.replace(/(^|[^.\w])([A-Za-z_]\w*)/g, function(match, before, name){
+            if(name == "v_coord" || name == "v_pos")
+                used[name] = true;
+            else if(!renamed[name])
+                return match;
+            return before + name + suffix;
+        });
+    };
+    var items = Object.keys(body).map(function(id){ return body[id]; }).sort(function(a, b){ return a.order - b.order; });
+    var copies = [];
+    items.forEach(function(item){
+        if(rename(item.str) == item.str) // the same in every pixel
+            return;
+        item.str.replace(target.declaration, function(match, name){ renamed[name] = true; });
+        copies.push({str: rename(item.str), order: item.order});
+    });
+    var result = rename(code.getOutputVar());
+    if(result == code.getOutputVar())
+        return null;
+    var first = items.length ? items[0].order - 1 : piece.order - 1;
+    Object.keys(used).forEach(function(name){
+        piece.setBody(target.declare(name == "v_pos" ? "vec3" : "vec2", name + suffix, target.operation("+", name, derivative + "(" + name + ")")), first);
+    });
+    copies.forEach(function(copy){ piece.setBody(copy.str, copy.order); });
+    return result;
+}
+
 var PTextureSampleCube = {};
 
 PTextureSampleCube.id = "texture_sample_cube";
@@ -1620,8 +1660,10 @@ EZShaderLib.glsl_helpers = {
  *   reflectedVector()              declares reflected_vector
  *   noise(name, uv, scale, octaves, time)          declares a float in 0..1
  *   voronoi(name, uv, scale, time, jitter)         declares a vec3: distance to the point, distance to the edge, random number
- *   heightToNormal(name, height, strength, is_vertex)     declares a normal in world space. There are no derivatives in the
- *                                  vertex shader, so it is zero there
+ *   heightToNormal(name, height, next_x, next_y, strength, is_vertex)     declares a normal in world space. The next ones are the
+ *                                  height in the next pixels, or null. There are no derivatives in the vertex shader, so it is
+ *                                  zero there
+ *   declaration                    regular expression that finds the name of the variables that are declared
  *   sceneDepth(name, is_vertex)    declares the distance to what is behind the surface, 1000 if the scene can't be read
  *   helper(name)                   code of a function that the ones above call, or nothing if the target adds it by itself
  *   exportFile(shader, flags)      returns {name, content}, what is given to the user
@@ -1635,6 +1677,7 @@ EZShaderLib.glsl_helpers = {
 EZShaderLib.glsl = {
     has_branches: true,
     cubes_in_vertex: false,
+    declaration: /\b(?:float|vec[234])\s+([A-Za-z_]\w*)\s*[=;]/g,
 
     declare: function(type, name, value) { return type + " " + name + " = " + value + ";\n"; },
     uniform: function(type, name) { return "uniform " + type + " " + name + ";\n"; },
@@ -1692,14 +1735,16 @@ EZShaderLib.glsl = {
     },
 
     // Mikkelsen 2010, Bump Mapping Unparametrized Surfaces on the GPU
-    heightToNormal: function(name, height, strength, is_vertex)
+    heightToNormal: function(name, height, next_x, next_y, strength, is_vertex)
     {
+        var dx = next_x ? "(" + next_x + " - " + height + ")" : "dFdx(" + height + ")";
+        var dy = next_y ? "(" + next_y + " - " + height + ")" : "dFdy(" + height + ")";
         if(is_vertex)
             return this.declare("vec3", name, "vec3(0.0)");
         return "vec3 " + name + "_x = cross(dFdy(v_pos), normal);\n" +
             "      vec3 " + name + "_y = cross(normal, dFdx(v_pos));\n" +
             "      float " + name + "_det = dot(dFdx(v_pos), " + name + "_x);\n" +
-            "      vec3 " + name + "_slope = sign(" + name + "_det) * (dFdx(" + height + ") * " + name + "_x + dFdy(" + height + ") * " + name + "_y);\n" +
+            "      vec3 " + name + "_slope = sign(" + name + "_det) * (" + dx + " * " + name + "_x + " + dy + " * " + name + "_y);\n" +
             "      vec3 " + name + " = normalize(abs(" + name + "_det) * normal - " + strength + " * " + name + "_slope);\n";
     },
 
@@ -2108,6 +2153,7 @@ EZShaderLib.targets["three-nodes"] = {
     label: "three.js",
     has_branches: false,
     cubes_in_vertex: true,
+    declaration: /\bconst\s+([A-Za-z_]\w*)\s*=/g,
     materials: MATERIALS,
     default_material: "phong", // the most similar to the lighting of the other targets, for the graphs that do not say it
 
@@ -2165,15 +2211,17 @@ EZShaderLib.targets["three-nodes"] = {
     {
         return this.declare("vec3", name, "voronoi(mul(" + uv + "," + scale + ")," + time + "," + jitter + ")");
     },
-    heightToNormal: function(name, height, strength, is_vertex)
+    heightToNormal: function(name, height, next_x, next_y, strength, is_vertex)
     {
+        var dx = next_x ? "sub(" + next_x + "," + height + ")" : "dFdx(" + height + ")";
+        var dy = next_y ? "sub(" + next_y + "," + height + ")" : "dFdy(" + height + ")";
         if(is_vertex)
             return this.declare("vec3", name, "vec3(0.0,0.0,0.0)");
         var x = name + "_x", y = name + "_y", det = name + "_det", slope = name + "_slope";
         return this.declare("vec3", x, "cross(dFdy(v_pos),normal)") +
             this.declare("vec3", y, "cross(normal,dFdx(v_pos))") +
             this.declare("float", det, "dot(dFdx(v_pos)," + x + ")") +
-            this.declare("vec3", slope, "mul(sign(" + det + "),add(mul(dFdx(" + height + ")," + x + "),mul(dFdy(" + height + ")," + y + ")))") +
+            this.declare("vec3", slope, "mul(sign(" + det + "),add(mul(" + dx + "," + x + "),mul(" + dy + "," + y + ")))") +
             this.declare("vec3", name, "normalize(sub(mul(abs(" + det + "),normal),mul(" + slope + "," + strength + ")))");
     },
     sceneDepth: function(name, is_vertex)

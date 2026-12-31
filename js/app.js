@@ -26,6 +26,7 @@ vik.app = (function () {
     var graph = null;
     var renderer = null; // see js/renderers.js
     var renderer_id = null;
+    var pixel_ratio = window.devicePixelRatio;
     var dropped_mesh = null; // content of the .obj dropped on the preview
     // what the preview shows, renderers read it on each frame
     var view = {
@@ -239,8 +240,11 @@ vik.app = (function () {
             parent = $(renderer.canvas.parentNode);
             w = parent.width();
             h = parent.height();
-            if (w > 0 && h > 0 && (w != renderer.canvas.width || h != renderer.canvas.height))
+            if (w > 0 && h > 0 && (w != renderer.canvas.clientWidth || h != renderer.canvas.clientHeight || window.devicePixelRatio != pixel_ratio))
+            {
+                pixel_ratio = window.devicePixelRatio; // it changes with the zoom of the browser
                 renderer.resize(w, h);
+            }
         }
         vik.ui.onResize();
     }

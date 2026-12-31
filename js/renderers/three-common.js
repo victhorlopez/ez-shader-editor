@@ -117,6 +117,7 @@ export class ThreePreview {
     }
 
     resize(width, height) {
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // more than 2 is slow and it is not noticed
         this.renderer.setSize(width, height);
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();

@@ -279,3 +279,38 @@ test('Mix takes another type after unplugging', async ({ editor, page }) => {
     });
     expect(linked).toBe(true);
 });
+
+test('HeightToNormal has a slope for each pixel, with any height', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    for (const height of ['noise', 'panner and texture', 'if', 'depth']) {
+        await page.evaluate((height) => {
+            testGraph.clear();
+            const add = (type) => {
+                const node = LiteGraph.createNode(type);
+                testGraph.add(node);
+                return node;
+            };
+            const [output, bump] = ['core/Output', 'procedural/HeightToNormal'].map(add);
+            if (height === 'noise') {
+                add('procedural/Noise').connect(0, bump, 0);
+            } else if (height === 'depth') {
+                add('coordinates/SceneDepth').connect(0, bump, 0); // it can't be calculated for another pixel
+            } else if (height === 'if') {
+                const node = add('math/If');
+                const noise = add('procedural/Noise');
+                node.inputs.forEach((input, i) => (i === 1 ? add('constants/Number') : noise).connect(0, node, i));
+                node.connect(0, bump, 0);
+            } else {
+                const texture = add('texture/TextureSample');
+                add('math/Panner').connect(0, texture, 0);
+                texture.connect(2, bump, 0);
+            }
+            bump.connect(0, output, 1);
+            if (output.inputs[1].link == null || bump.inputs[0].link == null) throw new Error(`${height} is not connected`);
+            vik.app.compile(true, true);
+        }, height);
+        const { fragment } = await editor.expectCompiled();
+        if (height === 'depth') expect(fragment).toMatch(/dFdx\(scene_depth_\d+\)/);
+        else expect(fragment, height).toMatch(/v_coord_nx[^]*v_coord_ny|v_coord_ny[^]*v_coord_nx/);
+    }
+});

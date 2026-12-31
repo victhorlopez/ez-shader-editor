@@ -3534,9 +3534,14 @@ LGraphHeightToNormal.prototype.processInputCode = function(scope)
     var height = this.getInputCode(0);
     if(!height)
         return;
+    var next = ["dFdx", "dFdy"].map(function(derivative){
+        if(scope == CodePiece.VERTEX)
+            return null;
+        return PProcedural.addNextPixel(height, derivative);
+    });
     var code = this.codes[0] = this.shader_piece.getCode({
         out_var:"bump_"+this.id,
-        args:[height.getOutputVar(), Number(this.properties.Strength).toFixed(4)],
+        args:[height.getOutputVar(), next[0], next[1], Number(this.properties.Strength).toFixed(4)],
         scope:scope,
         order:this.order
     });
