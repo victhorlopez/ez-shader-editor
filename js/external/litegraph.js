@@ -1,8 +1,4 @@
-
-//*********************************************************************************
-// LGraph CLASS                                  
-//*********************************************************************************
-
+// Generated from litegraph.js/src by ez-shader-editor/build.mjs. Do not edit.
 
 // *************************************************************
 //   LiteGraph CLASS                                     *******
@@ -682,7 +678,9 @@ if( !window["requestAnimationFrame"] )
         });
 }
 
-
+//*********************************************************************************
+// LGraph CLASS                                  
+//*********************************************************************************
 
 
 /**
@@ -1811,13 +1809,6 @@ LGraph.prototype.onNodeTrace = function(node, msg, color)
     //TODO
 }
 
-
-//*********************************************************************************
-// LGraphCanvas: LGraph renderer CLASS                                  
-//*********************************************************************************
-
-
-
 // *************************************************************
 //   Node CLASS                                          *******
 // *************************************************************
@@ -1849,7 +1840,6 @@ LGraph.prototype.onNodeTrace = function(node, msg, color)
  + onDeselected
  + onDropFile
  */
-
 
 
 /**
@@ -3052,9 +3042,9 @@ LGraphNode.prototype.setGlobalColor = function() {
 
 }
 
-
-
-
+//*********************************************************************************
+// LGraphCanvas: LGraph renderer CLASS                                  
+//*********************************************************************************
 
 
 
@@ -3273,13 +3263,12 @@ LGraphCanvas.prototype.setCanvas = function (canvas) {
 
     //touch events
     //if( 'touchstart' in document.documentElement )
-//    {
-//        //alert("doo");
-       canvas.addEventListener("touchstart", this.touchHandler.bind(this), true);
-       canvas.addEventListener("touchmove", this.touchHandler.bind(this), true);
-       canvas.addEventListener("touchend", this.touchHandler.bind(this), true);
-       canvas.addEventListener("touchcancel", this.touchHandler.bind(this), true);
-//    }
+    //{
+        canvas.addEventListener("touchstart", this.touchHandler.bind(this), true);
+        canvas.addEventListener("touchmove", this.touchHandler.bind(this), true);
+        canvas.addEventListener("touchend", this.touchHandler.bind(this), true);
+        canvas.addEventListener("touchcancel", this.touchHandler.bind(this), true);
+    //}
 
     //this.canvas.onselectstart = function () { return false; };
     canvas.tabIndex = 1000;
@@ -5295,7 +5284,6 @@ LGraphCanvas.prototype.processContextualMenu = function (node, event) {
     }
 }
 
-
 /**
  * Created by vik on 26/01/2015.
  */
@@ -5506,7 +5494,6 @@ LiteGraph.CodeLib = {};
 
 
 
-
 function ShaderCode(vertex, fragment, out_var)
 {
     this.vertex = vertex || new CodePiece();
@@ -5710,7 +5697,7 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
 
     // header
     var r = "#extension GL_OES_standard_derivatives : enable\n"+
-     "precision mediump float;\n";
+        "precision mediump float;\n";
     if (albedo.fragment.isLineIncluded("v_coord"))
         r += "varying vec2 v_coord;\n";
     //if (includes["v_normal"] || normal != LiteGraph.EMPTY_CODE )
@@ -5851,13 +5838,6 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
     return r;
 }
 
-
-
-
-
-
-
-
 var PFrameTime = {};
 
 PFrameTime.id = "frame_time";
@@ -5886,12 +5866,6 @@ PFrameTime.getCode = function (params) {
 
     return new ShaderCode(vertex, fragment, "u_frame_time");
 }
-
-
-
-
-
-
 
 function P1ParamFunc (type, name) {
     this.type = type;
@@ -5959,11 +5933,6 @@ LiteGraph.CodeLib["floor"] = new P1ParamFunc (undefined, "floor");
 LiteGraph.CodeLib["ceil"] = new P1ParamFunc (undefined, "ceil");
 LiteGraph.CodeLib["fract"] = new P1ParamFunc (undefined, "fract");
 
-
-
-
-
-
 // object representing glsl 2 param function
 function P2ParamFunc (type, name) {
     this.type = type;
@@ -6027,12 +5996,6 @@ LiteGraph.CodeLib["max"] = new P2ParamFunc (undefined, "max");
 LiteGraph.CodeLib["step"] = new P2ParamFunc (undefined, "step");
 LiteGraph.CodeLib["pow"] = new P2ParamFunc (undefined, "pow");
 
-
-
-
-
-
-
 // object representing glsl 2 param function
 function P3ParamFunc (type, name) {
     this.type = type;
@@ -6093,15 +6056,6 @@ LiteGraph.CodeLib["mix"] = new P3ParamFunc (undefined, "mix");
 LiteGraph.CodeLib["smoothstep"] = new P3ParamFunc (undefined, "smoothstep");
 LiteGraph.CodeLib["clamp"] = new P3ParamFunc (undefined, "clamp");
 
-
-
-
-
-
-
-
-
-
 function PConstant (type, name) {
     this.type = type;
     this.name = name;
@@ -6155,12 +6109,6 @@ PConstant.prototype.setType = function (t) {
     this.type = t;
 }
 
-
-
-
-
-
-
 var PCameraToPixelWS = {};
 
 PCameraToPixelWS.id = "view_dir";
@@ -6188,11 +6136,6 @@ PCameraToPixelWS.getCode = function (params) {
     return new ShaderCode(vertex, fragment, "view_dir");
 }
 
-
-
-
-
-
 var PDepth = {};
 
 PDepth.id = "depth";
@@ -6217,11 +6160,6 @@ PDepth.getCode = function (params) {
     var vertex = this.getVertexCode(order);
     return new ShaderCode(vertex, fragment, "depth");
 }
-
-
-
-
-
 
 var PPixelNormalWS = {};
 
@@ -6250,11 +6188,6 @@ PPixelNormalWS.getCode = function (params) {
 
     return new ShaderCode(vertex, fragment, "pixel_normal_ws");
 }
-
-
-
-
-
 
 // object representing glsl 2 param function
 function PReflected () {
@@ -6290,15 +6223,6 @@ PReflected.prototype.getCode = function (params) {
 
     return new ShaderCode(vertex, fragment, "reflected_vector");
 }
-
-
-
-
-
-
-
-
-
 
 var PUVs = {};
 
@@ -6343,12 +6267,6 @@ PUVs.getCode = function (params) {
 
     return new ShaderCode(vertex, fragment, uvs_modified ? out_var : "v_coord");
 }
-
-
-
-
-
-
 
 function PVecToVec () {
     this.id = "vec_to_vec";
@@ -6425,14 +6343,6 @@ PVecToVec.prototype.getCode = function (params) {
     return new ShaderCode(vertex, fragment, out_var);
 }
 
-
-
-
-
-
-
-
-
 var PVertexPosWS = {};
 
 PVertexPosWS.id = "cameratopixelws";
@@ -6457,11 +6367,6 @@ PVertexPosWS.getCode = function (params) {
     var vertex = this.getVertexCode(order);
     return new ShaderCode(vertex, fragment, "v_pos");
 }
-
-
-
-
-
 
 function PIf () {
     this.id = "if";
@@ -6544,14 +6449,6 @@ PIf.prototype.getCode = function (params) {
     return new ShaderCode(vertex, fragment, out_var);
 }
 
-
-
-
-
-
-
-
-
 // object representing glsl 2 param function
 function POperation (type, op) {
     this.type = type;
@@ -6609,16 +6506,6 @@ LiteGraph.CodeLib["sub"] = new POperation (undefined, "-");
 LiteGraph.CodeLib["mul"] = new POperation (undefined, "*");
 LiteGraph.CodeLib["div"] = new POperation (undefined, "/");
 
-
-
-
-
-
-
-
-
-
-
 function PFresnel () {
     this.id = "fresnel";
     this.includes = {u_model: 1, a_normal: 1, v_normal: 1, view_dir:1};
@@ -6664,12 +6551,6 @@ PFresnel.prototype.getCode = function (params) {
 
     return new ShaderCode(vertex, fragment, out_var);
 }
-
-
-
-
-
-
 
 function PPanner () {
     this.id = "panner";
@@ -6724,11 +6605,6 @@ PPanner.prototype.getCode = function ( params) {
     return new ShaderCode(vertex, fragment, out_var);
 }
 
-
-
-
-
-
 var PTextureSampleCube = {};
 
 PTextureSampleCube.id = "texture_sample_cube";
@@ -6763,13 +6639,6 @@ PTextureSampleCube.getCode = function (params) {
 
     return new ShaderCode(vertex, fragment, out_var);
 }
-
-
-
-
-
-
-
 
 var PTextureSample = {};
 
@@ -6848,14 +6717,6 @@ PTextureSample.getCode = function (params) {
 
     return new ShaderCode(vertex, fragment, out_var);
 }
-
-
-
-
-
-
-
-
 
 var PTime = {};
 

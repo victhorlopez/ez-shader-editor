@@ -1,0 +1,10 @@
+{
+  "name": "ez-shader-editor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Node based shader editor in WebGL",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check"
+  }
+}

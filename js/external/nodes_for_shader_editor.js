@@ -1,3 +1,4 @@
+// Generated from litegraph.js/src by ez-shader-editor/build.mjs. Do not edit.
 
 function LGraph1ParamNode()
 {
@@ -82,8 +83,6 @@ LGraph1ParamNode.prototype.getOutputExtraInfo = function()
 }
 
 //LiteGraph.registerNodeType("texture/reflect", LGraphReflect);
-
-
 
 function LGraph2ParamNode()
 {
@@ -187,10 +186,6 @@ LGraph2ParamNode.prototype.getOutputExtraInfo = function()
 
 
 //LiteGraph.registerNodeType("texture/reflect", LGraphReflect);
-
-
-
-
 
 function LGraph3ParamNode()
 {
@@ -317,9 +312,6 @@ LGraph3ParamNode.prototype.getOutputExtraInfo = function()
 
 //LiteGraph.registerNodeType("texture/reflect", LGraphReflect);
 
-
-
-
 //Constant
 function LGraphConstColor()
 {
@@ -383,8 +375,6 @@ LGraphConstColor.prototype.callbackIsGlobal = function(  )
 }
 
 LiteGraph.registerNodeType("constants/"+LGraphConstColor.title, LGraphConstColor);
-
-
 
 //Constant
 function LGraphConstant()
@@ -462,8 +452,6 @@ LGraphConstant.prototype.callbackIsGlobal = function(  )
 
 LiteGraph.registerNodeType("constants/"+LGraphConstant.title, LGraphConstant);
 
-
-
 //Constant
 function LGraphFrameTime()
 {
@@ -495,8 +483,6 @@ LGraphFrameTime.prototype.processInputCode = function(scope)
 
 LiteGraph.registerNodeType("constants/"+LGraphFrameTime.title , LGraphFrameTime);
 
-
-
 //Constant
 function LGraphTime()
 {
@@ -527,8 +513,6 @@ LGraphTime.prototype.processInputCode = function(scope)
 }
 
 LiteGraph.registerNodeType("constants/"+LGraphTime.title , LGraphTime);
-
-
 
 //Constant
 function LGraphConstVec2()
@@ -608,8 +592,6 @@ LGraphConstVec2.prototype.callbackIsGlobal = function(  )
 }
 
 LiteGraph.registerNodeType("constants/"+LGraphConstVec2.title, LGraphConstVec2);
-
-
 
 //Constant
 function LGraphConstVec3()
@@ -691,8 +673,6 @@ LGraphConstVec3.prototype.callbackIsGlobal = function(  )
 }
 
 LiteGraph.registerNodeType("constants/"+LGraphConstVec3.title, LGraphConstVec3);
-
-
 
 //Constant
 function LGraphConstVec4()
@@ -783,7 +763,6 @@ LGraphConstVec4.prototype.callbackIsGlobal = function(  )
 
 LiteGraph.registerNodeType("constants/"+LGraphConstVec4.title, LGraphConstVec4);
 
-
 //UVS
 function LGraphCamToPixelWS()
 {
@@ -809,9 +788,6 @@ LGraphCamToPixelWS.prototype.processInputCode = function(scope)
 }
 
 LiteGraph.registerNodeType("coordinates/"+ LGraphCamToPixelWS.title , LGraphCamToPixelWS);
-
-
-
 
 function LGraphDepth()
 {
@@ -842,9 +818,6 @@ LGraphDepth.prototype.processInputCode = function()
 
 LiteGraph.registerNodeType("coordinates/"+LGraphDepth.title, LGraphDepth);
 
-
-
-
 //UVS
 function LGraphPixelNormalWS()
 {
@@ -870,8 +843,6 @@ LGraphPixelNormalWS.prototype.processInputCode = function(scope)
 }
 
 LiteGraph.registerNodeType("coordinates/"+LGraphPixelNormalWS.title, LGraphPixelNormalWS);
-
-
 
 //UVS
 function LGraphUVs()
@@ -925,10 +896,6 @@ LGraphUVs.prototype.setValue = function(v1,v2)
 
 LiteGraph.registerNodeType("coordinates/"+LGraphUVs.title , LGraphUVs);
 
-
-
-
-
 function LGraphVertexPosWS()
 {
     this.addOutput("vec3","vec3", {vec3:1});
@@ -957,9 +924,6 @@ LGraphVertexPosWS.prototype.processInputCode = function()
 }
 
 LiteGraph.registerNodeType("coordinates/"+LGraphVertexPosWS.title, LGraphVertexPosWS);
-
-
-
 
 /**
  * Created by vik on 21/01/2015.
@@ -1090,7 +1054,6 @@ LGraphShader.prototype.processInputCode = function() {
 
 LiteGraph.registerNodeType("core/"+ LGraphShader.title ,LGraphShader);
 
-
 //Constant
 function LGraphCompsToVec()
 {
@@ -1183,7 +1146,6 @@ LGraphCompsToVec.prototype.onInputConnect = function(o)
 
 
 LiteGraph.registerNodeType("coordinates/"+LGraphCompsToVec.title , LGraphCompsToVec);
-
 
 //**************************
 function LGraphTexturePreview()
@@ -1655,8 +1617,6 @@ LGraphTexture.configTexture = function(tex)
 LiteGraph.registerNodeType("texture/"+LGraphTexture.title, LGraphTexture );
 window.LGraphTexture = LGraphTexture;
 
-
-
 function LGraphCubemap()
 {
     this.addOutput("Cubemap","Cubemap");
@@ -1784,8 +1744,6 @@ LGraphCubemap.prototype.onGetNullCode = function(slot)
 LiteGraph.registerNodeType("texture/"+LGraphCubemap.title, LGraphCubemap );
 window.LGraphCubemap = LGraphCubemap;
 
-
-
 //Constant
 function LGraphVecToComps()
 {
@@ -1841,8 +1799,6 @@ LGraphVecToComps.prototype.processInputCode = function(scope)
     }
 }
 LiteGraph.registerNodeType("coordinates/"+LGraphVecToComps.title , LGraphVecToComps);
-
-
 
 //Constant
 function LGraphVecToVec()
@@ -1939,10 +1895,6 @@ LGraphVecToVec.prototype.getInputType = function()
 
 LiteGraph.registerNodeType("coordinates/"+LGraphVecToVec.title , LGraphVecToVec);
 
-
-
-
-
 function LGraphAbs()
 {
     this._ctor(LGraphAbs.title);
@@ -1966,10 +1918,6 @@ LGraphAbs.desc = "Abs of input";
 LiteGraph.extendClass(LGraphAbs,LGraph1ParamNode);
 LiteGraph.registerNodeType("math/"+LGraphAbs.title, LGraphAbs);
 
-
-
-
-
 function LGraphCos()
 {
     this._ctor(LGraphCos.title);
@@ -1991,10 +1939,6 @@ LGraphCos.desc = "cosine of input";
 
 LiteGraph.extendClass(LGraphCos,LGraph1ParamNode);
 LiteGraph.registerNodeType("math/"+LGraphCos.title, LGraphCos);
-
-
-
-
 
 function LGraphExp()
 {
@@ -2019,10 +1963,6 @@ LGraphExp.desc = "Exp of input";
 LiteGraph.extendClass(LGraphExp,LGraph1ParamNode);
 LiteGraph.registerNodeType("math/"+LGraphExp.title, LGraphExp);
 
-
-
-
-
 function LGraphFrac()
 {
     this._ctor(LGraphFrac.title);
@@ -2043,10 +1983,6 @@ LGraphFrac.desc = "fract of input";
 
 LiteGraph.extendClass(LGraphFrac,LGraph1ParamNode);
 LiteGraph.registerNodeType("math/"+LGraphFrac.title, LGraphFrac);
-
-
-
-
 
 function LGraphNormnalize()
 {
@@ -2071,10 +2007,6 @@ LGraphNormnalize.desc = "normalize of input";
 LiteGraph.extendClass(LGraphNormnalize,LGraph1ParamNode);
 LiteGraph.registerNodeType("math/"+LGraphNormnalize.title, LGraphNormnalize);
 
-
-
-
-
 function LGraphSin()
 {
     this._ctor(LGraphSin.title);
@@ -2097,11 +2029,6 @@ LGraphSin.desc = "sine of input";
 
 LiteGraph.extendClass(LGraphSin,LGraph1ParamNode);
 LiteGraph.registerNodeType("math/"+LGraphSin.title, LGraphSin);
-
-
-
-
-
 
 function LGraphOperation()
 {
@@ -2188,12 +2115,6 @@ LGraphOperation.prototype.onDrawBackground = function(ctx)
 
 LiteGraph.extendClass(LGraphOperation,LGraph2ParamNode);
 
-
-
-
-
-
-
 function LGraphAddOp()
 {
     this._ctor(LGraphAddOp.title);
@@ -2212,10 +2133,6 @@ LGraphAddOp.desc = "Add the inputs";
 
 LiteGraph.extendClass(LGraphAddOp,LGraphOperation);
 LiteGraph.registerNodeType("math/"+LGraphAddOp.title, LGraphAddOp);
-
-
-
-
 
 function LGraphClamp()
 {
@@ -2289,11 +2206,6 @@ LGraphClamp.prototype.onDrawBackground = function(ctx)
 LiteGraph.extendClass(LGraphClamp,LGraph3ParamNode);
 LiteGraph.registerNodeType("math/"+LGraphClamp.title, LGraphClamp);
 
-
-
-
-
-
 function LGraphDivOp()
 {
     this._ctor(LGraphDivOp.title);
@@ -2310,11 +2222,6 @@ LGraphDivOp.desc = "div the inputs";
 //LGraphMulDiv.prototype.constructor = LGraphMulDiv;
 LiteGraph.extendClass(LGraphDivOp,LGraphOperation);
 LiteGraph.registerNodeType("math/"+LGraphDivOp.title, LGraphDivOp);
-
-
-
-
-
 
 function LGraphDot()
 {
@@ -2334,8 +2241,6 @@ LGraphDot.desc = "Dot product the inputs";
 
 LiteGraph.extendClass(LGraphDot,LGraphOperation);
 LiteGraph.registerNodeType("math/"+LGraphDot.title, LGraphDot);
-
-
 
 //UVS
 function LGraphFresnel()
@@ -2398,9 +2303,6 @@ LGraphFresnel.prototype.processInputCode = function(scope)
 //}
 
 LiteGraph.registerNodeType("math/"+LGraphFresnel.title, LGraphFresnel);
-
-
-
 
 //Constant
 function LGraphIf()
@@ -2490,10 +2392,6 @@ LGraphIf.prototype.getOutputType = function()
 
 LiteGraph.registerNodeType("math/"+LGraphIf.title , LGraphIf);
 
-
-
-
-
 function LGraphMix()
 {
     this._ctor(LGraphMix.title);
@@ -2571,11 +2469,6 @@ LGraphMix.prototype.onDrawBackground = function(ctx)
 LiteGraph.extendClass(LGraphMix,LGraph3ParamNode);
 LiteGraph.registerNodeType("math/"+LGraphMix.title, LGraphMix);
 
-
-
-
-
-
 function LGraphMulOp()
 {
     this._ctor(LGraphMulOp.title);
@@ -2592,8 +2485,6 @@ LGraphMulOp.desc = "Mul the inputs";
 //LGraphMulOp.prototype.constructor = LGraphMulOp;
 LiteGraph.extendClass(LGraphMulOp,LGraphOperation);
 LiteGraph.registerNodeType("math/"+LGraphMulOp.title, LGraphMulOp);
-
-
 
 //UVS
 function LGraphPanner()
@@ -2667,11 +2558,6 @@ LGraphPanner.prototype.onGetNullCode = function(slot, scope)
 
 LiteGraph.registerNodeType("math/"+LGraphPanner.title, LGraphPanner);
 
-
-
-
-
-
 function LGraphPow()
 {
     this._ctor(LGraphPow.title);
@@ -2700,8 +2586,6 @@ LGraphPow.prototype.onDrawBackground = function(ctx)
 //LGraphMulOp.prototype.constructor = LGraphMulOp;
 LiteGraph.extendClass(LGraphPow,LGraphOperation);
 LiteGraph.registerNodeType("math/"+LGraphPow.title, LGraphPow);
-
-
 
 //UVS
 function LGraphReflect()
@@ -2749,10 +2633,6 @@ LGraphReflect.prototype.processInputCode = function(scope)
 }
 
 LiteGraph.registerNodeType("math/"+LGraphReflect.title, LGraphReflect);
-
-
-
-
 
 function LGraphSmooth()
 {
@@ -2847,11 +2727,6 @@ LGraphSmooth.prototype.onDrawBackground = function(ctx)
 LiteGraph.extendClass(LGraphSmooth,LGraph3ParamNode);
 LiteGraph.registerNodeType("math/"+LGraphSmooth.title, LGraphSmooth);
 
-
-
-
-
-
 function LGraphSubOp()
 {
     this._ctor(LGraphSubOp.title);
@@ -2870,4 +2745,3 @@ LGraphSubOp.desc = "Substraction of the inputs";
 
 LiteGraph.extendClass(LGraphSubOp,LGraphOperation);
 LiteGraph.registerNodeType("math/"+LGraphSubOp.title, LGraphSubOp);
-

@@ -1,3 +1,5 @@
+// Generated from ez-render/src by ez-shader-editor/build.mjs. Do not edit.
+
 /**
  * Created by vik on 17/01/2015.
  *
@@ -7,7 +9,6 @@
 
 
 var EZ = EZ || {};
-
 
 
 /* consts ************/
@@ -37,7 +38,6 @@ EZ.PRIORITY_HUD = 0;
 /**
  * Created by vik on 17/01/2015.
  */
-
 
 
 EZ.entity_count = 0;
@@ -176,11 +176,10 @@ EZ.Entity.prototype = {
     }
 
 };
+
 /**
  * Created by vik on 17/01/2015.
  */
-
-
 
 
 EZ.EMesh = function (fov, aspect, near, far) {
@@ -302,8 +301,6 @@ EZ.EMesh.prototype.setExtraUniforms = function (shader) {
  */
 
 
-
-
 EZ.EScene = function() {
     EZ.Entity.call( this );
 
@@ -318,11 +315,10 @@ EZ.EScene.prototype.constructor = EZ.EScene;
 EZ.EScene.prototype.update = function(dt) {
     this.time += dt;
 };
+
 /**
  * Created by vik on 17/01/2015.
  */
-
-
 
 EZ.ECamera = function (fov, aspect, near, far) {
 
@@ -352,11 +348,10 @@ EZ.ECamera.prototype.updateProjectionMatrix = function () {
     mat4.perspective(this.projection_matrix, this.fov * DEG2RAD, this.aspect, this.near, this.far);
     mat4.mul(this.view_projection , this.projection_matrix, this.view);
 };
+
 /**
  * Created by vik on 19/01/2015.
  */
-
-
 
 
 EZ.CameraController = function ( renderer ) {
@@ -456,13 +451,9 @@ EZ.CameraController = function ( renderer ) {
     this.ctx.onkeydown = function(e) {  };
 };
 
-
 /**
  * Created by vik on 17/01/2015.
  */
-
-
-
 
 
 EZ.Renderer = function (options) {

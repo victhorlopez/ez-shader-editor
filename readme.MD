@@ -7,6 +7,18 @@ Many thanks to my tutor, Javier Agenjo (https://github.com/jagenjo) who advised 
  * Litegl.js(https://github.com/jagenjo/litegl.js) is a library that wraps WebGL to make it more user-friendly.
  * Litegraph.js(https://github.com/jagenjo/litegraph.js) is the core library of the project used to create graphs and nodes visually.
 
+Building
+-----
+`litegraph.js`, `nodes_for_shader_editor.js` and `ez.render.js` in `js/external` are generated, so don't edit them there.
+Their sources live in [litegraph.js](https://github.com/victhorlopez/litegraph.js) and [ez-render](https://github.com/victhorlopez/ez-render).
+
+Clone both next to this repo, edit their `src` folders, then run this here (needs Node.js, nothing to install):
+
+    npm run build
+
+It updates `js/external` and the `dist` folder of each library. `npm run check` tells you if any of them is out of date.
+New source files must be added to the list in `build.mjs`.
+
 Other libraries
 -----
 The project includes some other libraries to fulfill other requirements
