@@ -2,8 +2,8 @@
 
 function LGraph1ParamNode()
 {
-    this.addOutput("result","", this.getOutputTypes(), this.getOutputExtraInfo() );
-    this.addInput("A","", this.getInputTypes(), this.getInputExtraInfo());
+    this.addShaderOutput("result","", this.getOutputTypes(), this.getOutputExtraInfo() );
+    this.addShaderInput("A","", this.getInputTypes(), this.getInputExtraInfo());
     this.shader_piece = LiteGraph.CodeLib[this.getCodeName()]; // hardcoded for testing
 
 }
@@ -87,9 +87,9 @@ LGraph1ParamNode.prototype.getOutputExtraInfo = function()
 
 function LGraph2ParamNode()
 {
-    this.addOutput("Result","", this.getOutputTypes(), this.getOutputExtraInfo() );
-    this.addInput("A","", this.getInputTypesA(), this.getInputExtraInfoA());
-    this.addInput("B","", this.getInputTypesB(), this.getInputExtraInfoB());
+    this.addShaderOutput("Result","", this.getOutputTypes(), this.getOutputExtraInfo() );
+    this.addShaderInput("A","", this.getInputTypesA(), this.getInputExtraInfoA());
+    this.addShaderInput("B","", this.getInputTypesB(), this.getInputExtraInfoB());
     this.shader_piece = LiteGraph.CodeLib[this.getCodeName()];
 
 
@@ -192,10 +192,10 @@ LGraph2ParamNode.prototype.getOutputExtraInfo = function()
 
 function LGraph3ParamNode()
 {
-    this.addOutput("Result","", this.getOutputTypes(), this.getOutputExtraInfo() );
-    this.addInput("A","", this.getInputTypesA(), this.getInputExtraInfoA());
-    this.addInput("B","", this.getInputTypesB(), this.getInputExtraInfoB());
-    this.addInput("C","", this.getInputTypesC(), this.getInputExtraInfoC());
+    this.addShaderOutput("Result","", this.getOutputTypes(), this.getOutputExtraInfo() );
+    this.addShaderInput("A","", this.getInputTypesA(), this.getInputExtraInfoA());
+    this.addShaderInput("B","", this.getInputTypesB(), this.getInputExtraInfoB());
+    this.addShaderInput("C","", this.getInputTypesC(), this.getInputExtraInfoC());
     this.shader_piece = LiteGraph.CodeLib[this.getCodeName()]; // hardcoded for testing
 
 }
@@ -320,7 +320,7 @@ LGraph3ParamNode.prototype.getOutputExtraInfo = function()
 //Constant
 function LGraphConstColor()
 {
-    this.addOutput("color","vec4", {vec4:1});
+    this.addShaderOutput("color","vec4", {vec4:1});
     this.properties = { color:"#ffffff"};
     this.editable = { property:"value", type:"vec4" };
     this.options =  this.options || {};
@@ -384,7 +384,7 @@ LiteGraph.registerNodeType("constants/"+LGraphConstColor.title, LGraphConstColor
 //Constant
 function LGraphConstant()
 {
-    this.addOutput("value","float", {float:1});
+    this.addShaderOutput("value","float", {float:1});
     this.properties = { value:1.0 };
     this.options =  this.options || {};
     this.options.is_global = {hidden:false};
@@ -460,7 +460,7 @@ LiteGraph.registerNodeType("constants/"+LGraphConstant.title, LGraphConstant);
 //Constant
 function LGraphFrameTime()
 {
-    this.addOutput("time","float", {float:1});
+    this.addShaderOutput("time","float", {float:1});
 
     this.shader_piece = PFrameTime;
 }
@@ -491,7 +491,7 @@ LiteGraph.registerNodeType("constants/"+LGraphFrameTime.title , LGraphFrameTime)
 //Constant
 function LGraphTime()
 {
-    this.addOutput("time","float", {float:1});
+    this.addShaderOutput("time","float", {float:1});
 
     this.shader_piece = PTime; // hardcoded for testing
 }
@@ -522,7 +522,7 @@ LiteGraph.registerNodeType("constants/"+LGraphTime.title , LGraphTime);
 //Constant
 function LGraphConstVec2()
 {
-    this.addOutput("value","vec2", {vec2:1});
+    this.addShaderOutput("value","vec2", {vec2:1});
     this.properties = { v1:1.0,
                         v2:1.0 };
     this.options =  this.options || {};
@@ -601,7 +601,7 @@ LiteGraph.registerNodeType("constants/"+LGraphConstVec2.title, LGraphConstVec2);
 //Constant
 function LGraphConstVec3()
 {
-    this.addOutput("value","vec3", {vec3:1});
+    this.addShaderOutput("value","vec3", {vec3:1});
     this.properties = { v1:1.0,
                         v2:1.0,
                         v3:1.0};
@@ -682,7 +682,7 @@ LiteGraph.registerNodeType("constants/"+LGraphConstVec3.title, LGraphConstVec3);
 //Constant
 function LGraphConstVec4()
 {
-    this.addOutput("value","vec4", {vec4:1});
+    this.addShaderOutput("value","vec4", {vec4:1});
     this.properties = { v1:1.0,
                         v2:1.0,
                         v3:1.0,
@@ -771,7 +771,7 @@ LiteGraph.registerNodeType("constants/"+LGraphConstVec4.title, LGraphConstVec4);
 //UVS
 function LGraphCamToPixelWS()
 {
-    this.addOutput("Camera To Pixel","vec3", {vec3:1});
+    this.addShaderOutput("Camera To Pixel","vec3", {vec3:1});
 
 
     this.shader_piece = PCameraToPixelWS; // hardcoded for testing
@@ -796,7 +796,7 @@ LiteGraph.registerNodeType("coordinates/"+ LGraphCamToPixelWS.title , LGraphCamT
 
 function LGraphDepth()
 {
-    this.addOutput("float","float", {float:1});
+    this.addShaderOutput("float","float", {float:1});
 
     this.shader_piece = PDepth; // hardcoded for testing
 }
@@ -826,7 +826,7 @@ LiteGraph.registerNodeType("coordinates/"+LGraphDepth.title, LGraphDepth);
 //UVS
 function LGraphPixelNormalWS()
 {
-    this.addOutput("Pixel Normal","vec3", {vec3:1});
+    this.addShaderOutput("Pixel Normal","vec3", {vec3:1});
 
 
     this.shader_piece = PPixelNormalWS; // hardcoded for testing
@@ -852,7 +852,7 @@ LiteGraph.registerNodeType("coordinates/"+LGraphPixelNormalWS.title, LGraphPixel
 //UVS
 function LGraphUVs()
 {
-    this.addOutput("UVs","vec2", {vec2:1});
+    this.addShaderOutput("UVs","vec2", {vec2:1});
 
     this.properties = { UTiling:1.0,
                         VTiling:1.0 };
@@ -903,7 +903,7 @@ LiteGraph.registerNodeType("coordinates/"+LGraphUVs.title , LGraphUVs);
 
 function LGraphVertexPosWS()
 {
-    this.addOutput("vec3","vec3", {vec3:1});
+    this.addShaderOutput("vec3","vec3", {vec3:1});
 
     this.shader_piece = PVertexPosWS; // hardcoded for testing
 }
@@ -939,15 +939,15 @@ function LGraphShader()
 {
     this.uninstantiable = true;
     this.clonable = false;
-    this.addInput("albedo","vec3", {vec3:1, vec4:1});
-    this.addInput("normal","vec3", {vec3:1, vec4:1}); // tangent space normal, if written
-    this.addInput("emission","vec3", {vec3:1, vec4:1});
-    this.addInput("specular","float", {float:1}); // specular power in 0..1 range
-    this.addInput("gloss","float", {float:1});
-    this.addInput("alpha","float", {float:1});
-    this.addInput("alpha clip","float", {float:1});
-    this.addInput("refraction","float", {float:1});
-    this.addInput("vertex offset","float", {float:1});
+    this.addShaderInput("albedo","vec3", {vec3:1, vec4:1});
+    this.addShaderInput("normal","vec3", {vec3:1, vec4:1}); // tangent space normal, if written
+    this.addShaderInput("emission","vec3", {vec3:1, vec4:1});
+    this.addShaderInput("specular","float", {float:1}); // specular power in 0..1 range
+    this.addShaderInput("gloss","float", {float:1});
+    this.addShaderInput("alpha","float", {float:1});
+    this.addShaderInput("alpha clip","float", {float:1});
+    this.addShaderInput("refraction","float", {float:1});
+    this.addShaderInput("vertex offset","float", {float:1});
 
 
     //inputs: ["base color","metallic", "specular", "roughness", "emissive color", "opacity", "opacitiy mask", "normal", "world position offset", "world displacement", "tesselation multiplier", "subsurface color", "ambient occlusion", "refraction"],
@@ -973,6 +973,7 @@ function LGraphShader()
 
 LGraphShader.title = "Output";
 LGraphShader.desc = "Output Main Node";
+LGraphShader.skip_list = true; // every graph has one already
 
 
 LGraphShader.prototype.setValue = function(v)
@@ -1084,11 +1085,11 @@ LiteGraph.registerNodeType("core/"+ LGraphShader.title ,LGraphShader);
 function LGraphCompsToVec()
 {
     this.output_array_types = [ "" , "float","vec2", "vec3" , "vec4"];
-    this.addOutput("result","");
-    this.addInput("x","", {float:1});
-    this.addInput("y","", {float:1});
-    this.addInput("z","", {float:1});
-    this.addInput("v","", {float:1});
+    this.addShaderOutput("result","");
+    this.addShaderInput("x","", {float:1});
+    this.addShaderInput("y","", {float:1});
+    this.addShaderInput("z","", {float:1});
+    this.addShaderInput("v","", {float:1});
 
     this.shader_piece = new PConstant("vec4");
 
@@ -1169,7 +1170,7 @@ LiteGraph.registerNodeType("coordinates/"+LGraphCompsToVec.title , LGraphCompsTo
 //**************************
 function LGraphTexturePreview()
 {
-    this.addInput("Texture","Texture", {Texture:1, Vec3:1, Vec4:1});
+    this.addShaderInput("Texture","Texture", {Texture:1, Vec3:1, Vec4:1});
     this.properties = { flipY: false };
     this.size = [LGraphTexture.image_preview_size, LGraphTexture.image_preview_size];
 }
@@ -1207,13 +1208,13 @@ window.LGraphTexturePreview = LGraphTexturePreview;
 
 function LGraphTexture()
 {
-    this.addOutput("Texture","Texture",{Texture:1});
-    this.addOutput("Color","vec4", {vec4:1});
-    this.addOutput("R","float", {float:1});
-    this.addOutput("G","float", {float:1});
-    this.addOutput("B","float", {float:1});
-    this.addOutput("A","float", {float:1});
-    this.addInput("UVs","vec2", {vec2:1});
+    this.addShaderOutput("Texture","Texture",{Texture:1});
+    this.addShaderOutput("Color","vec4", {vec4:1});
+    this.addShaderOutput("R","float", {float:1});
+    this.addShaderOutput("G","float", {float:1});
+    this.addShaderOutput("B","float", {float:1});
+    this.addShaderOutput("A","float", {float:1});
+    this.addShaderInput("UVs","vec2", {vec2:1});
 
     // properties for for dat gui
     this.properties =  this.properties || {};
@@ -1372,7 +1373,22 @@ LGraphTexture.prototype.toggleNormalMap = function () {
 }
 
 
-LGraphTexture.prototype.onDropFile = function(data, filename, file, callback, gl)
+// Reads a file dropped on the node and gives its content to setDroppedFile
+LGraphTexture.prototype.onDropFile = function(file)
+{
+    var that = this;
+    var reader = new FileReader();
+    reader.onload = function(){
+        that.setDroppedFile(reader.result, file.name, file);
+        LiteGraph.dispatchEvent("contentChange", null, null);
+    };
+    if(file.type.split("/")[0] == "image")
+        reader.readAsDataURL(file);
+    else
+        reader.readAsArrayBuffer(file);
+}
+
+LGraphTexture.prototype.setDroppedFile = function(data, filename, file)
 {
     if(!data)
     {
@@ -1638,9 +1654,9 @@ window.LGraphTexture = LGraphTexture;
 
 function LGraphCubemap()
 {
-    this.addOutput("Cubemap","Cubemap");
-    this.addOutput("Color","vec4", {vec4:1});
-    this.addInput("vec3","vec3", {vec3:1});
+    this.addShaderOutput("Cubemap","Cubemap");
+    this.addShaderOutput("Color","vec4", {vec4:1});
+    this.addShaderInput("vec3","vec3", {vec3:1});
     this.properties =  this.properties || {};
     this.properties.name = "";
 
@@ -1663,7 +1679,9 @@ function LGraphCubemap()
 LGraphCubemap.title = "TextureSampleCube";
 LGraphCubemap.desc = "textureSampleCube";
 
-LGraphCubemap.prototype.onDropFile = function(data, filename, file)
+LGraphCubemap.prototype.onDropFile = LGraphTexture.prototype.onDropFile;
+
+LGraphCubemap.prototype.setDroppedFile = function(data, filename, file)
 {
     if(!data)
     {
@@ -1766,11 +1784,11 @@ window.LGraphCubemap = LGraphCubemap;
 //Constant
 function LGraphVecToComps()
 {
-    this.addInput("vec","", {vec4:1,vec3:1,vec2:1});
-    this.addOutput("x","", {float:1});
-    this.addOutput("y","", {float:1});
-    this.addOutput("z","", {float:1});
-    this.addOutput("v","", {float:1});
+    this.addShaderInput("vec","", {vec4:1,vec3:1,vec2:1});
+    this.addShaderOutput("x","", {float:1});
+    this.addShaderOutput("y","", {float:1});
+    this.addShaderOutput("z","", {float:1});
+    this.addShaderOutput("v","", {float:1});
 
 }
 
@@ -1823,11 +1841,11 @@ LiteGraph.registerNodeType("coordinates/"+LGraphVecToComps.title , LGraphVecToCo
 //Constant
 function LGraphVecToVec()
 {
-    this.addInput("vec","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
-    this.addOutput("number","float", {float:1});
-    this.addOutput("vec2","vec2", {vec2:1});
-    this.addOutput("vec3","vec3",  {vec3:1});
-    this.addOutput("vec4","vec4", {vec4:1});
+    this.addShaderInput("vec","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
+    this.addShaderOutput("number","float", {float:1});
+    this.addShaderOutput("vec2","vec2", {vec2:1});
+    this.addShaderOutput("vec3","vec3",  {vec3:1});
+    this.addShaderOutput("vec4","vec4", {vec4:1});
 
     this.shader_piece = new PVecToVec();
 
@@ -2282,9 +2300,9 @@ LiteGraph.registerNodeType("math/"+LGraphDot.title, LGraphDot);
 //UVS
 function LGraphFresnel()
 {
-    this.addOutput("result","float", {float:1});
-    this.addInput("normal","vec3", {vec3:1,vec4:1});
-    this.addInput("exp","float", {float:1});
+    this.addShaderOutput("result","float", {float:1});
+    this.addShaderInput("normal","vec3", {vec3:1,vec4:1});
+    this.addShaderInput("exp","float", {float:1});
 
     this.shader_piece = new PFresnel(); // hardcoded for testing
 
@@ -2349,12 +2367,12 @@ LiteGraph.registerNodeType("math/"+LGraphFresnel.title, LGraphFresnel);
 function LGraphIf()
 {
     this._ctor(LGraphIf.title);
-    this.addOutput("result","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
-    this.addInput("A","float", {float:1}); // glsl can only compare floats
-    this.addInput("B","float", {float:1});
-    this.addInput("A>B","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
-    this.addInput("A<B","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
-    this.addInput("A==B","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
+    this.addShaderOutput("result","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
+    this.addShaderInput("A","float", {float:1}); // glsl can only compare floats
+    this.addShaderInput("B","float", {float:1});
+    this.addShaderInput("A>B","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
+    this.addShaderInput("A<B","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
+    this.addShaderInput("A==B","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
 
     this.shader_piece = new PIf();
 }
@@ -2491,14 +2509,6 @@ LGraphMix.prototype.infereTypes = function( output_slot, target_slot, node) {
     }
 }
 
-LGraphMix.prototype.disconnectTemplateSlot = function(input_slot){
-    if(input_slot == 2 ) return;
-
-    if(this.in_conected_using_T > 0)
-        this.in_conected_using_T--;
-    this.resetTypes(input_slot);
-}
-
 LGraphMix.prototype.onGetNullCode = function(slot, scope)
 {
     if(slot == 2){
@@ -2544,9 +2554,9 @@ LiteGraph.registerNodeType("math/"+LGraphMulOp.title, LGraphMulOp);
 //UVS
 function LGraphPanner()
 {
-    this.addOutput("output","", {vec2:1});
-    this.addInput("coordinate","", {vec2:1});
-    this.addInput("time","", {float:1});
+    this.addShaderOutput("output","", {vec2:1});
+    this.addShaderInput("coordinate","", {vec2:1});
+    this.addShaderInput("time","", {float:1});
     this.properties = { SpeedX:1.0,
         SpeedY:1.0 };
     this.options =  this.options || {};
@@ -2648,9 +2658,9 @@ LiteGraph.registerNodeType("math/"+LGraphPow.title, LGraphPow);
 //UVS
 function LGraphReflect()
 {
-    this.addOutput("reflect vector","vec3", {vec3:1});
-    this.addInput("normal","vec3", {vec3:1});
-    this.addInput("vector","vec3", {vec3:1});
+    this.addShaderOutput("reflect vector","vec3", {vec3:1});
+    this.addShaderInput("normal","vec3", {vec3:1});
+    this.addShaderInput("vector","vec3", {vec3:1});
 
     this.shader_piece = LiteGraph.CodeLib["reflect"]; // hardcoded for testing
 }
@@ -2736,14 +2746,6 @@ LGraphSmooth.prototype.infereTypes = function( output_slot, target_slot, node) {
         for (var k in out_types)
             this.T_out_types[k] = out_types[k];
     }
-}
-
-LGraphMix.prototype.disconnectTemplateSlot = function(input_slot){
-    if(input_slot == 0 || input_slot == 1 ) return;
-
-    if(this.in_conected_using_T > 0)
-        this.in_conected_using_T--;
-    this.resetTypes(input_slot);
 }
 
 LGraphSmooth.prototype.onGetNullCode = function(slot, scope)

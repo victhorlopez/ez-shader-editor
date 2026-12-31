@@ -25,6 +25,15 @@ New source files must be added to the list in `build.mjs`.
 
 To save a library change, check out `master` inside its `libs` folder, commit and push there first, then commit the updated `libs` entry and bundles here.
 
+Updating litegraph.js
+-----
+Our fork is the [original library](https://github.com/jagenjo/litegraph.js) plus the shader nodes. `src/litegraph.js` is an unmodified copy, so don't edit it:
+what the editor needs to change is in `src/shader_lib/core/shader_graph.js`. To get the latest version, inside `libs/litegraph.js`:
+
+    git pull --no-rebase https://github.com/jagenjo/litegraph.js.git master
+
+Then copy its `css/litegraph.css` to `css/external`, and run `npm run build` and `npm test` here.
+
 Testing
 -----
 The tests drive the real editor in Chrome, which must be installed:

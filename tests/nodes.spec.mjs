@@ -211,7 +211,8 @@ for (const file of ['empty_graph.json', 'lava.json']) {
                 const source = LiteGraph.createNode(type);
                 testGraph.add(source);
                 source.connect(0, node, 0);
-                return node.inputs[0].link != null;
+                const link = testGraph.links[node.inputs[0].link];
+                return !!link && link.origin_id === source.id;
             });
         });
         expect(accepted).toEqual(['constants/Number']);

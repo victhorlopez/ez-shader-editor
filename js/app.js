@@ -152,7 +152,7 @@ vik.app = (function () {
             module.compile(false, true);
         }
 
-        graph.onNodeRemove = function (node) {
+        graph.onNodeRemoved = function (node) {
             vik.ui.removeNode(node);
         }
 
@@ -292,6 +292,15 @@ vik.app = (function () {
             gcanvas = new LGraphCanvas(document.getElementById("graph"), graph);
         }
         gcanvas.background_image = "img/grid.png";
+        gcanvas.resize(w, h);
+
+        // double click on the background to search a node, without the ones that are not in the palette
+        gcanvas.onSearchBox = function (helper, text) {
+            text = text.toLowerCase();
+            return Object.keys(LiteGraph.registered_node_types).filter(function (type) {
+                return !LiteGraph.registered_node_types[type].skip_list && type.toLowerCase().indexOf(text) !== -1;
+            });
+        }
 
         gcanvas.onClearRect = function () {
             if (canvas2webgl) {

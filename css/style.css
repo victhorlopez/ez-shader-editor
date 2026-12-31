@@ -9,7 +9,7 @@ body #layout{
 #layout_main_layout_panel_main div.w2ui-panel-content {
     padding: 5px;
 }
-.litemenubar-panel{
+.litegraph.litemenubar-panel{
     z-index: 123;
     color: #aaa !important;
     border-bottom-color: #555 !important;

@@ -24,6 +24,8 @@ for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.json'
         await editor.open(file);
 
         expect(await editor.nodeTypes()).toEqual(saved.nodes.map((node) => node.type).sort());
+        // Nodes of an unknown type are replaced by an empty one, to not lose them when saving.
+        expect(await page.evaluate(() => testGraph._nodes.filter((node) => node.has_errors).map((node) => node.type))).toEqual([]);
         const shader = await editor.expectCompiled();
         const name = file.replace('.json', '');
         expect(shader.vertex).toMatchSnapshot(`${name}.vert`);

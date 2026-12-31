@@ -131,3 +131,202 @@ test('palette search filters the nodes', async ({ editor, page }) => {
     await expect(page.locator('#palette [id="math/Fresnel"]')).toBeVisible();
     await expect(page.locator('#palette [id="constants/Color"]')).toBeHidden();
 });
+
+// Position of the nodes of a type and what each input is connected to, as "type:slot".
+function describe(editor, type) {
+    return editor.page.evaluate((type) => testGraph.findNodesByType(type).map((node) => (node.inputs || []).map((input) => {
+        const link = testGraph.links[input.link];
+        return link ? `${testGraph.getNodeById(link.origin_id).type}:${link.origin_slot}` : null;
+    })), type);
+}
+
+// Color -> Sin -> Output, away from each other.
+async function buildSinGraph(editor) {
+    await editor.open('empty_graph.json');
+    await editor.page.evaluate(() => {
+        const add = (type, x, y) => {
+            const node = LiteGraph.createNode(type);
+            node.pos = [x, y];
+            testGraph.add(node);
+            return node;
+        };
+        const output = testGraph.findNodesByType('core/Output')[0];
+        output.pos = [450, 60];
+        const sin = add('math/Sin', 230, 60);
+        add('constants/Color', 20, 60).connect(0, sin, 0);
+        sin.connect(0, output, 0);
+        testGraph.list_of_graphcanvas[0].draw(true, true);
+    });
+}
+
+async function openMenu(editor, type) {
+    const { x, y } = await editor.graphPoint({ type });
+    await editor.page.mouse.click(x, y, { button: 'right' });
+}
+
+function menuEntry(page, name) {
+    return page.locator('.litecontextmenu .litemenu-entry').filter({ hasText: new RegExp(`^${name}$`) });
+}
+
+test('Clone keeps the inputs connected', async ({ editor, page }) => {
+    await buildSinGraph(editor);
+    await openMenu(editor, 'math/Sin');
+    await expect(menuEntry(page, 'Properties')).toHaveCount(0); // they are edited in Node Details
+    await menuEntry(page, 'Clone').click();
+    expect(await describe(editor, 'math/Sin')).toEqual([[`${color}:0`], [`${color}:0`]]);
+    await editor.expectCompiled();
+});
+
+test('Remove in the menu connects its neighbours', async ({ editor, page }) => {
+    await buildSinGraph(editor);
+    await openMenu(editor, 'math/Sin');
+    await menuEntry(page, 'Remove').click();
+    expect(await editor.nodeTypes()).toEqual([color, output]);
+    expect((await editor.expectCompiled()).fragment).not.toContain('sin(');
+});
+
+test('the menu of the background adds nodes', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const { x, y } = await editor.graphPoint([60, 400]);
+    await page.mouse.click(x, y, { button: 'right' });
+    await menuEntry(page, 'Add Node').click();
+    await expect(menuEntry(page, 'core')).toHaveCount(0);
+    await menuEntry(page, 'constants').click();
+    await menuEntry(page, 'Color').click();
+    expect(await editor.nodeTypes()).toEqual([color, output]);
+});
+
+test('double click searches a node', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const { x, y } = await editor.graphPoint([60, 400]);
+    await page.mouse.dblclick(x, y);
+    const results = page.locator('.litesearchbox .lite-search-item');
+    await expect(results.filter({ hasText: 'math/Sin' })).toBeVisible();
+    await expect(results.filter({ hasText: output })).toHaveCount(0);
+    await page.keyboard.type('fresnel');
+    await expect(results).toHaveText(['math/Fresnel']);
+    await page.keyboard.press('Enter');
+    expect(await editor.nodeTypes()).toEqual([output, 'math/Fresnel']);
+});
+
+test('copy and paste keeps the connections between the copied nodes', async ({ editor, page }) => {
+    await buildSinGraph(editor);
+    await editor.select('math/Sin');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Control+c');
+    const { x, y } = await editor.graphPoint([60, 400]);
+    await page.mouse.move(x, y);
+    await page.keyboard.press('Control+v');
+    expect(await describe(editor, 'math/Sin')).toEqual([[`${color}:0`], [`${color}:0`]]);
+    expect(await editor.nodeTypes()).toEqual([color, color, output, 'math/Sin', 'math/Sin']); // there is only one Output
+    await editor.expectCompiled();
+});
+
+test('a link dropped on a node takes the first input that accepts it', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.evaluate(() => {
+        testGraph.findNodesByType('core/Output')[0].pos = [450, 60];
+        const number = LiteGraph.createNode('constants/Number');
+        number.pos = [20, 60];
+        testGraph.add(number);
+        testGraph.list_of_graphcanvas[0].draw(true, true);
+    });
+    await editor.dragOnGraph({ type: 'constants/Number', output: 0 }, { type: output });
+    expect((await describe(editor, output))[0].slice(0, 5)).toEqual([null, null, null, 'constants/Number:0', null]);
+});
+
+test('a link can be dragged from an input to an output', async ({ editor }) => {
+    await buildColorGraph(editor);
+    await editor.dragOnGraph({ type: output, input: 2 }, { type: color, output: 0 });
+    expect((await describe(editor, output))[0].slice(0, 3)).toEqual([`${color}:0`, null, `${color}:0`]);
+});
+
+test('an input that refuses a node keeps its connection', async ({ editor, page }) => {
+    await buildSinGraph(editor);
+    const linked = await page.evaluate(() => {
+        const [mix, vector, other, float] = ['math/Mix', 'constants/ConstVec4', 'constants/ConstVec3', 'constants/Number'].map((type) => {
+            const node = LiteGraph.createNode(type);
+            testGraph.add(node);
+            return node;
+        });
+        vector.connect(0, mix, 0);
+        vector.connect(0, mix, 1);
+        float.connect(0, mix, 2);
+        const refused = other.connect(0, mix, 0); // B is a vec4
+        return { refused, a: testGraph.links[mix.inputs[0].link].origin_id === vector.id, types: Object.keys(mix.T_out_types) };
+    });
+    expect(linked).toEqual({ refused: null, a: true, types: ['vec4'] });
+});
+
+test('incompatible inputs are dimmed while dragging a link', async ({ editor, page }) => {
+    await buildColorGraph(editor);
+    const alphas = () => page.evaluate(() => {
+        const canvas = testGraph.list_of_graphcanvas[0];
+        const seen = {};
+        const fillText = canvas.ctx.fillText;
+        canvas.ctx.fillText = function (text) { seen[text] = this.globalAlpha; return fillText.apply(this, arguments); };
+        canvas.draw(true, true);
+        delete canvas.ctx.fillText;
+        return [seen.albedo, seen.gloss].map((alpha) => Math.round(alpha * 10) / 10);
+    });
+    expect(await alphas()).toEqual([1, 1]);
+    const start = await editor.graphPoint({ type: color, output: 0 });
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 20, start.y + 60, { steps: 3 });
+    expect(await alphas()).toEqual([1, 0.4]);
+    await page.mouse.up();
+    expect(await alphas()).toEqual([1, 1]);
+});
+
+// Drops a file made in the page, at a point of the graph.
+async function dropFile(editor, target, name, type, base64) {
+    const { x, y } = await editor.graphPoint(target);
+    await editor.page.evaluate(({ x, y, name, type, base64 }) => {
+        const data = new DataTransfer();
+        data.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name, { type }));
+        document.querySelector('canvas#graph').dispatchEvent(new DragEvent('drop',
+            { dataTransfer: data, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    }, { x, y, name, type, base64 });
+}
+
+test('an image dropped on a texture is used in the shader', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.evaluate(() => {
+        const output = testGraph.findNodesByType('core/Output')[0];
+        output.pos = [450, 60];
+        const texture = LiteGraph.createNode('texture/TextureSample');
+        texture.pos = [100, 100];
+        testGraph.add(texture);
+        texture.connect(1, output, 0);
+    });
+    const image = fs.readFileSync(new URL('../assets/textures/texture/leaf.png', import.meta.url)).toString('base64');
+    await dropFile(editor, { type: 'texture/TextureSample' }, 'mine.png', 'image/png', image);
+    await expect.poll(async () => (await editor.shader()).fragment).toContain('u_mine_texture');
+    await editor.expectCompiled();
+});
+
+test('a graph dropped on the canvas is opened', async ({ editor }) => {
+    await editor.open('empty_graph.json');
+    const graph = fs.readFileSync(new URL('../graphs/reflection.json', import.meta.url)).toString('base64');
+    await dropFile(editor, [60, 400], 'reflection.json', 'application/json', graph);
+    await expect.poll(() => editor.nodeTypes()).toContain('texture/TextureSampleCube');
+    await editor.expectCompiled();
+});
+
+test.describe('on a screen with scaling', () => {
+    test.use({ deviceScaleFactor: 1.5 });
+    test('the graph fills its canvas and follows the mouse', async ({ editor, page }) => {
+        await buildColorGraph(editor); // connects with the mouse
+        await editor.expectCompiled();
+        const size = () => page.evaluate(() => {
+            const canvas = document.querySelector('canvas#graph');
+            return [canvas.width / canvas.clientWidth, canvas.height / canvas.clientHeight].map((ratio) => Math.round(ratio * 10) / 10);
+        });
+        expect(await size()).toEqual([1.5, 1.5]);
+        await page.setViewportSize({ width: 1500, height: 900 });
+        await expect.poll(size).toEqual([1.5, 1.5]);
+        await editor.select(color);
+        await expect(editor.property('color')).toBeVisible();
+    });
+});

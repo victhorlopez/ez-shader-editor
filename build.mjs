@@ -13,17 +13,15 @@ const editorDir = path.dirname(fileURLToPath(import.meta.url));
 const libsDir = path.join(editorDir, 'libs');
 
 // Files are joined in the order listed, so dependencies go first.
-// Every .js file under `roots` must be listed: a new file fails the build until it is added.
+// A root is a folder or a single file. Every .js file under `roots` must be listed: a new file fails the build until it is added.
 const bundles = [
     {
         repo: 'litegraph.js',
         output: 'litegraph.js',
-        roots: ['src/core', 'src/shader_lib'],
+        roots: ['src/litegraph.js', 'src/shader_lib'],
         files: [
-            'src/core/litegraph-core.js',
-            'src/core/graph.js',
-            'src/core/graphnode.js',
-            'src/core/graphcanvas.js',
+            'src/litegraph.js', // from upstream, unmodified
+            'src/shader_lib/core/shader_graph.js',
             'src/shader_lib/core/code_piece.js',
             'src/shader_lib/core/shader_code.js',
             'src/shader_lib/core/shader_constructor.js',
@@ -123,6 +121,7 @@ function readText(file) {
 }
 
 function listScripts(repoDir, root) {
+    if (root.endsWith('.js')) return fs.existsSync(path.join(repoDir, root)) ? [root] : [];
     return fs.readdirSync(path.join(repoDir, root), { withFileTypes: true }).flatMap((entry) => {
         const child = `${root}/${entry.name}`;
         if (entry.isDirectory()) return listScripts(repoDir, child);
