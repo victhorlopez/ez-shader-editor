@@ -20,7 +20,7 @@ const bundles = [
         output: 'litegraph.js',
         roots: ['src/litegraph.js', 'src/shader_lib'],
         files: [
-            'src/litegraph.js', // from upstream, unmodified
+            'src/litegraph.js', // from upstream
             'src/shader_lib/core/shader_graph.js',
             'src/shader_lib/core/code_piece.js',
             'src/shader_lib/core/shader_code.js',

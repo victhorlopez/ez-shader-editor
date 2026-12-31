@@ -14410,24 +14410,24 @@ LGraphNode.prototype.executeAction = function(action)
                 window.setTimeout(callback, 1000 / 60);
             };
     }
-})(typeof globalThis !== "undefined" ? globalThis : this);
 
-if (typeof exports != "undefined") {
-    exports.LiteGraph = this.LiteGraph;
-    exports.LGraph = this.LGraph;
-    exports.LLink = this.LLink;
-    exports.LGraphNode = this.LGraphNode;
-    exports.LGraphGroup = this.LGraphGroup;
-    exports.DragAndScale = this.DragAndScale;
-    exports.LGraphCanvas = this.LGraphCanvas;
-    exports.ContextMenu = this.ContextMenu;
-}
+    if (typeof exports != "undefined") {
+        exports.LiteGraph = LiteGraph;
+        exports.LGraph = LGraph;
+        exports.LLink = LLink;
+        exports.LGraphNode = LGraphNode;
+        exports.LGraphGroup = LGraphGroup;
+        exports.DragAndScale = DragAndScale;
+        exports.LGraphCanvas = LGraphCanvas;
+        exports.ContextMenu = ContextMenu;
+    }
+})(typeof globalThis !== "undefined" ? globalThis : this);
 
 /**
  * Everything the shader editor needs from litegraph that upstream does not have.
  *
- * src/litegraph.js is an unmodified copy of https://github.com/jagenjo/litegraph.js, keep it that way so
- * it can be updated with a merge. Change its behaviour here, before any node is registered: registerNodeType
+ * src/litegraph.js is a copy of https://github.com/jagenjo/litegraph.js where only the exports at the end are
+ * different, to work with require(). Do not add more changes to it, so it can be updated with a merge. Change its behaviour here, before any node is registered: registerNodeType
  * copies the methods of LGraphNode into each node class.
  */
 (function(){
