@@ -1,16 +1,16 @@
-// Builds the editor's library bundles from the sibling repos.
+// Builds the editor's library bundles from the git submodules in libs/.
 //
 //   npm run build   write the bundles to js/external/ and to each library's dist/
 //   npm run check   write nothing, fail if any of those files is out of date
 //
-// Expects litegraph.js and ez-render to be cloned next to this repo.
+// If libs/ is empty, run: git submodule update --init
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const editorDir = path.dirname(fileURLToPath(import.meta.url));
-const reposDir = path.dirname(editorDir);
+const libsDir = path.join(editorDir, 'libs');
 
 // Files are joined in the order listed, so dependencies go first.
 // Every .js file under `roots` must be listed: a new file fails the build until it is added.
@@ -131,9 +131,9 @@ function listScripts(repoDir, root) {
 }
 
 function buildBundle({ repo, output, roots, files }) {
-    const repoDir = path.join(reposDir, repo);
+    const repoDir = path.join(libsDir, repo);
     if (!fs.existsSync(path.join(repoDir, 'src'))) {
-        fail(`${repo} not found at ${repoDir}. Clone it next to ez-shader-editor.`);
+        fail(`${repo} not found at ${repoDir}. Run: git submodule update --init`);
     }
 
     const present = roots.flatMap((root) => listScripts(repoDir, root));
@@ -158,10 +158,10 @@ const outdated = [];
 for (const { repo, output, content } of results) {
     const targets = [
         path.join(editorDir, 'js', 'external', output),
-        path.join(reposDir, repo, 'dist', output),
+        path.join(libsDir, repo, 'dist', output),
     ];
     for (const target of targets) {
-        const name = path.relative(reposDir, target);
+        const name = path.relative(editorDir, target);
         if (fs.existsSync(target) && readText(target) === content) {
             console.log(`up to date  ${name}`);
         } else if (check) {

@@ -1,0 +1,8 @@
+[submodule "litegraph.js"]
+	path = libs/litegraph.js
+	url = https://github.com/victhorlopez/litegraph.js.git
+	branch = master
+[submodule "ez-render"]
+	path = libs/ez-render
+	url = https://github.com/victhorlopez/ez-render.git
+	branch = master

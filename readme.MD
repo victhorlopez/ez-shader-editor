@@ -12,12 +12,18 @@ Building
 `litegraph.js`, `nodes_for_shader_editor.js` and `ez.render.js` in `js/external` are generated, so don't edit them there.
 Their sources live in [litegraph.js](https://github.com/victhorlopez/litegraph.js) and [ez-render](https://github.com/victhorlopez/ez-render).
 
-Clone both next to this repo, edit their `src` folders, then run this here (needs Node.js, nothing to install):
+Both are git submodules in `libs`. Get them with `git clone --recurse-submodules`, or in an existing clone:
+
+    git submodule update --init
+
+Edit their `src` folders, then run this here (needs Node.js, nothing to install):
 
     npm run build
 
 It updates `js/external` and the `dist` folder of each library. `npm run check` tells you if any of them is out of date.
 New source files must be added to the list in `build.mjs`.
+
+To save a library change, check out `master` inside its `libs` folder, commit and push there first, then commit the updated `libs` entry and bundles here.
 
 Other libraries
 -----
