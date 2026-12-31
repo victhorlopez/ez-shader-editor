@@ -2527,11 +2527,12 @@ LGraphNode.prototype.connect = function(slot, node, target_slot)
             node.infereTypes( output, target_slot, this);
         }
 
+        if(node.onInputConnect)
+            node.onInputConnect();
+
         this.setDirtyCanvas(false,true);
         this.graph.onConnectionChange();
     }
-    if(node.onInputConnect)
-        node.onInputConnect();
 
     return true;
 }
@@ -2583,6 +2584,8 @@ LGraphNode.prototype.disconnectOutput = function(slot, target_node)
                 if(input_slot.use_t){
                     target_node.disconnectTemplateSlot(i);
                 }
+                if(target_node.onInputDisconnect)
+                    target_node.onInputDisconnect();
 
                 delete this.graph.links[ link_id ]; //remove the link from the links pool
                 break;
@@ -2603,6 +2606,8 @@ LGraphNode.prototype.disconnectOutput = function(slot, target_node)
                 if(input_slot.use_t){
                     target_node.disconnectTemplateSlot(i);
                 }
+                if(target_node.onInputDisconnect)
+                    target_node.onInputDisconnect();
             }
 
         }
@@ -2867,6 +2872,49 @@ LGraphNode.prototype.getInputCode = function(slot)
     if(link)
         return this.graph.getNodeById( link.origin_id ).codes[link.origin_slot];
     return null;
+}
+
+/**
+ * returns the glsl type of the value connected to an input, "float" if there is nothing connected
+ * @method getConnectedType
+ **/
+LGraphNode.prototype.getConnectedType = function(slot)
+{
+    var link = this.graph.links[this.inputs[slot].link];
+    if(!link)
+        return "float";
+    var node = this.graph.getNodeById( link.origin_id );
+    var output = node.outputs[link.origin_slot];
+    return LiteGraph.getOtputTypeFromMap(output.use_t ? node.T_out_types : output.types);
+}
+
+/**
+ * converts the variables of the inputs before using them, some glsl functions need it
+ * @method convertInputs
+ * @param {Array} vars the name of the variable of each input
+ **/
+LGraphNode.prototype.convertInputs = function(vars)
+{
+    return vars;
+}
+
+/**
+ * if there is a vector among the inputs, turns the floats into vectors of the same type
+ * @method matchInputTypes
+ * @param {Array} vars the name of the variable of each input
+ **/
+LGraphNode.prototype.matchInputTypes = function(vars)
+{
+    var types = [];
+    var vector = null;
+    for(var i = 0; i < vars.length; i++){
+        types[i] = this.getConnectedType(i);
+        if(!vector && types[i] != "float")
+            vector = types[i];
+    }
+    return vars.map(function(name, i){
+        return vector && name && types[i] == "float" ? vector+"("+name+")" : name;
+    });
 }
 
 LGraphNode.prototype.getInputNodePath = function(slot)

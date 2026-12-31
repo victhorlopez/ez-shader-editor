@@ -119,11 +119,12 @@ LGraph2ParamNode.prototype.processInputCode = function(scope)
     var code_A = this.getInputCode(0) || this.onGetNullCode(0, scope);
     var code_B = this.getInputCode(1) || this.onGetNullCode(1 , scope);
     if(code_A && code_B){
+        var vars = this.convertInputs([code_A.getOutputVar(), code_B.getOutputVar()]);
         // (out_var, a, b, c, scope, out_type)
         output_code = this.codes[0] = this.shader_piece.getCode(
             { out_var:this.getCodeName() + "_" + this.id,
-            a:code_A.getOutputVar(),
-            b:code_B.getOutputVar(),
+            a:vars[0],
+            b:vars[1],
             scope:scope,
             out_type:this.getOutputType(),
             order:this.order
@@ -215,11 +216,12 @@ LGraph3ParamNode.prototype.processInputCode = function(scope)
     if(code_A && code_B && code_C){
         // (out_var, a, b, c, scope, out_type)
 
+        var vars = this.convertInputs([code_A.getOutputVar(), code_B.getOutputVar(), code_C.getOutputVar()]);
         output_code = this.codes[0] = this.shader_piece.getCode(
                 { out_var:this.getCodeName() + "_" + this.id,
-                    a:code_A.getOutputVar(),
-                    b:code_B.getOutputVar(),
-                    c:code_C.getOutputVar(),
+                    a:vars[0],
+                    b:vars[1],
+                    c:vars[2],
                     scope:scope,
                     out_type:this.getOutputType(),
                     order:this.order
@@ -1058,7 +1060,6 @@ LiteGraph.registerNodeType("core/"+ LGraphShader.title ,LGraphShader);
 function LGraphCompsToVec()
 {
     this.output_array_types = [ "" , "float","vec2", "vec3" , "vec4"];
-    this.output_array_index = 0;
     this.addOutput("result","");
     this.addInput("x","", {float:1});
     this.addInput("y","", {float:1});
@@ -1129,19 +1130,19 @@ LGraphCompsToVec.prototype.valueToString = function(type,comps,x,y,z,v)
     return val;
 }
 
-LGraphCompsToVec.prototype.onInputDisconnect = function(slot)
+// the output type depends on how many inputs are connected
+LGraphCompsToVec.prototype.updateOutputType = function()
 {
-    this.output_array_index--;
+    var connected = 0;
+    for(var i = 0; i < this.inputs.length; i++)
+        if(this.inputs[i].link != null)
+            connected++;
     this.outputs[0].types = {};
-    this.outputs[0].types[""+this.output_array_types[this.output_array_index]+""] = 1;
+    this.outputs[0].types[this.output_array_types[connected]] = 1;
 }
 
-LGraphCompsToVec.prototype.onInputConnect = function(o)
-{
-    this.output_array_index++;
-    this.outputs[0].types = {};
-    this.outputs[0].types[""+this.output_array_types[this.output_array_index]+""] = 1;
-}
+LGraphCompsToVec.prototype.onInputDisconnect = LGraphCompsToVec.prototype.updateOutputType;
+LGraphCompsToVec.prototype.onInputConnect = LGraphCompsToVec.prototype.updateOutputType;
 
 
 
@@ -2239,6 +2240,9 @@ LGraphDot.title = "Dot";
 LGraphDot.desc = "Dot product the inputs";
 
 
+// glsl needs both to have the same type
+LGraphDot.prototype.convertInputs = LGraphNode.prototype.matchInputTypes;
+
 LiteGraph.extendClass(LGraphDot,LGraphOperation);
 LiteGraph.registerNodeType("math/"+LGraphDot.title, LGraphDot);
 
@@ -2280,10 +2284,14 @@ LGraphFresnel.prototype.processInputCode = function(scope)
 
     //(out_var, input, dx, dy, scope, out_type)
 
+    var normal = code_normal.getOutputVar();
+    if(normal && this.getConnectedType(0) == "vec4")
+        normal += ".xyz";
+
     var output_code = this.codes[0] = this.shader_piece.getCode(
         {
             out_var:"fresnel_"+this.id,
-            normal:code_normal.getOutputVar(),
+            normal:normal,
             exp:code_exp.getOutputVar(),
             scope:scope,
             order:this.order
@@ -2309,8 +2317,8 @@ function LGraphIf()
 {
     this._ctor(LGraphIf.title);
     this.addOutput("result","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
-    this.addInput("A","float", {float:1,vec4:1,vec3:1,vec2:1});
-    this.addInput("B","float", {float:1,vec4:1,vec3:1,vec2:1});
+    this.addInput("A","float", {float:1}); // glsl can only compare floats
+    this.addInput("B","float", {float:1});
     this.addInput("A>B","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
     this.addInput("A<B","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
     this.addInput("A==B","", null, {types_list: {float:1, vec3:1, vec4:1, vec2:1},  use_t:1});
@@ -2356,6 +2364,10 @@ LGraphIf.prototype.processInputCode = function(scope)
     var eq = this.getInputCode(4) || LiteGraph.EMPTY_CODE;
 
 
+    // the code of every input is gathered in A, and nothing can be merged into the shared EMPTY_CODE
+    if(A === LiteGraph.EMPTY_CODE)
+        A = new ShaderCode();
+
     A.merge(B);
     var gt_str = A.partialMerge(gt);
     var lt_str = A.partialMerge(lt);
@@ -2367,8 +2379,8 @@ LGraphIf.prototype.processInputCode = function(scope)
         {
             out_var:"if_"+this.id,
             out_type: this.getOutputType(),
-            a: A.getOutputVar(),
-            b: B.getOutputVar(),
+            a: A.getOutputVar() || "0.0",
+            b: B.getOutputVar() || "0.0",
             gt_out: gt.getOutputVar(),
             lt_out: lt.getOutputVar(),
             eq_out: eq.getOutputVar(),
@@ -2388,6 +2400,14 @@ LGraphIf.prototype.getOutputType = function()
     var obj = this.output_types ? this.output_types :  this.T_out_types;
     var string_type = LiteGraph.getOtputTypeFromMap(obj);
     return string_type;
+}
+
+// graphs saved before A and B were limited to floats still carry the vector types
+LGraphIf.prototype.configure = function(info)
+{
+    LGraphNode.prototype.configure.call(this, info);
+    this.inputs[0].types = {float:1};
+    this.inputs[1].types = {float:1};
 }
 
 LiteGraph.registerNodeType("math/"+LGraphIf.title , LGraphIf);
@@ -2584,6 +2604,9 @@ LGraphPow.prototype.onDrawBackground = function(ctx)
 
 //LGraphMulOp.prototype = Object.create(LGraphOperation); // we inherit from Entity
 //LGraphMulOp.prototype.constructor = LGraphMulOp;
+// glsl needs both to have the same type
+LGraphPow.prototype.convertInputs = LGraphNode.prototype.matchInputTypes;
+
 LiteGraph.extendClass(LGraphPow,LGraphOperation);
 LiteGraph.registerNodeType("math/"+LGraphPow.title, LGraphPow);
 
@@ -2722,6 +2745,14 @@ LGraphSmooth.prototype.onDrawBackground = function(ctx)
     this.inputs[1].label = "upper";
     if(!this.isInputConnected(1))
         this.inputs[1].label += "="+this.properties["upper"].toFixed(3);
+}
+
+LGraphSmooth.prototype.convertInputs = function(vars)
+{
+    // glsl accepts two float edges with any value, otherwise the three need to have the same type
+    if(this.getConnectedType(0) == "float" && this.getConnectedType(1) == "float")
+        return vars;
+    return this.matchInputTypes(vars);
 }
 
 LiteGraph.extendClass(LGraphSmooth,LGraph3ParamNode);

@@ -311,6 +311,7 @@ vik.app = (function () {
                 graph.configure(obj);
                 main_node.mesh = obj.mesh;
                 vik.ui.reset();
+                if (!live_update) module.compile(true, true);
             } else {
                 var gl = canvas2webgl ? renderer.context : graph_gl;
                 //var tex = LGraphTexture.loadTextureFromFile(data, filename, file, null, gl);
@@ -328,14 +329,18 @@ vik.app = (function () {
         }
         function onComplete(data) {
             vik.ui.reset(graph._nodes);
+            if (!live_update) module.compile(true, true); // a graph just opened is always shown
         }
         graph.loadFromURL("graphs/" + graph_name, onPreConfigure, onComplete);
     }
 
     function loadListeners() {
 
-        window.addEventListener("contentChange", function (force_compile, draw) {
-            module.compile(force_compile, draw);
+        window.addEventListener("contentChange", function () {
+            if (live_update)
+                module.compile();
+            else
+                module.draw();
         });
 
         window.addEventListener("graphCanvasChange", function () {

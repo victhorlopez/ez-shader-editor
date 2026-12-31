@@ -66,14 +66,23 @@ test('Live Update off waits for Apply', async ({ editor, page }) => {
     expect((await editor.expectCompiled()).fragment).toContain('vec4(0.000,1.000,0.000, 1.0)');
 });
 
-// app.js passes the contentChange event as `force_compile`, so connecting nodes always compiles.
-test('known issue: Live Update off also applies to connections', async ({ editor, page }) => {
-    test.fail();
+test('Live Update off also applies to connections', async ({ editor, page }) => {
     await buildColorGraph(editor);
     const before = await editor.expectCompiled();
     await page.locator('#live_update').click();
     await editor.dragOnGraph({ type: color, output: 0 }, { type: output, input: 2 });
     expect(await editor.shader()).toEqual(before);
+    await editor.apply();
+    expect((await editor.expectCompiled()).fragment).toMatch(/vec3 emission = vec4_\d+\.xyz;/);
+});
+
+test('opening a graph with Live Update off still shows it', async ({ editor, page }) => {
+    await editor.open();
+    await page.locator('#live_update').click();
+    await page.locator('#load_graph').click();
+    await page.locator('#popup-list #Reflection').click();
+    await expect.poll(async () => (await editor.shader()).fragment).toContain('textureCube');
+    await editor.expectCompiled();
 });
 
 test('Delete removes the selected node', async ({ editor, page }) => {
