@@ -1,0 +1,130 @@
+// three.js with a node material, lit by the lights and the environment of the scene. See js/renderers.js for what a renderer has to do.
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import { ThreePreview, getFaces } from './three-common.js';
+
+const target = EZShaderLib.targets['three-nodes'];
+
+export async function create(width, height) {
+    // ?backend=webgl tests what browsers without WebGPU see
+    const forceWebGL = new URLSearchParams(document.location.search).get('backend') === 'webgl';
+    const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL });
+    await renderer.init();
+    return new ThreeNodesRenderer(renderer, width, height);
+}
+
+// three.js looks at cubemaps from the other side: the sides are swapped and every image is mirrored
+function getMirroredFaces(image) {
+    const [px, nx, py, ny, pz, nz] = getFaces(image).map((face) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = face.width;
+        const context = canvas.getContext('2d');
+        context.scale(-1, 1);
+        context.drawImage(face, -face.width, 0);
+        return canvas;
+    });
+    return [nx, px, py, ny, pz, nz];
+}
+
+class ThreeNodesRenderer extends ThreePreview {
+    constructor(renderer, width, height) {
+        super(renderer, new THREE.MeshLambertNodeMaterial());
+        this.sources = {}; // images by name
+        this.textures = {}; // made from them when they are needed, a color and a number are not read in the same way
+        this.environment = null;
+        this.shader = null;
+
+        // As strong as in the other renderers: the light of three.js is divided by PI, and it is linear. So the shadows of the
+        // raw shader, that are 0.2 on the screen, need much less than 0.2 here.
+        this.light = new THREE.DirectionalLight(0xffffff, Math.PI);
+        this.light.target = this.main;
+        this.ambient = new THREE.AmbientLight(0xffffff, EZShaderLib.toLinear([0.2])[0] * Math.PI);
+        this.scene.add(this.light, this.ambient);
+        this.resize(width, height);
+    }
+
+    setTexture(name, source, cube) {
+        for (const color of [true, false]) {
+            this.textures[`${name} ${color}`]?.dispose();
+            delete this.textures[`${name} ${color}`];
+        }
+        delete this.sources[name];
+        if (source instanceof ArrayBuffer) console.warn(`${name}: .dds images only work with ez-render`);
+        else if (source) this.sources[name] = { image: source, cube: !!cube };
+        if (name === this.environment) this.updateEnvironment();
+        if (this.shader?.samplers.some((sampler) => this.getName(sampler.name) === name)) this.setMaterial(this.shader);
+    }
+
+    getName(name) {
+        return name === 'cube_default' ? this.environment : name;
+    }
+
+    // undefined while it is loading, the material has something to use in the meantime
+    getTexture(name, cube, color) {
+        name = this.getName(name);
+        const source = this.sources[name];
+        if (!source || source.cube !== !!cube) return undefined;
+        const key = `${name} ${!!color}`;
+        if (!this.textures[key]) {
+            const texture = cube ? new THREE.CubeTexture(getMirroredFaces(source.image)) : new THREE.Texture(source.image);
+            if (!cube) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+            texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+            texture.needsUpdate = true;
+            this.textures[key] = texture;
+        }
+        return this.textures[key];
+    }
+
+    setEnvironment(name) {
+        this.environment = name;
+        this.updateEnvironment();
+        if (this.shader?.samplers.some((sampler) => sampler.name === 'cube_default')) this.setMaterial(this.shader);
+    }
+
+    updateEnvironment() {
+        this.scene.environment = this.getTexture('cube_default', true, true) || null;
+    }
+
+    setMaterial(shader) {
+        let material = null;
+        let error = 'There is no shader';
+        if (shader) {
+            try {
+                const textures = {};
+                for (const { uniform, name, cube, color } of shader.samplers) textures[uniform] = this.getTexture(name, cube, color);
+                material = target.createMaterial(shader, THREE, TSL, textures);
+            } catch (err) {
+                error = err.message || String(err);
+            }
+        }
+        const previous = this.main.material;
+        this.shader = material ? shader : null;
+        this.main.material = material || this.plain_material;
+        if (previous !== this.plain_material) previous.dispose();
+        return material ? null : error;
+    }
+
+    updateUniforms() {
+        if (!this.shader) return;
+        const { globals } = this.shader;
+        const uniforms = this.main.material.uniforms || {};
+        for (const global of Object.values(globals)) {
+            const uniform = uniforms[global.name];
+            if (!uniform) continue;
+            const value = EZShaderLib.getGlobalValue(global);
+            if (Array.isArray(value)) uniform.value.fromArray(global.is_color ? EZShaderLib.toLinear(value) : value);
+            else uniform.value = value;
+        }
+        const [x, y, z] = EZShaderLib.getGlobalValue(globals.light_dir);
+        this.light.position.set(x, y, z).add(this.main.position);
+        this.light.color.setRGB(...EZShaderLib.getGlobalValue(globals.light_color).slice(0, 3), THREE.SRGBColorSpace);
+    }
+
+    render(view) {
+        this.tick();
+        this.updateUniforms();
+        this.updateView(view, target);
+        this.scene.background = view.show_skybox ? this.scene.environment : null;
+        this.renderer.render(this.scene, this.camera);
+    }
+}

@@ -1,0 +1,1 @@
+const material = new THREE.MeshStandardNodeMaterial();

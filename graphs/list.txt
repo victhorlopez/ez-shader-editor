@@ -3,6 +3,7 @@ Reflection
 Water
 Glass
 Material
+Material_linear
 Lava
 Rim_lighting
 Animated_Material

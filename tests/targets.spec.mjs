@@ -2,14 +2,15 @@
 import fs from 'node:fs';
 import { test, expect } from './editor.mjs';
 
-const code = (page) => page.locator('#fragment_code').textContent();
+const code = (page) => page.locator('#fragment_code, #material_code').textContent();
 
 async function exportShader(page) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export_code').click()]);
     return { name: download.suggestedFilename(), content: fs.readFileSync(await download.path(), 'utf8') };
 }
 
-const others = { ez: 'three', three: 'ez' };
+const others = { ez: 'three', three: 'three-nodes', 'three-nodes': 'three' };
+const names = { ez: 'shader.webgl.js', three: 'shader.three.js', 'three-nodes': 'material.three.js' };
 
 test('changing the renderer keeps the graph and the view', async ({ editor, page, renderer }) => {
     editor.changes_renderer = true;
@@ -34,7 +35,7 @@ test('the renderer is remembered', async ({ editor, page, renderer }) => {
     editor.changes_renderer = true;
     await editor.open('lee.json');
     await page.locator('#renderer_select').selectOption(others[renderer]);
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('ez-shader-editor.renderer'))).toBe(others[renderer]);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('ez-shader-editor.export'))).toBe(others[renderer]);
     await page.goto('/?graph=lee.json');
     await expect(page.locator('#renderer_select')).toHaveValue(others[renderer]);
     await expect(page.locator('#preview_canvas')).toBeVisible();
@@ -43,12 +44,12 @@ test('the renderer is remembered', async ({ editor, page, renderer }) => {
 test('the code that is shown and exported is the one of the renderer', async ({ editor, page, renderer }) => {
     editor.changes_renderer = true;
     await editor.open('lee.json');
-    const names = { ez: 'shader.webgl.js', three: 'shader.three.js' };
     const check = async (current) => {
         expect(await code(page)).toBe((await editor.shader()).fragment);
         const file = await exportShader(page);
         expect(file.name).toBe(names[current]);
-        expect(file.content).toContain(await code(page));
+        // the code of a material is inside of a function
+        expect(file.content.replace(/^    /gm, '')).toContain((await code(page)).replace(/^    /gm, ''));
     };
     await check(renderer);
     const before = await code(page);
@@ -97,3 +98,22 @@ for (const graph of ['lee.json', 'glass.json', 'leaf.json']) {
         expect(result).toEqual({ error: null, calls: 1 });
     });
 }
+
+test('ez-render is hidden, and node materials are the default', async ({ page, renderer }) => {
+    test.skip(renderer !== 'three-nodes');
+    await page.addInitScript(() => localStorage.setItem('ez-shader-editor.renderer', 'ez')); // chosen in an old version
+    await page.goto('/');
+    await expect(page.locator('#renderer_select')).toHaveValue('three-nodes');
+    expect(await page.locator('#renderer_select option').allTextContents()).toEqual(['Node material', 'Raw shader (expert)']);
+    await expect(page.locator('#material_select')).toBeVisible();
+    await page.locator('#renderer_select').selectOption('three');
+    await expect(page.locator('#material_select')).toBeHidden();
+});
+
+test('without node materials the raw shader is used', async ({ page, renderer }) => {
+    test.skip(renderer !== 'three-nodes');
+    await page.route('**/three.webgpu.js', (route) => route.abort());
+    await page.goto('/');
+    await expect(page.locator('#renderer_select')).toHaveValue('three');
+    await expect(page.locator('#preview_canvas')).toBeVisible();
+});

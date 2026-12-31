@@ -29,8 +29,12 @@ for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.json'
         const shader = await editor.expectCompiled();
         // Each renderer has its own version of the code
         const name = (renderer === 'ez' ? '' : `${renderer}-`) + file.replace('.json', '');
-        expect(shader.vertex).toMatchSnapshot(`${name}.vert`);
-        expect(shader.fragment).toMatchSnapshot(`${name}.frag`);
+        if (renderer === 'three-nodes') {
+            expect(shader.fragment).toMatchSnapshot(`${name}.js`);
+        } else {
+            expect(shader.vertex).toMatchSnapshot(`${name}.vert`);
+            expect(shader.fragment).toMatchSnapshot(`${name}.frag`);
+        }
 
         // Saving and loading again must not change the result.
         await page.evaluate(() => testGraph.configure(JSON.parse(JSON.stringify(testGraph.serialize()))));

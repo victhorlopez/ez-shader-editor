@@ -1,0 +1,43 @@
+const material = new THREE.MeshPhongNodeMaterial();
+const u_CobblesDiffuse_texture = textures.u_CobblesDiffuse_texture || new THREE.Texture();
+const u_Cobbles_DISP_texture = textures.u_Cobbles_DISP_texture || new THREE.Texture();
+const u_grass1_texture = textures.u_grass1_texture || new THREE.Texture();
+const u_CobblesNormal_texture = textures.u_CobblesNormal_texture || new THREE.Texture();
+const v_coord = uv();
+const v_pos = positionWorld;
+let normal = negateOnBackSide(normalWorldGeometry);
+// from tangent to world space, http://www.thetenthplanet.de/archives/1180
+const dp1 = cross(normal, dFdx(v_pos));
+const dp2 = cross(dFdy(v_pos), normal);
+const duv1 = dFdx(v_coord);
+const duv2 = dFdy(v_coord);
+const tangent = add(mul(dp2, duv1.x), mul(dp1, duv2.x));
+const bitangent = add(mul(dp2, duv1.y), mul(dp1, duv2.y));
+const invmax = inverseSqrt(max(dot(tangent, tangent), dot(bitangent, bitangent)));
+const TBN = mat3(mul(tangent, invmax), mul(bitangent, invmax), normal);
+const color_31 = vec4(mul(TBN, sub(mul(texture(u_CobblesNormal_texture, v_coord).xyz, 2.0), 1.0)), 1.0);
+normal = normalize(color_31.xyz);
+const color_28 = texture(u_grass1_texture, v_coord);
+const color_32 = texture(u_Cobbles_DISP_texture, v_coord);
+const float_36 = float(0.100).toVar();
+const float_B29 = float(0.290).toVar();
+const color_27 = texture(u_CobblesDiffuse_texture, v_coord);
+const mul_29 = mul(color_28, float_B29);
+const float_B34 = float(40.000).toVar();
+const mul_34 = mul(color_32.r, float_B34);
+const float_370 = float(0.400).toVar();
+const float_371 = float(0.710).toVar();
+const smoothstep_37 = smoothstep(float_370, float_371, color_32.r);
+const mix_35 = mix(color_32.r, float_36, color_32.r);
+const mix_30 = mix(color_27, mul_29, smoothstep_37);
+material.colorNode = mix_30.xyz;
+material.normalNode = transformDirection(normal, cameraViewMatrix); // three.js wants it in view space
+material.specularNode = vec3(mix_35);
+material.shininessNode = mul_34;
+{ // vertex shader
+    const v_coord = uv();
+    const color_32 = texture(u_Cobbles_DISP_texture, v_coord);
+    const float_B33 = float(0.050).toVar();
+    const mul_33 = mul(color_32.r, float_B33);
+    material.positionNode = add(positionLocal, mul(normalLocal, mul_33));
+}

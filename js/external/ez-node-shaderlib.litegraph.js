@@ -358,7 +358,7 @@ ShaderNode.prototype.connectByType = function(slot, target_node)
     if(!target_node.is_shader_node)
         return LGraphNode.prototype.connectByType.apply(this, arguments);
     for(var i = 0; target_node.inputs && i < target_node.inputs.length; ++i)
-        if(target_node.inputs[i].link == null && target_node.acceptsConnection(this, output, i))
+        if(target_node.inputs[i].link == null && (!target_node.isInputVisible || target_node.isInputVisible(i)) && target_node.acceptsConnection(this, output, i))
             return this.connect(slot, target_node, i);
     return null;
 };
@@ -472,7 +472,13 @@ ShaderGraph.prototype.clear = function()
 {
     this.globals = {}; // for the global vars in shaders
     this.shader_output = null;
+    this.material = EZShaderLib.targets["three-nodes"].default_material; // configure replaces it if it is saved
     LGraph.prototype.clear.call(this);
+};
+
+ShaderGraph.prototype.onSerialize = function(data)
+{
+    data.material = this.material;
 };
 
 ShaderGraph.prototype.updateExecutionOrder = function()
@@ -615,7 +621,32 @@ function accepts(node, slot, origin_node, output)
 
 // While a link is dragged the slots that do not accept it are drawn dimmed. Only the type is
 // given to isValidConnection, so the ones that are not compatible are drawn with a type that is never valid.
+ShaderGraphCanvas.prototype.draw = function()
+{
+    // before, because the ones that are out of the view are not drawn, and that depends on their size
+    if(this.graph)
+        this.graph._nodes.forEach(function(node){
+            if(node.updateInputs)
+                node.updateInputs();
+        });
+    return LGraphCanvas.prototype.draw.apply(this, arguments);
+};
+
 ShaderGraphCanvas.prototype.drawNode = function(node, ctx)
+{
+    this.drawNodeSlots(node, ctx);
+    if(!node.isInputUsed || node.flags.collapsed)
+        return;
+    ctx.save();
+    ctx.globalAlpha = 0.65 * this.editor_alpha;
+    ctx.fillStyle = node.bgcolor || LiteGraph.NODE_DEFAULT_BGCOLOR;
+    for(var i = 0; i < node.inputs.length; ++i)
+        if(node.isInputVisible(i) && !node.isInputUsed(i))
+            ctx.fillRect(1, node.getConnectionPos(true, i)[1] - node.pos[1] - LiteGraph.NODE_SLOT_HEIGHT * 0.5, node.size[0] - 2, LiteGraph.NODE_SLOT_HEIGHT);
+    ctx.restore();
+};
+
+ShaderGraphCanvas.prototype.drawNodeSlots = function(node, ctx)
 {
     var other = this.connecting_node;
     if(!other || (!this.connecting_output && !this.connecting_input))
@@ -796,6 +827,7 @@ LGraph1ParamNode.prototype.processInputCode = function(scope, priority_modifier)
                 a:code_A.getOutputVar(),
                 scope:scope,
                 out_type:this.getOutputType(),
+                in_type:this.getConnectedType(0),
                 order:this.order
             }
         ); // output var must be fragment
@@ -888,6 +920,7 @@ LGraph2ParamNode.prototype.processInputCode = function(scope)
             b:vars[1],
             scope:scope,
             out_type:this.getOutputType(),
+            in_type:this.getConnectedType(0) == "float" ? this.getConnectedType(1) : this.getConnectedType(0),
             order:this.order
             }); // output var must be fragment
         // if the alpha is an input, otherwise hardcoded
@@ -1086,7 +1119,7 @@ function LGraphConstColor()
     this.options.is_global = {hidden:false};
     this.boxcolor = this.properties.color;
     this.shader_piece = new PConstant("vec4"); // hardcoded for testing
-    this.global_var = {name:"vec4_"+this.id, value: this.properties , getValue:function(){return LiteGraph.hexToColor(this.value["color"], true)}};
+    this.global_var = {name:"vec4_"+this.id, is_color: true, value: this.properties , getValue:function(){return LiteGraph.hexToColor(this.value["color"], true)}};
 }
 
 LGraphConstColor.title = "Color";
@@ -1117,7 +1150,7 @@ LGraphConstColor.prototype.processInputCode = function(scope)
 {
     this.codes[0] = this.shader_piece.getCode(
         { out_var:"vec4_"+this.id,
-            a:LiteGraph.hexToColor(this.properties["color"]),
+            a:EZShaderLib.target.color(LiteGraph.hexToColor(this.properties["color"], true)),
             is_global:this.properties.is_global,
             scope:scope,
             order:this.order
@@ -1132,7 +1165,7 @@ LGraphConstColor.prototype.callbackIsGlobal = function(  )
     if(this.id in this.graph.globals)
         delete this.graph.globals[this.id];
     else{
-        this.graph.globals[this.id] = {name:"vec4_"+this.id, value: this.properties , getValue:function(){return LiteGraph.hexToColor(this.value["color"], true)}};
+        this.graph.globals[this.id] = {name:"vec4_"+this.id, is_color: true, value: this.properties , getValue:function(){return LiteGraph.hexToColor(this.value["color"], true)}};
     }
 
 
@@ -1707,6 +1740,7 @@ function LGraphShader()
     this.addShaderInput("alpha clip","float", {float:1});
     this.addShaderInput("refraction","float", {float:1});
     this.addShaderInput("vertex offset","float", {float:1});
+    this.addMaterialInputs();
 
 
     //inputs: ["base color","metallic", "specular", "roughness", "emissive color", "opacity", "opacitiy mask", "normal", "world position offset", "world displacement", "tesselation multiplier", "subsurface color", "ambient occlusion", "refraction"],
@@ -1726,7 +1760,7 @@ function LGraphShader()
 //        light_dir_z:{min:-1, max:1, step:0.01}
 //    };
 
-    this.size = [125,250];
+    this.size = [Math.max(125, this.size[0]), Math.max(250, this.size[1])];
     this.shader_piece = ShaderConstructor;
 }
 
@@ -1734,6 +1768,74 @@ LGraphShader.title = "Output";
 LGraphShader.desc = "Output Main Node";
 LGraphShader.skip_list = true; // every graph has one already
 
+
+// Only for the materials of three.js. New ones have to be added at the end: the links of the graphs are saved by position.
+LGraphShader.material_inputs = [["metalness","float"], ["roughness","float"], ["ao","float"], ["clearcoat","float"],
+    ["clearcoat roughness","float"], ["sheen","vec3"], ["sheen roughness","float"], ["iridescence","float"],
+    ["transmission","float"], ["thickness","float"]];
+
+LGraphShader.prototype.addMaterialInputs = function()
+{
+    for(var i = this.inputs.length - 9; i < LGraphShader.material_inputs.length; ++i){
+        var input = LGraphShader.material_inputs[i];
+        this.addShaderInput(input[0], input[1], input[1] == "vec3" ? {vec3:1, vec4:1} : {float:1});
+    }
+}
+
+// graphs saved before do not have all the inputs
+LGraphShader.prototype.onConfigure = function()
+{
+    ShaderNode.prototype.onConfigure.call(this);
+    var width = this.size[0], height = this.size[1];
+    this.addMaterialInputs();
+    var size = this.computeSize();
+    this.size = [Math.max(width, size[0]), Math.max(height, size[1])];
+}
+
+// if the material of the graph does something with an input
+LGraphShader.prototype.isInputUsed = function(slot)
+{
+    var target = this.graph && this.graph.shader_target;
+    if(!target || !target.materials)
+        return slot < 9;
+    return target.getMaterial(this.graph.material).inputs.indexOf(this.inputs[slot].name) != -1;
+}
+
+// The others are hidden, but they are still there: links are saved by position. If they have a link they are only dimmed.
+LGraphShader.prototype.isInputVisible = function(slot)
+{
+    return this.inputs[slot].link != null || this.isInputUsed(slot);
+}
+
+LGraphShader.prototype.getConnectionPos = function(is_input, slot, out)
+{
+    if(!is_input || this.flags.collapsed || !this.inputs[slot])
+        return LGraphNode.prototype.getConnectionPos.call(this, is_input, slot, out);
+    var row = 0;
+    for(var i = 0; i < slot; ++i)
+        if(this.isInputVisible(i))
+            row++;
+    out = LGraphNode.prototype.getConnectionPos.call(this, true, row, out);
+    if(!this.isInputVisible(slot))
+        out[0] = out[1] = -1e7; // where it can't be seen or clicked
+    return out;
+}
+
+// called before drawing, the material can change at any time
+LGraphShader.prototype.updateInputs = function()
+{
+    var that = this;
+    var target = this.graph && this.graph.shader_target;
+    var labels = target && target.materials && target.getMaterial(this.graph.material).labels || {};
+    this.inputs.forEach(function(input){
+        if(labels[input.name])
+            input.label = labels[input.name];
+        else
+            delete input.label;
+    });
+    var rows = this.inputs.filter(function(input, i){ return that.isInputVisible(i); }).length;
+    this.size[1] = (rows + 0.5) * LiteGraph.NODE_SLOT_HEIGHT;
+}
 
 LGraphShader.prototype.setValue = function(v)
 {
@@ -1802,7 +1904,8 @@ LGraphShader.prototype.convertCode = function(slot, code) {
  * Writes the shader of the graph
  * @method generateShader
  * @param {Object} target one of EZShaderLib.targets
- * @return {Object} vertex_code, fragment_code, globals and samplers: [{uniform, name, cube}]
+ * @return {Object} vertex_code, fragment_code, globals and samplers: [{uniform, name, cube}]. For the node materials of
+ *                  three.js, material_code and imports instead of the first two, and samplers also have `color`
  */
 LGraphShader.prototype.generateShader = function(target)
 {
@@ -1810,7 +1913,80 @@ LGraphShader.prototype.generateShader = function(target)
     return EZShaderLib.withTarget(target, function(){ return that.assembleShader(); });
 }
 
+LGraphShader.prototype.assembleMaterial = function() {
+    var target = EZShaderLib.target;
+    var names = target.getMaterial(this.graph.material).inputs;
+    var codes = {};
+    for(var i = 0; i < this.inputs.length; ++i){
+        var name = this.inputs[i].name;
+        if(names.indexOf(name) == -1)
+            continue;
+        var code = this.getFullCode(i, name == "vertex offset" ? CodePiece.VERTEX : CodePiece.FRAGMENT, name == "normal" ? 1000 : 0);
+        if(name == "normal" && code.getOutputVar())
+            code.fragment.setBody("normal = normalize("+code.getOutputVar()+".xyz);\n", -5);
+        codes[name] = code;
+    }
+    var shader = target.createShader(this.graph.material, codes);
+    shader.globals = this.graph.globals;
+    shader.samplers = this.getSamplers(shader.uniforms);
+
+    // images are colors if they are used whole as one, the rest are numbers and can't be converted
+    var that = this;
+    var colors = {};
+    this.inputs.forEach(function(input, slot){
+        if(input.type == "vec3" && input.name != "normal" && codes[input.name])
+            that.findColorTextures(that, slot, colors, {});
+    });
+    shader.samplers.forEach(function(sampler){ sampler.color = that.isColorTexture(sampler.uniform, !!colors[sampler.uniform]); });
+    return shader;
+}
+
+// What the nodes of an image say in color_space, or `automatic`
+LGraphShader.prototype.isColorTexture = function(uniform, automatic) {
+    var chosen = {};
+    this.graph._nodes.forEach(function(node){
+        if(node.getTextureUniform && node.getTextureUniform() == uniform && node.properties.texture_type != "Normal map")
+            chosen[node.properties.color_space] = true;
+    });
+    return chosen.Color ? true : chosen.Data ? false : automatic;
+}
+
+// Adds to `colors` the uniforms of the images whose color arrives to an input. What is connected to the coordinates of a
+// texture does not count: it moves the image, it is not a color.
+LGraphShader.prototype.findColorTextures = function(node, slot, colors, visited) {
+    var link = this.graph.links[node.inputs[slot].link];
+    var origin = link && this.graph.getNodeById(link.origin_id);
+    if(!origin)
+        return;
+    if(origin.getTextureUniform){
+        if(link.origin_slot == 1 && origin.properties.texture_type != "Normal map")
+            colors[origin.getTextureUniform()] = true;
+        return;
+    }
+    if(visited[origin.id])
+        return;
+    visited[origin.id] = true;
+    for(var i = 0; origin.inputs && i < origin.inputs.length; ++i)
+        this.findColorTextures(origin, i, colors, visited);
+}
+
+// the textures that are really used, `uniforms` has the ones that are declared in the code
+LGraphShader.prototype.getSamplers = function(uniforms, samplers) {
+    samplers = samplers || {};
+    this.graph._nodes.forEach(function(node){
+        if(!node.getTextureUniform)
+            return;
+        var uniform = node.getTextureUniform();
+        if(uniforms[uniform])
+            samplers[uniform] = {uniform: uniform, name: node.properties.name, cube: node.is_cube};
+    });
+    return Object.keys(samplers).map(function(uniform){ return samplers[uniform]; });
+}
+
 LGraphShader.prototype.assembleShader = function() {
+
+    if(EZShaderLib.target.materials)
+        return this.assembleMaterial();
 
     var color_code = this.getFullCode(0, CodePiece.FRAGMENT, 0);
     var normal_code = this.getFullCode(1, CodePiece.FRAGMENT, 1000);
@@ -1829,17 +2005,8 @@ LGraphShader.prototype.assembleShader = function() {
 
     shader.globals = this.graph.globals;
 
-    // the textures that are really used
-    var uniforms = EZShaderLib.getUniforms(shader);
-    var samplers = {u_cube_default_texture: {uniform: "u_cube_default_texture", name: "cube_default", cube: true}};
-    this.graph._nodes.forEach(function(node){
-        if(!node.getTextureUniform)
-            return;
-        var uniform = node.getTextureUniform();
-        if(uniforms[uniform])
-            samplers[uniform] = {uniform: uniform, name: node.properties.name, cube: node.is_cube};
-    });
-    shader.samplers = Object.keys(samplers).map(function(uniform){ return samplers[uniform]; });
+    shader.samplers = this.getSamplers(EZShaderLib.getUniforms(shader),
+        {u_cube_default_texture: {uniform: "u_cube_default_texture", name: "cube_default", cube: true}});
     return shader;
 }
 
@@ -1947,6 +2114,7 @@ function LGraphTexture()
     this.properties.texture_url = "";
     this.properties.texture_type = "Color";
     this.properties.normal_map_type = "Tangent space";
+    this.properties.color_space = "Auto";
 
 
     this.options =  this.options || {};
@@ -1956,6 +2124,7 @@ function LGraphTexture()
     this.options.texture_type = {multichoice:[ 'Color', 'Normal map'], reloadonchange:1,
                                  callback: "toggleNormalMap"};
     this.options.normal_map_type = {multichoice:[ 'Tangent space', 'Model space', 'Bump map' ], hidden:1};
+    this.options.color_space = LGraphTexture.getColorSpaceOptions();
 
 
     //this.size = [LGraphTexture.image_preview_size, LGraphTexture.image_preview_size];
@@ -1980,7 +2149,31 @@ LiteGraph.shader_textures = {
     getImage: function(name){ return null; }
 };
 
+// If the image is a color, and it has to be converted to linear, or it is data, like a mask or the roughness. Auto finds it
+// in the connections. Only for the targets with linear colors: the raw shaders use every image as it is.
+LGraphTexture.getColorSpaceOptions = function()
+{
+    return {multichoice:["Auto", "Color", "Data"], callback: "shareColorSpace"};
+}
+
+// an image is loaded only once, so all the nodes that use it have the same
+LGraphTexture.prototype.shareColorSpace = function()
+{
+    var that = this;
+    this.graph._nodes.forEach(function(node){
+        if(node.getTextureUniform && node.getTextureUniform() == that.getTextureUniform())
+            node.properties.color_space = that.properties.color_space;
+    });
+}
+
+LGraphTexture.prototype.onConfigure = function()
+{
+    ShaderNode.prototype.onConfigure.call(this);
+    this.toggleNormalMap(); // the options of older graphs do not say everything
+}
+
 LGraphTexture.prototype.toggleNormalMap = function () {
+    this.options.color_space.hidden = this.properties.texture_type == "Normal map" ? 1 : 0; // it is always data
     if(this.properties.texture_type == "Normal map") {
         this.options.normal_map_type.hidden = 0;
     } else  {
@@ -2032,7 +2225,7 @@ LGraphTexture.prototype.onDrawBackground = function(ctx)
 // name of the uniform with the texture
 LGraphTexture.prototype.getTextureUniform = function()
 {
-    return "u_" + (this.properties.name ? this.properties.name : "default_name") + "_texture";
+    return "u_" + (this.properties.name || "default_name").replace(/\W/g, "_") + "_texture";
 }
 
 LGraphTexture.prototype.processInputCode = function(scope)
@@ -2124,7 +2317,8 @@ function LGraphCubemap()
     this.properties.texture_url = "";
     this.options =  this.options || {};
     this.options.is_global = {hidden:false};
-    this.options = {    texture_url:{hidden:1}};
+    this.properties.color_space = "Auto";
+    this.options = {    texture_url:{hidden:1}, color_space:LGraphTexture.getColorSpaceOptions()};
 
 
 
@@ -2141,6 +2335,7 @@ LGraphCubemap.desc = "textureSampleCube";
 LGraphCubemap.prototype.is_cube = true;
 LGraphCubemap.prototype.onDropFile = LGraphTexture.prototype.onDropFile;
 LGraphCubemap.prototype.onExecute = LGraphTexture.prototype.onExecute;
+LGraphCubemap.prototype.shareColorSpace = LGraphTexture.prototype.shareColorSpace;
 LGraphCubemap.prototype.getTextureUniform = LGraphTexture.prototype.getTextureUniform;
 
 LGraphCubemap.prototype.processInputCode = function(scope)
@@ -2814,9 +3009,16 @@ LGraphIf.prototype.processInputCode = function(scope)
         A = new ShaderCode();
 
     A.merge(B);
-    var gt_str = A.partialMerge(gt);
-    var lt_str = A.partialMerge(lt);
-    var eq_str = A.partialMerge(eq);
+    var gt_str = "", lt_str = "", eq_str = "";
+    if(!EZShaderLib.target.has_branches){ // everything is written before
+        A.merge(gt);
+        A.merge(lt);
+        A.merge(eq);
+    } else {
+        gt_str = A.partialMerge(gt);
+        lt_str = A.partialMerge(lt);
+        eq_str = A.partialMerge(eq);
+    }
 
 
 

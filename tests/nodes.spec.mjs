@@ -4,7 +4,7 @@ import { test, expect } from './editor.mjs';
 // Builds a graph around one node, connects one of its outputs to Output and compiles it.
 // `sources` replaces the node connected to an input, by input position; null leaves it unconnected.
 // Returns what went wrong, or null.
-function tryNode({ type, slot = 0, sources = {}, rejectedFirst = false }) {
+async function tryNode({ type, slot = 0, sources = {}, rejectedFirst = false }) {
     const constants = { float: 'constants/Number', vec2: 'constants/ConstVec2', vec3: 'constants/ConstVec3', vec4: 'constants/ConstVec4' };
     const create = (type) => {
         const node = LiteGraph.createNode(type);
@@ -36,7 +36,9 @@ function tryNode({ type, slot = 0, sources = {}, rejectedFirst = false }) {
     if (!used) return 'the output connects to nothing';
 
     vik.app.compile(true, true);
-    if (vik.app.material_error !== null) return 'the shader does not compile';
+    if (vik.app.material_error !== null) return `the shader does not compile: ${vik.app.material_error}`;
+    // node materials are built when they are drawn
+    if (testGraph.shader_output.material_code) await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     return null;
 }
 
@@ -55,13 +57,15 @@ test('every palette node compiles', async ({ editor, page }) => {
     expect(failures).toEqual([]);
 });
 
-test('every Output input works on its own', async ({ editor, page }) => {
+test('every Output input works on its own', async ({ editor, page, renderer }) => {
     await editor.open('empty_graph.json');
     const inputs = await page.evaluate(() => testGraph.findNodesByType('core/Output')[0].inputs.map(({ name, type }) => ({ name, type })));
-    expect(inputs).toHaveLength(9);
+    expect(inputs).toHaveLength(19);
     for (const [index, { name, type }] of inputs.entries()) {
+        if (renderer !== 'three-nodes' && index > 8) break; // the ones after `vertex offset` are only for node materials
         await page.evaluate(({ index, source }) => {
             testGraph.clear();
+            testGraph.material = 'physical';
             const output = LiteGraph.createNode('core/Output');
             const node = LiteGraph.createNode(source);
             testGraph.add(output);
@@ -71,7 +75,8 @@ test('every Output input works on its own', async ({ editor, page }) => {
         const { vertex, fragment } = await editor.expectCompiled();
         // The connected constant must be declared, not just mentioned.
         const code = name === 'vertex offset' ? vertex : fragment;
-        expect(code, `code for "${name}"`).toMatch(type === 'float' ? /float float_\d+ = / : /vec3 vec3_\d+ = /);
+        if (renderer === 'three-nodes' && name === 'gloss') expect(code).not.toMatch(/float_\d+ = /); // not in this material
+        else expect(code, `code for "${name}"`).toMatch(type === 'float' ? /(float|const) float_\d+ = / : /(vec3|const) vec3_\d+ = /);
     }
 });
 
@@ -159,7 +164,7 @@ test('unplugging an input removes its code', async ({ editor, page }) => {
 test('CompsToVec fills the gaps with 0', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     expect(await page.evaluate(tryNode, { type: 'coordinates/CompsToVec', sources: { 1: null, 3: null } })).toBeNull();
-    expect((await editor.shader()).fragment).toMatch(/vec3 vec3_\d+ = vec3\(float_\d+,0\.0,float_\d+\);/);
+    expect((await editor.shader()).fragment).toMatch(/(vec3|const) vec3_\d+ = vec3\(float_\d+, ?0\.0, ?float_\d+\);/);
 });
 
 // The type of these nodes is not known until their inputs are connected.

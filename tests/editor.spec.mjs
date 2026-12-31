@@ -35,12 +35,12 @@ test('opens the default graph and draws the preview', async ({ editor, page }) =
 test('building a graph by hand changes the shader and the preview', async ({ editor }) => {
     await buildColorGraph(editor);
     const white = await editor.expectCompiled();
-    expect(white.fragment).toContain('vec4(1.000,1.000,1.000, 1.0)');
+    expect(white.fragment).toMatch(/vec4\(1\.0+, ?1\.0+, ?1\.0+, 1\.0+\)/);
 
     await editor.select(color);
     await setProperty(editor, 'color', '#ff0000');
     const red = await editor.expectCompiled();
-    expect(red.fragment).toContain('vec4(1.000,0.000,0.000, 1.0)');
+    expect(red.fragment).toMatch(/vec4\(1\.0+, ?0\.0+, ?0\.0+, 1\.0+\)/);
     await expect.poll(async () => {
         const [r, g, b] = await editor.previewColor();
         return r - Math.max(g, b);
@@ -52,7 +52,7 @@ test('a global property becomes a uniform', async ({ editor }) => {
     await editor.select(color);
     await editor.property('is_global').locator('input').click();
     const { fragment } = await editor.expectCompiled();
-    expect(fragment).toMatch(/uniform vec4 vec4_\d+;/);
+    expect(fragment).toMatch(/uniform vec4 vec4_\d+;|vec4_\d+ = uniform\(/);
 });
 
 test('Live Update off waits for Apply', async ({ editor, page }) => {
@@ -63,7 +63,7 @@ test('Live Update off waits for Apply', async ({ editor, page }) => {
     await setProperty(editor, 'color', '#00ff00');
     expect(await editor.shader()).toEqual(before);
     await editor.apply();
-    expect((await editor.expectCompiled()).fragment).toContain('vec4(0.000,1.000,0.000, 1.0)');
+    expect((await editor.expectCompiled()).fragment).toMatch(/vec4\(0\.0+, ?1\.0+, ?0\.0+, 1\.0+\)/);
 });
 
 test('Live Update off also applies to connections', async ({ editor, page }) => {
@@ -73,7 +73,7 @@ test('Live Update off also applies to connections', async ({ editor, page }) => 
     await editor.dragOnGraph({ type: color, output: 0 }, { type: output, input: 2 });
     expect(await editor.shader()).toEqual(before);
     await editor.apply();
-    expect((await editor.expectCompiled()).fragment).toMatch(/vec3 emission = vec4_\d+\.xyz;/);
+    expect((await editor.expectCompiled()).fragment).toMatch(/(vec3 emission|emissiveNode) = vec4_\d+\.xyz;/);
 });
 
 test('opening a graph with Live Update off still shows it', async ({ editor, page }) => {
@@ -81,7 +81,7 @@ test('opening a graph with Live Update off still shows it', async ({ editor, pag
     await page.locator('#live_update').click();
     await page.locator('#load_graph').click();
     await page.locator('#popup-list #Reflection').click();
-    await expect.poll(async () => (await editor.shader()).fragment).toMatch(/texture(Cube)?\(u_\w+, reflected_vector\)/);
+    await expect.poll(async () => (await editor.shader()).fragment).toMatch(/(texture(Cube)?|cubeTexture)\(u_\w+, reflected_vector\)/);
     await editor.expectCompiled();
 });
 
@@ -120,8 +120,9 @@ test('Download saves the graph', async ({ editor, page }) => {
 test('Code tab shows the generated shader', async ({ editor, page }) => {
     await editor.open('reflection.json');
     await page.getByText('Code', { exact: true }).click();
-    await expect(page.locator('#fragment_code')).toBeVisible();
-    expect(await page.locator('#fragment_code').textContent()).toBe((await editor.shader()).fragment);
+    const code = page.locator('#fragment_code, #material_code');
+    await expect(code).toBeVisible();
+    expect(await code.textContent()).toBe((await editor.shader()).fragment);
 });
 
 test('palette search filters the nodes', async ({ editor, page }) => {
@@ -221,7 +222,7 @@ test('copy and paste keeps the connections between the copied nodes', async ({ e
     await editor.expectCompiled();
 });
 
-test('a link dropped on a node takes the first input that accepts it', async ({ editor, page }) => {
+test('a link dropped on a node takes the first input that accepts it', async ({ editor, page, renderer }) => {
     await editor.open('empty_graph.json');
     await page.evaluate(() => {
         testGraph.findNodesByType('core/Output')[0].pos = [450, 60];
@@ -231,7 +232,10 @@ test('a link dropped on a node takes the first input that accepts it', async ({ 
         testGraph.list_of_graphcanvas[0].draw(true, true);
     });
     await editor.dragOnGraph({ type: 'constants/Number', output: 0 }, { type: output });
-    expect((await describe(editor, output))[0].slice(0, 5)).toEqual([null, null, null, 'constants/Number:0', null]);
+    // specular, or alpha in the Standard material, that does not have specular and gloss
+    const links = (await describe(editor, output))[0];
+    expect(links.findIndex(Boolean)).toBe(renderer === 'three-nodes' ? 5 : 3);
+    expect(links.filter(Boolean)).toEqual(['constants/Number:0']);
 });
 
 test('a link can be dragged from an input to an output', async ({ editor }) => {
