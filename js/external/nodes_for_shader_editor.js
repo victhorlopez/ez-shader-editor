@@ -1794,7 +1794,7 @@ LGraphVecToComps.prototype.processInputCode = function(scope)
         z_chan.output_var = input_code.getOutputVar()+".z";
         this.codes[2] = z_chan;
         var v_chan = input_code.clone();
-        v_chan.output_var = input_code.getOutputVar()+".v";
+        v_chan.output_var = input_code.getOutputVar()+".w";
         this.codes[3] = v_chan;
     }
 }

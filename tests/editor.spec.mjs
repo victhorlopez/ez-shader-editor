@@ -7,7 +7,6 @@ const output = 'core/Output';
 
 // Drops a Color node next to Output and wires it to the albedo input.
 async function buildColorGraph(editor) {
-    editor.allowMissingAlbedo = true;
     await editor.open('empty_graph.json');
     await editor.page.evaluate(() => {
         testGraph.findNodesByType('core/Output')[0].pos = [450, 150];
@@ -16,7 +15,6 @@ async function buildColorGraph(editor) {
     await editor.dragFromPalette(color, 120, 200);
     expect(await editor.nodeTypes()).toEqual([color, output]);
     await editor.dragOnGraph({ type: color, output: 0 }, { type: output, input: 0 });
-    editor.allowMissingAlbedo = false;
 }
 
 async function setProperty(editor, name, value) {
@@ -80,10 +78,10 @@ test('known issue: Live Update off also applies to connections', async ({ editor
 
 test('Delete removes the selected node', async ({ editor, page }) => {
     await buildColorGraph(editor);
-    editor.allowMissingAlbedo = true;
     await editor.select(color);
     await page.keyboard.press('Delete');
     expect(await editor.nodeTypes()).toEqual([output]);
+    await editor.expectCompiled();
 });
 
 test('Load menu opens a graph', async ({ editor, page }) => {
@@ -95,11 +93,11 @@ test('Load menu opens a graph', async ({ editor, page }) => {
 });
 
 test('Clean Up empties the graph', async ({ editor, page }) => {
-    editor.allowMissingAlbedo = true;
     await editor.open();
     await page.locator('#clean_graph').click();
     await page.getByRole('button', { name: 'Yes' }).click();
     await expect.poll(() => editor.nodeTypes()).toEqual([output]);
+    await editor.expectCompiled();
 });
 
 test('Download saves the graph', async ({ editor, page }) => {

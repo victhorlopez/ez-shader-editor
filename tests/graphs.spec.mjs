@@ -4,11 +4,10 @@ import { test, expect } from './editor.mjs';
 
 const folder = new URL('../graphs/', import.meta.url);
 
-// Files that are already broken in v1.0_tfg. None is in the Load menu, except empty_graph.json,
-// which Clean Up opens. If one gets fixed its test reports it, and it can leave this list.
+// Files that are already broken in v1.0_tfg. None is in the Load menu.
+// If one gets fixed its test reports it, and it can leave this list.
 const oldNodes = 'uses node types that no longer exist';
 const knownIssues = {
-    'empty_graph.json': 'without an albedo input the generated shader does not compile',
     'animated_strips.json': oldNodes,
     'complex.json': oldNodes,
     'material1.json': oldNodes,

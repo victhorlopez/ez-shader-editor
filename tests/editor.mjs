@@ -8,13 +8,9 @@ class Editor {
     constructor(page) {
         this.page = page;
         this.errors = [];
-        // Known issue: with nothing in the albedo input the generated shader does not compile.
-        // Tests that pass through that state on purpose set this.
-        this.allowMissingAlbedo = false;
         page.on('pageerror', (error) => this.errors.push(`page error: ${error.message || error}`));
         page.on('console', (message) => {
             if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
-                if (this.allowMissingAlbedo && /'\.' : syntax error/.test(message.text())) return;
                 this.errors.push(`console error: ${message.text()}`);
             }
         });

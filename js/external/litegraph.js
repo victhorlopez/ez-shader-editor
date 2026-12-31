@@ -5581,6 +5581,10 @@ function sortMapByValue(map)
 // codes it's [vertex, fragment]
 ShaderConstructor.createShader = function (properties , albedo,normal,emission,specular,gloss,alpha,alphaclip, refraction, offset) {
 
+    // the code of every input is gathered in albedo, and nothing can be merged into the shared EMPTY_CODE
+    if(albedo === LiteGraph.EMPTY_CODE)
+        albedo = new ShaderCode();
+
     albedo.merge(normal);
     albedo.merge(emission);
     albedo.merge(specular);
@@ -5784,7 +5788,8 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
 
 
     // diffuse light
-    r +="      vec3 diffuse_color = "+albedo.getOutputVar()+".xyz;\n" +
+    var diffuse_color = albedo.getOutputVar() ? albedo.getOutputVar()+".xyz" : "vec3(1.0)"; // white if there is no albedo
+    r +="      vec3 diffuse_color = "+diffuse_color+";\n" +
         "      float lambertian = max(dot(light_dir,normal), 0.0);\n" +
         "      vec3 diffuse_light = lambertian * vec3(1.0);\n"; // vec3(1.0) is the light color
 
