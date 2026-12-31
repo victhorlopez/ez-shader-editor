@@ -4,6 +4,7 @@ Water
 Glass
 Material
 Material_linear
+Material_physical
 Lava
 Rim_lighting
 Animated_Material
