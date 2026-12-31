@@ -5,8 +5,9 @@ export { expect };
 // Drives the editor page. The app keeps its graph private, so it is picked up from the
 // first graph run after loading, triggered with the Apply button.
 class Editor {
-    constructor(page) {
+    constructor(page, renderer) {
         this.page = page;
+        this.renderer = renderer;
         this.errors = [];
         page.on('pageerror', (error) => this.errors.push(`page error: ${error.message || error}`));
         page.on('console', (message) => {
@@ -20,12 +21,12 @@ class Editor {
         });
     }
 
-    async open(graph) {
+    async open(graph, timeout = 15000) {
         await this.page.route((url) => url.hostname !== '127.0.0.1', (route) => route.abort());
-        await this.page.goto(graph ? `/?graph=${graph}` : '/', { waitUntil: 'load' });
+        await this.page.goto(`/?renderer=${this.renderer}${graph ? `&graph=${graph}` : ''}`, { waitUntil: 'load' });
         // Loading is done when the code tab is filled. Stop at once if the page crashed instead.
         await expect.poll(async () => this.errors.some((error) => error.startsWith('page error'))
-            || this.page.evaluate(() => !!document.getElementById('fragment_code')), { timeout: 15000 }).toBe(true);
+            || this.page.evaluate(() => !!document.getElementById('fragment_code')), { timeout }).toBe(true);
         expect(this.errors.filter((error) => error.startsWith('page error'))).toEqual([]);
         await this.page.evaluate(() => {
             const runStep = LGraph.prototype.runStep;
@@ -42,10 +43,10 @@ class Editor {
         return this.page.locator('#apply').click();
     }
 
-    // The app silently shows the "phong" shader when the generated one does not compile.
+    // The app shows a plain material when the generated shader does not compile.
     shader() {
         return this.page.evaluate(() => ({
-            compiled: !!gl.shaders.current && gl.shaders.current !== gl.shaders.phong,
+            compiled: vik.app.material_error === null,
             vertex: testGraph.shader_output.vertex_code,
             fragment: testGraph.shader_output.fragment_code,
         }));
@@ -116,9 +117,14 @@ class Editor {
 }
 
 export const test = base.extend({
-    editor: async ({ page }, use) => {
-        const editor = new Editor(page);
+    renderer: ['ez', { option: true }],
+    editor: async ({ page, renderer }, use) => {
+        const editor = new Editor(page, renderer);
         await use(editor);
+        // Only ez-render can use litegl: with another renderer it must not even be loaded.
+        if (renderer !== 'ez' && !editor.changes_renderer) {
+            expect(await page.evaluate(() => [typeof GL, typeof EZ, typeof gl])).toEqual(['undefined', 'undefined', 'undefined']);
+        }
         expect(editor.errors, 'errors reported by the page').toEqual([]);
     },
 });

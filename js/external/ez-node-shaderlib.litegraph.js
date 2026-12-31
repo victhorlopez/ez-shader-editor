@@ -1,10 +1,711 @@
-// Generated from litegraph.js/src by ez-shader-editor/build.mjs. Do not edit.
+// Generated from src/ of ez-node-shaderlib by its build.mjs. Do not edit.
+
+/**
+ * Everything the shader editor needs from litegraph that upstream does not have.
+ *
+ * It is loaded after litegraph.js, that is not modified, and before any node is registered: registerNodeType copies
+ * the methods of LGraphNode into each node class.
+ */
+(function(){
+
+// Calls `after` with the same arguments when the original method finishes
+function extend(object, name, after)
+{
+    var original = object[name];
+    object[name] = function(){
+        var result = original.apply(this, arguments);
+        after.apply(this, arguments);
+        return result;
+    };
+}
+
+//*********************************************************************************
+// LiteGraph
+//*********************************************************************************
+
+// Sizes and colors of the graphs saved until now, with others their nodes would overlap
+LiteGraph.NODE_TITLE_HEIGHT = 16;
+LiteGraph.NODE_TITLE_TEXT_Y = 13;
+LiteGraph.NODE_SLOT_HEIGHT = 15;
+LiteGraph.NODE_TITLE_COLOR = "#222";
+LiteGraph.NODE_SELECTED_TITLE_COLOR = "#000";
+LiteGraph.NODE_DEFAULT_COLOR = "#6E6E6E";
+LiteGraph.NODE_DEFAULT_BGCOLOR = "#444";
+LiteGraph.NODE_DEFAULT_BOXCOLOR = "#AEF";
+LiteGraph.LINK_COLOR = "#CAA";
+
+LiteGraph.showcode = true;
+
+LiteGraph.extendNodeTypeProperties = function(base_class, method_name, proto_method)
+{
+    if(!base_class.prototype)
+        throw("Cannot register a simple object, it must be a class with a prototype");
+
+    //extend class
+    base_class.prototype.extraproperties = base_class.prototype.extraproperties || {};
+    base_class.prototype.extraproperties[method_name] = proto_method;
+};
+
+LiteGraph.dispatchEvent = function(name, obj, element)
+{
+    var event = new Event(name, {bubbles:true, cancelable:true});
+    event.eventName = name;
+    event.data = obj;
+    (element || document).dispatchEvent(event);
+};
+
+// to improve a lot
+LiteGraph.removeExtension = function(name)
+{
+    return name.split('.')[0];
+};
+
+LiteGraph.hexToColor = function(color_hex, array)
+{
+    var hex = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(color_hex);
+    var color = [1,2,3].map(function(i){ return (parseInt(hex[i], 16)/255).toFixed(3); });
+    return array ? color.concat(1.0) : "vec4("+color.join(",")+", 1.0)";
+};
+
+LiteGraph.getOtputTypeFromMap = function(map)
+{
+    for(var key in map){
+        if(key != "float")
+            return key;
+    }
+    return "float";
+};
+
+// The name of the type is not enough to know if two slots are compatible: many accept several types, or take
+// the one of the other inputs. So here every glsl type is valid and LGraphNode.onConnectInput has the last word.
+var INCOMPATIBLE = "incompatible";
+var glsl_types = {"float":1, vec2:1, vec3:1, vec4:1};
+var isValidConnection = LiteGraph.isValidConnection;
+LiteGraph.isValidConnection = function(type_a, type_b)
+{
+    if(type_a === INCOMPATIBLE || type_b === INCOMPATIBLE)
+        return false;
+    return !!(glsl_types[type_a] && glsl_types[type_b]) || isValidConnection.call(this, type_a, type_b);
+};
+
+//*********************************************************************************
+// LGraph
+//*********************************************************************************
+
+var clear = LGraph.prototype.clear;
+LGraph.prototype.clear = function()
+{
+    this.globals = {}; // for the global vars in shaders
+    this.shader_output = null;
+    clear.call(this);
+};
+
+LGraph.prototype.updateExecutionOrder = (function(updateExecutionOrder){
+    return function(){
+        if(this.removing) // several nodes are being removed, it is called again at the end
+            return;
+        updateExecutionOrder.call(this);
+        for(var i = 0; i < this._nodes_in_order.length; ++i)
+            this._nodes_in_order[i].processNodePath();
+        this.checkLinksIntegrity();
+        LiteGraph.dispatchEvent("contentChange", null, null);
+    };
+})(LGraph.prototype.updateExecutionOrder);
+
+/**
+ * Updates the types of all the nodes and marks in red the links between types that do not match
+ * @method checkLinksIntegrity
+ */
+LGraph.prototype.checkLinksIntegrity = function()
+{
+    for(var i = 0; i < this._nodes_in_order.length; ++i)
+        this._nodes_in_order[i].updateTypes();
+
+    for(var id in this.links){
+        var link = this.links[id];
+        var origin_node = this.getNodeById( link.origin_id );
+        var target_node = this.getNodeById( link.target_id );
+        var output = origin_node && origin_node.outputs && origin_node.outputs[link.origin_slot];
+        var valid = !output || !target_node || !target_node.inputs || !target_node.inputs[link.target_slot]
+            || target_node.compareNodeTypes(origin_node, output, link.target_slot);
+        link.color = valid ? null : "#FF0000";
+    }
+};
+
+// Graphs saved before the update of litegraph have the links in an object, now it is an array
+var configure = LGraph.prototype.configure;
+LGraph.prototype.configure = function(data, keep_old)
+{
+    if(data && data.links && data.links.constructor !== Array){
+        var links = data.links;
+        data = Object.assign({}, data, { links: Object.keys(links).map(function(id){
+            var link = links[id];
+            return [link.id, link.origin_id, link.origin_slot, link.target_id, link.target_slot, link.type];
+        })});
+    }
+    return configure.call(this, data, keep_old);
+};
+
+/**
+ * Loads a graph from a url and calls configure
+ * @method loadFromURL
+ * @param {String} url configure a graph from a JSON string
+ * @param {Function} on_pre_configure callback
+ * @param {Function} on_complete callback
+ */
+LGraph.prototype.loadFromURL = function(url, on_pre_configure, on_complete)
+{
+    var that = this;
+    fetch(url).then(function(response){
+        if(!response.ok)
+            throw new Error(response.status + ": " + url);
+        return response.json();
+    }).then(function(obj){
+        if(on_pre_configure)
+            on_pre_configure(obj);
+        that.configure(obj);
+        if(on_complete)
+            on_complete(obj);
+    }, function(error){ // the errors of the graph itself are not hidden
+        console.error("The graph could not be opened", error);
+    });
+};
+
+/**
+ * Writes the shader of the graph for a target, without changing the one in graph.shader_output
+ * @method generateShader
+ * @param {Object} target one of EZShaderLib.targets
+ * @return {Object} the shader, null if there is no Output node
+ */
+LGraph.prototype.generateShader = function(target)
+{
+    var output = this.findNodesByType("core/Output")[0];
+    return output ? output.generateShader(target) : null;
+};
+
+//*********************************************************************************
+// LGraphNode: shader state
+//*********************************************************************************
+
+LGraphNode.prototype.initShaderState = function()
+{
+    this.options = this.options || {};
+    this.shader_piece = this.shader_piece || null;
+    this.codes = this.codes || []; //output codes in each output link channel
+    this.node_path = this.node_path || []; //the functions that have to be executed in one graph path
+    this.T_in_types = this.T_in_types || {}; // template types
+    this.T_out_types = this.T_out_types || {}; // template types
+    this.in_conected_using_T = this.in_conected_using_T || 0; // number of connected inputs using T types
+};
+
+extend(LGraphNode.prototype, "_ctor", function(){
+    this.initShaderState();
+    this.addBasicProperties();
+});
+
+// called by LiteGraph.createNode, many nodes do not call _ctor
+LGraphNode.prototype.onNodeCreated = function()
+{
+    this.initShaderState();
+    for(var i in this.extraproperties)
+        this.properties[i] = this.extraproperties[i];
+    this.addBasicProperties();
+};
+
+LGraphNode.prototype.addBasicProperties = function()
+{
+    this.properties.is_global = false;
+    this.properties.global_name = this.title;
+    this.options = this.options || {};
+    var is_global = this.options.is_global = this.options.is_global || {};
+    is_global.reloadonchange = 1;
+    is_global.callback = "callbackIsGlobal";
+    is_global.hidden = is_global.hasOwnProperty("hidden") ? is_global.hidden : true;
+    this.options.global_name = {hidden:!this.properties.is_global};
+};
+
+LGraphNode.prototype.callbackIsGlobal = function()
+{
+    this.setGlobalColor();
+    this.options.global_name.hidden = !this.options.global_name.hidden;
+};
+
+LGraphNode.prototype.setGlobalColor = function()
+{
+    if(this.properties.is_global)
+        this.color = "#AFA";
+    else
+        delete this.color;
+};
+
+LGraphNode.prototype.onSerialize = function(o)
+{
+    // these are the containers of the node, not copies
+    if(o.inputs)
+        o.inputs = LiteGraph.cloneObject(o.inputs);
+    if(o.outputs)
+        o.outputs = LiteGraph.cloneObject(o.outputs);
+    // typed arrays are not saved as arrays
+    o.pos = [o.pos[0], o.pos[1]];
+    o.size = [o.size[0], o.size[1]];
+
+    o.shader_piece = this.shader_piece;
+    o.T_out_types = this.T_out_types;
+    o.T_in_types = this.T_in_types;
+    o.in_conected_using_T = this.in_conected_using_T;
+    o.options = LiteGraph.cloneObject(this.options);
+};
+
+// The code is always generated again. Older graphs have it saved, but only as plain objects that cannot be used.
+LGraphNode.prototype.onConfigure = function()
+{
+    this.codes = [];
+};
+
+// a clone starts without connections, so without types, and it is not global
+var clone = LGraphNode.prototype.clone;
+LGraphNode.prototype.clone = function()
+{
+    var node = clone.call(this);
+    if(!node)
+        return node;
+    node.updateTypes();
+    if(node.properties.is_global){
+        node.properties.is_global = false;
+        node.options.global_name.hidden = true;
+        node.setGlobalColor();
+    }
+    return node;
+};
+
+/**
+ * addInput for shader nodes
+ * @method addShaderInput
+ * @param {string} name
+ * @param {string} type glsl type, empty if it accepts several
+ * @param {Object} types glsl types that it accepts, like {vec3:1, vec4:1}
+ * @param {Object} extra_info use_t:1 if the type depends on what is connected to the node, and types_list with the ones it can take
+ */
+LGraphNode.prototype.addShaderInput = function(name, type, types, extra_info)
+{
+    return this.addInput(name, type, Object.assign({types: types || {}}, extra_info));
+};
+
+/**
+ * addOutput for shader nodes, with the same parameters as addShaderInput
+ * @method addShaderOutput
+ */
+LGraphNode.prototype.addShaderOutput = function(name, type, types, extra_info)
+{
+    return this.addOutput(name, type, Object.assign({types: types || {}}, extra_info));
+};
+
+//*********************************************************************************
+// LGraphNode: types
+//*********************************************************************************
+
+/**
+ * computes the template types from the nodes connected to the inputs
+ * @method updateTypes
+ * @param {Number} skip_slot ignores what is connected to this input [optional]
+ **/
+LGraphNode.prototype.updateTypes = function(skip_slot)
+{
+    if(this.in_conected_using_T > 0){
+        this.in_conected_using_T = 0;
+        this.resetTypes();
+    }
+    if(!this.inputs || !this.graph)
+        return;
+    for(var i = 0; i < this.inputs.length; i++){
+        var input = this.inputs[i];
+        var link = input.use_t && i !== skip_slot && input.link != null && this.graph.links[input.link];
+        var node = link && this.graph.getNodeById(link.origin_id);
+        if(node && node.outputs && node.outputs[link.origin_slot])
+            this.infereTypes(node.outputs[link.origin_slot], i, node);
+    }
+};
+
+/**
+ * increments the counter of the inputs using template vars
+ * and then updates the inputs type with the output given
+ * @method infereTypes
+ **/
+LGraphNode.prototype.infereTypes = function(output, target_slot, node)
+{
+    this.connectTemplateSlot();
+    if(this.inputs[target_slot].use_t && this.in_conected_using_T == 1){
+        var out_types = node.getTypesFromOutputSlot(output);
+        for(var k in out_types){
+            this.T_in_types[k] = out_types[k];
+            this.T_out_types[k] = out_types[k];
+        }
+    }
+};
+
+LGraphNode.prototype.connectTemplateSlot = function()
+{
+    this.in_conected_using_T++;
+};
+
+// the objects are shared with the slots, so they have to be emptied instead of replaced
+LGraphNode.prototype.resetTypes = function()
+{
+    for(var k in this.T_in_types)
+        delete this.T_in_types[k];
+    for(var k in this.T_out_types)
+        delete this.T_out_types[k];
+};
+
+function isEmpty(types)
+{
+    return !types || Object.keys(types).length === 0;
+}
+
+LGraphNode.prototype.getTypesFromOutputSlot = function(output)
+{
+    if(output.use_t && !isEmpty(this.T_out_types))
+        return this.T_out_types;
+    return isEmpty(output.types) ? output.types_list : output.types;
+};
+
+/**
+ * checks if an input accepts any of the types of an output
+ * @method compareNodeTypes
+ * @param {LGraphNode} origin_node the node of the output
+ * @param {Object} output the output slot
+ * @param {Number} slot the position of the input in this node
+ **/
+LGraphNode.prototype.compareNodeTypes = function(origin_node, output, slot)
+{
+    var input = this.inputs[slot];
+    if(output.type && output.type == input.type)
+        return true;
+
+    var out_types = origin_node.getTypesFromOutputSlot(output);
+    var in_types = null;
+    if(input.use_t)
+        in_types = isEmpty(this.T_in_types) ? null : this.T_in_types;
+    else
+        in_types = isEmpty(input.types) ? input.types_list : input.types;
+
+    if(!out_types || !in_types)
+        return !!input.use_t;
+    for(var key in out_types)
+        if(in_types.hasOwnProperty(key))
+            return true;
+    return false;
+};
+
+/**
+ * checks if an output can be connected to an input, that may be already connected to something else
+ * @method acceptsConnection
+ **/
+LGraphNode.prototype.acceptsConnection = function(origin_node, output, slot)
+{
+    var input = this.inputs[slot];
+    var replaces = input.use_t && input.link != null;
+    if(replaces) // the current connection is going to be removed, so its type does not count
+        this.updateTypes(slot);
+    var accepted = this.compareNodeTypes(origin_node, output, slot);
+    if(replaces)
+        this.updateTypes();
+    return accepted;
+};
+
+LGraphNode.prototype.onConnectInput = function(target_slot, output_type, output, origin_node)
+{
+    return this.acceptsConnection(origin_node, output, target_slot);
+};
+
+LGraphNode.prototype.onConnectionsChange = function(type, slot, connected, link)
+{
+    // it is also called for every slot when a node is loaded
+    if(type != LiteGraph.INPUT || !link)
+        return;
+    if(connected && this.onInputConnect)
+        this.onInputConnect(slot);
+    else if(!connected && this.onInputDisconnect)
+        this.onInputDisconnect(slot);
+};
+
+// used when a link is dropped on a node but not on a slot: takes the first free input that accepts it
+LGraphNode.prototype.connectByType = function(slot, target_node)
+{
+    var output = this.outputs[slot];
+    for(var i = 0; target_node.inputs && i < target_node.inputs.length; ++i)
+        if(target_node.inputs[i].link == null && target_node.acceptsConnection(this, output, i))
+            return this.connect(slot, target_node, i);
+    return null;
+};
+
+// the same for a link dragged from an input
+LGraphNode.prototype.connectByTypeOutput = function(slot, source_node)
+{
+    for(var i = 0; source_node.outputs && i < source_node.outputs.length; ++i)
+        if(this.acceptsConnection(source_node, source_node.outputs[i], slot))
+            return source_node.connect(i, this, slot);
+    return null;
+};
+
+//*********************************************************************************
+// LGraphNode: shader code
+//*********************************************************************************
+
+LGraphNode.prototype.processInputCode = function(scope)
+{
+
+};
+
+LGraphNode.prototype.onGetNullCode = function(slot)
+{
+
+};
+
+LGraphNode.prototype.getInputCode = function(slot)
+{
+    var link = this.graph.links[this.inputs[slot].link];
+    var node = link && this.graph.getNodeById( link.origin_id );
+    var code = node && node.codes[link.origin_slot];
+    // a node without code to give is the same as not being connected
+    return code && code.getOutputVar() ? code : null;
+};
+
+/**
+ * returns the glsl type of the value connected to an input, "float" if there is nothing connected
+ * @method getConnectedType
+ **/
+LGraphNode.prototype.getConnectedType = function(slot)
+{
+    var link = this.graph.links[this.inputs[slot].link];
+    if(!link)
+        return "float";
+    var node = this.graph.getNodeById( link.origin_id );
+    var output = node.outputs[link.origin_slot];
+    return LiteGraph.getOtputTypeFromMap(output.use_t ? node.T_out_types : output.types) || "float";
+};
+
+/**
+ * converts the variables of the inputs before using them, some glsl functions need it
+ * @method convertInputs
+ * @param {Array} vars the name of the variable of each input
+ **/
+LGraphNode.prototype.convertInputs = function(vars)
+{
+    return vars;
+};
+
+/**
+ * if there is a vector among the inputs, turns the floats into vectors of the same type
+ * @method matchInputTypes
+ * @param {Array} vars the name of the variable of each input
+ **/
+LGraphNode.prototype.matchInputTypes = function(vars)
+{
+    var types = [];
+    var vector = null;
+    for(var i = 0; i < vars.length; i++){
+        types[i] = this.getConnectedType(i);
+        if(!vector && types[i] != "float")
+            vector = types[i];
+    }
+    return vars.map(function(name, i){
+        return vector && name && types[i] == "float" ? vector+"("+name+")" : name;
+    });
+};
+
+LGraphNode.prototype.getInputNodePath = function(slot)
+{
+    var link = this.graph.links[this.inputs[slot].link];
+    var node = link && this.graph.getNodeById( link.origin_id );
+    return node && node.node_path[link.origin_slot] || {};
+};
+
+LGraphNode.prototype.processNodePath = function()
+{
+    // every node that is needed to get the value of this one, by id
+    var path = {};
+    for(var i = 0; this.inputs && i < this.inputs.length; ++i)
+        Object.assign(path, this.getInputNodePath(i));
+    path[this.id] = this;
+
+    this.node_path = (this.outputs || []).map(function(){ return path; });
+};
+
+//*********************************************************************************
+// LGraphCanvas
+//*********************************************************************************
+
+// a graph just opened is shown from its origin
+extend(LGraphCanvas.prototype, "clear", function(){
+    this.ds.reset();
+    this.title_text_font = "bold 14px Arial";
+});
+
+// The size is in css pixels. Upstream draws the background for the pixel ratio of the screen,
+// but leaves to the page to do the same with the canvas.
+LGraphCanvas.prototype.resize = function(width, height)
+{
+    if(!width && !height){
+        var parent = this.canvas.parentNode;
+        width = parent.offsetWidth;
+        height = parent.offsetHeight;
+    }
+    var ratio = window.devicePixelRatio;
+    var canvas_width = Math.floor(width * ratio);
+    var canvas_height = Math.floor(height * ratio);
+    if(this.canvas.width == canvas_width && this.canvas.height == canvas_height && this.pixel_ratio == ratio)
+        return;
+
+    this.pixel_ratio = ratio;
+    this.canvas.style.width = width + "px";
+    this.canvas.style.height = height + "px";
+    this.canvas.width = this.bgcanvas.width = canvas_width;
+    this.canvas.height = this.bgcanvas.height = canvas_height;
+    this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    this.setDirty(true, true);
+};
+
+// While a link is dragged the slots that do not accept it are drawn dimmed. Only the type is
+// given to isValidConnection, so the ones that are not compatible are drawn with a type that is never valid.
+var drawNode = LGraphCanvas.prototype.drawNode;
+LGraphCanvas.prototype.drawNode = function(node, ctx)
+{
+    var other = this.connecting_node;
+    if(!other || (!this.connecting_output && !this.connecting_input))
+        return drawNode.call(this, node, ctx);
+
+    var that = this;
+    var key = this.connecting_output ? "inputs" : "outputs";
+    var slots = node[key];
+    if(slots)
+        node[key] = slots.map(function(slot, i){
+            var accepted = node != other && (that.connecting_output
+                ? node.acceptsConnection(other, that.connecting_output, i)
+                : other.acceptsConnection(node, slot, that.connecting_slot));
+            return accepted ? slot : Object.assign({}, slot, {type: INCOMPATIBLE});
+        });
+    try {
+        return drawNode.call(this, node, ctx);
+    } finally {
+        node[key] = slots;
+    }
+};
+
+// for the same reason, do not highlight a slot that is not going to accept the link
+extend(LGraphCanvas.prototype, "processMouseMove", function(e){
+    var node = this.connecting_node && this.node_over;
+    if(!node)
+        return;
+    if(this.connecting_output && this._highlight_input){
+        var slot = this.isOverNodeInput(node, e.canvasX, e.canvasY);
+        if(slot != -1 && !node.acceptsConnection(this.connecting_node, this.connecting_output, slot))
+            this._highlight_input = this._highlight_input_slot = null;
+    } else if(this.connecting_input && this._highlight_output){
+        var slot = this.isOverNodeOutput(node, e.canvasX, e.canvasY);
+        if(slot != -1 && !this.connecting_node.acceptsConnection(node, node.outputs[slot], this.connecting_slot))
+            this._highlight_output = null;
+    }
+});
+
+// Nodes can be dragged from outside of the canvas, giving their type as text, and graphs as json files
+var processDrop = LGraphCanvas.prototype.processDrop;
+LGraphCanvas.prototype.processDrop = function(e)
+{
+    var that = this;
+    LGraphCanvas.active_canvas = this;
+    this.canvas.focus();
+
+    var type = e.dataTransfer.getData("text");
+    if(LiteGraph.registered_node_types[type]){
+        e.preventDefault();
+        this.adjustMouseEvent(e);
+        var node = LiteGraph.createNode(type);
+        node.pos = [e.canvasX, e.canvasY];
+        this.graph.add(node);
+        return false;
+    }
+
+    var file = e.dataTransfer.files[0];
+    if(file && this.onDropFile && LGraphCanvas.getFileExtension(file.name) == "json"){
+        e.preventDefault();
+        var reader = new FileReader();
+        reader.onload = function(){
+            that.onDropFile(reader.result, file.name, file);
+        };
+        reader.readAsText(file);
+        return false;
+    }
+    return processDrop.call(this, e);
+};
+
+// the order is updated only once, when all of them are removed
+var deleteSelectedNodes = LGraphCanvas.prototype.deleteSelectedNodes;
+LGraphCanvas.prototype.deleteSelectedNodes = function()
+{
+    this.graph.removing = true;
+    try {
+        deleteSelectedNodes.call(this);
+    } finally {
+        this.graph.removing = false;
+    }
+    this.graph.updateExecutionOrder();
+};
+
+// The clones keep the inputs connected, to the other clones if their origin is also cloned
+LGraphCanvas.onMenuNodeClone = function(value, options, e, menu, node)
+{
+    var canvas = LGraphCanvas.active_canvas;
+    var graph = node.graph;
+    var selected = Object.keys(canvas.selected_nodes).length ? canvas.selected_nodes : [node];
+    var clones = {};
+
+    graph.beforeChange();
+    for(var i in selected){
+        var original = selected[i];
+        var cloned = original.clonable === false ? null : original.clone();
+        if(!cloned)
+            continue;
+        cloned.pos = [original.pos[0] + 15, original.pos[1] + 15];
+        graph.add(cloned);
+        clones[original.id] = cloned;
+    }
+    for(var id in clones){
+        var inputs = graph.getNodeById(id).inputs || [];
+        for(var j = 0; j < inputs.length; ++j){
+            var link = graph.links[inputs[j].link];
+            if(link)
+                (clones[link.origin_id] || graph.getNodeById(link.origin_id)).connect(link.origin_slot, clones[id], j);
+        }
+    }
+    if(Object.keys(clones).length)
+        canvas.selectNodes(clones);
+    graph.afterChange();
+};
+
+// The properties are edited in the panel of the page, that also updates the shader
+LGraphCanvas.prototype.onShowNodePanel = function(node)
+{
+
+};
+
+var getNodeMenuOptions = LGraphCanvas.prototype.getNodeMenuOptions;
+LGraphCanvas.prototype.getNodeMenuOptions = function(node)
+{
+    var hidden = {Properties:1, Mode:1};
+    return getNodeMenuOptions.call(this, node).filter(function(option, i, options){
+        // nor the separator after them
+        return !(option ? hidden[option.content] : options[i-1] && hidden[options[i-1].content]);
+    });
+};
+
+})();
 
 function LGraph1ParamNode()
 {
     this.addShaderOutput("result","", this.getOutputTypes(), this.getOutputExtraInfo() );
     this.addShaderInput("A","", this.getInputTypes(), this.getInputExtraInfo());
-    this.shader_piece = LiteGraph.CodeLib[this.getCodeName()]; // hardcoded for testing
+    this.shader_piece = EZShaderLib.CodeLib[this.getCodeName()]; // hardcoded for testing
 
 }
 
@@ -90,7 +791,7 @@ function LGraph2ParamNode()
     this.addShaderOutput("Result","", this.getOutputTypes(), this.getOutputExtraInfo() );
     this.addShaderInput("A","", this.getInputTypesA(), this.getInputExtraInfoA());
     this.addShaderInput("B","", this.getInputTypesB(), this.getInputExtraInfoB());
-    this.shader_piece = LiteGraph.CodeLib[this.getCodeName()];
+    this.shader_piece = EZShaderLib.CodeLib[this.getCodeName()];
 
 
 }
@@ -116,7 +817,7 @@ LGraph2ParamNode.prototype.onExecute = function()
 LGraph2ParamNode.prototype.processInputCode = function(scope)
 {
     this.codes = []; // without its inputs the node has no code
-    var output_code = LiteGraph.EMPTY_CODE;
+    var output_code = EZShaderLib.EMPTY_CODE;
 
     var code_A = this.getInputCode(0) || this.onGetNullCode(0, scope);
     var code_B = this.getInputCode(1) || this.onGetNullCode(1 , scope);
@@ -196,7 +897,7 @@ function LGraph3ParamNode()
     this.addShaderInput("A","", this.getInputTypesA(), this.getInputExtraInfoA());
     this.addShaderInput("B","", this.getInputTypesB(), this.getInputExtraInfoB());
     this.addShaderInput("C","", this.getInputTypesC(), this.getInputExtraInfoC());
-    this.shader_piece = LiteGraph.CodeLib[this.getCodeName()]; // hardcoded for testing
+    this.shader_piece = EZShaderLib.CodeLib[this.getCodeName()]; // hardcoded for testing
 
 }
 
@@ -211,7 +912,7 @@ LGraph3ParamNode.prototype.processInputCode = function(scope)
 {
     this.codes = []; // without its inputs the node has no code
 
-    var output_code = LiteGraph.EMPTY_CODE;
+    var output_code = EZShaderLib.EMPTY_CODE;
 
     var code_A = this.getInputCode(0) || this.onGetNullCode(0, scope);
     var code_B = this.getInputCode(1) || this.onGetNullCode(1, scope);
@@ -983,8 +1684,7 @@ LGraphShader.prototype.setValue = function(v)
 
 LGraphShader.prototype.onExecute = function()
 {
-    this.processInputCode();
-
+    this.graph.shader_output = this.generateShader(this.graph.shader_target || EZShaderLib.targets.webgl);
 }
 
 LGraphShader.prototype.onDrawBackground = function(ctx)
@@ -1015,7 +1715,7 @@ LGraphShader.prototype.getFullCode = function(slot, scope, modifier) {
         if (node != this)
             node.processInputCode(scope);
     }
-    var code = this.getInputCode(slot) || LiteGraph.EMPTY_CODE; // 0 it's the color
+    var code = this.getInputCode(slot) || EZShaderLib.EMPTY_CODE; // 0 it's the color
     return this.convertCode(slot, code);
 }
 
@@ -1040,7 +1740,19 @@ LGraphShader.prototype.convertCode = function(slot, code) {
     return code;
 }
 
-LGraphShader.prototype.processInputCode = function() {
+/**
+ * Writes the shader of the graph
+ * @method generateShader
+ * @param {Object} target one of EZShaderLib.targets
+ * @return {Object} vertex_code, fragment_code, globals and samplers: [{uniform, name, cube}]
+ */
+LGraphShader.prototype.generateShader = function(target)
+{
+    var that = this;
+    return EZShaderLib.withTarget(target, function(){ return that.assembleShader(); });
+}
+
+LGraphShader.prototype.assembleShader = function() {
 
     var color_code = this.getFullCode(0, CodePiece.FRAGMENT, 0);
     var normal_code = this.getFullCode(1, CodePiece.FRAGMENT, 1000);
@@ -1057,27 +1769,21 @@ LGraphShader.prototype.processInputCode = function() {
 
     var shader = this.shader_piece.createShader(this.graph.scene_properties ,color_code,normal_code,emission_code,specular_code,gloss_code,alpha_code,alphaclip_code,refraction_code, world_offset_code);
 
-    var texture_nodes = this.graph.findNodesByType("texture/"+LGraphTexture.title);// we need to find all the textures used in the graph
-    var shader_textures = [];
-    var shader_cubemaps = [];
-    // we set all the names in one array
-    // useful to render nodes
-    for(var i = 0; i < texture_nodes.length; ++i){
-        shader_textures.push(texture_nodes[i].properties.name);
-    }
-    texture_nodes = this.graph.findNodesByType("texture/"+LGraphCubemap.title);// we need to find all the textures used in the graph
-    for(var i = 0; i < texture_nodes.length; ++i){
-        shader_cubemaps.push(texture_nodes[i].properties.name);
-    }
-
-    shader.cubemaps = shader_cubemaps;
-    shader.textures = shader_textures;
     shader.globals = this.graph.globals;
-    this.graph.shader_output = shader;
 
+    // the textures that are really used
+    var uniforms = EZShaderLib.getUniforms(shader);
+    var samplers = {u_cube_default_texture: {uniform: "u_cube_default_texture", name: "cube_default", cube: true}};
+    this.graph._nodes.forEach(function(node){
+        if(!node.getTextureUniform)
+            return;
+        var uniform = node.getTextureUniform();
+        if(uniforms[uniform])
+            samplers[uniform] = {uniform: uniform, name: node.properties.name, cube: node.is_cube};
+    });
+    shader.samplers = Object.keys(samplers).map(function(uniform){ return samplers[uniform]; });
+    return shader;
 }
-
-
 
 LiteGraph.registerNodeType("core/"+ LGraphShader.title ,LGraphShader);
 
@@ -1138,7 +1844,7 @@ LGraphCompsToVec.prototype.processInputCode = function(scope)
     var codes = [];
     var vars = [];
     for(var i = 0; i < Math.max(size, 1); i++){
-        codes[i] = this.getInputCode(i) || LiteGraph.EMPTY_CODE;
+        codes[i] = this.getInputCode(i) || EZShaderLib.EMPTY_CODE;
         vars[i] = codes[i].getOutputVar() || "0.0"; // the gaps are filled with 0
     }
 
@@ -1166,45 +1872,6 @@ LGraphCompsToVec.prototype.onInputConnect = LGraphCompsToVec.prototype.updateOut
 
 
 LiteGraph.registerNodeType("coordinates/"+LGraphCompsToVec.title , LGraphCompsToVec);
-
-//**************************
-function LGraphTexturePreview()
-{
-    this.addShaderInput("Texture","Texture", {Texture:1, Vec3:1, Vec4:1});
-    this.properties = { flipY: false };
-    this.size = [LGraphTexture.image_preview_size, LGraphTexture.image_preview_size];
-}
-
-LGraphTexturePreview.title = "Preview";
-LGraphTexturePreview.desc = "Show a texture in the graph canvas";
-
-LGraphTexturePreview.prototype.onDrawBackground = function(ctx)
-{
-    if(this.flags.collapsed) return;
-
-    var tex = this.getInputData(0);
-    if(!tex) return;
-
-    var tex_canvas = null;
-
-    if(!tex.handle && ctx.webgl)
-        tex_canvas = tex;
-    else
-        tex_canvas = LGraphTexture.generateLowResTexturePreview(tex);
-
-    //render to graph canvas
-    ctx.save();
-    if(this.properties.flipY)
-    {
-        ctx.translate(0,this.size[1]);
-        ctx.scale(1,-1);
-    }
-    ctx.drawImage(tex_canvas,0 + LiteGraph.NODE_COLLAPSED_RADIUS * 0.5,0 + LiteGraph.NODE_COLLAPSED_RADIUS * 0.5,this.size[0] - LiteGraph.NODE_COLLAPSED_RADIUS,this.size[1]- LiteGraph.NODE_COLLAPSED_RADIUS);
-    ctx.restore();
-}
-
-//LiteGraph.registerNodeType("texture/"+LGraphTexturePreview.title, LGraphTexturePreview );
-window.LGraphTexturePreview = LGraphTexturePreview;
 
 function LGraphTexture()
 {
@@ -1237,132 +1904,23 @@ function LGraphTexture()
     this.size = [170,165];
     this.shader_piece = PTextureSample; // hardcoded for testing
     this.uvs_piece = PUVs;
-    // default texture
-//    if(typeof(gl) != "undefined" && gl.textures["default"]){
-//        this.properties.name = "default";
-//        this._drop_texture = gl.textures["default"];
-//    }
 }
 
 LGraphTexture.title = "TextureSample";
 LGraphTexture.desc = "textureSample";
 LGraphTexture.widgets_info = {"name": { widget:"texture"} };
 
-//REPLACE THIS TO INTEGRATE WITH YOUR FRAMEWORK
-LGraphTexture.textures_container = {}; //where to seek for the textures, if not specified it uses gl.textures
-LGraphTexture.loadTextureCallback = null; //function in charge of loading textures when not present in the container
 LGraphTexture.image_preview_size = 256;
 
-//flags to choose output texture type
-LGraphTexture.PASS_THROUGH = 1; //do not apply FX
-LGraphTexture.COPY = 2;			//create new texture with the same properties as the origin texture
-LGraphTexture.LOW = 3;			//create new texture with low precision (byte)
-LGraphTexture.HIGH = 4;			//create new texture with high precision (half-float)
-LGraphTexture.REUSE = 5;		//reuse input texture
-LGraphTexture.DEFAULT = 2;
-
-LGraphTexture.MODE_VALUES = {
-    "pass through": LGraphTexture.PASS_THROUGH,
-    "copy": LGraphTexture.COPY,
-    "low": LGraphTexture.LOW,
-    "high": LGraphTexture.HIGH,
-    "reuse": LGraphTexture.REUSE,
-    "default": LGraphTexture.DEFAULT
+// Where the images come from. The page replaces it, so the nodes do not depend on any renderer:
+//   load(name, url, is_cube)       asks for an image, it does nothing if it is already loaded
+//   loadFile(name, file, is_cube)  the same with a file dropped on a node
+//   getImage(name)                 the image to draw in the node, or null while it is not ready
+LiteGraph.shader_textures = {
+    load: function(name, url, is_cube){},
+    loadFile: function(name, file, is_cube){},
+    getImage: function(name){ return null; }
 };
-
-LGraphTexture.getTexture = function(name, url, is_cube)
-{
-    var container =  gl.textures || LGraphTexture.textures_container; // changedo order, otherwise it bugs with the multiple context
-
-    if(!container)
-        throw("Cannot load texture, container of textures not found");
-
-    var tex = container[ name ];
-
-    if(!tex && name && name[0] != ":" || tex && tex.width == 1 && tex.height == 1 && tex.texture_type != gl.TEXTURE_CUBE_MAP)
-    {
-        //texture must be loaded
-        if(LGraphTexture.loadTextureCallback)
-        {
-            var loader = LGraphTexture.loadTextureCallback;
-            tex = loader( name, url, is_cube );
-            return tex;
-        }
-        else
-        {
-            var url = name;
-            if(url.substr(0,7) == "http://")
-            {
-                if(LiteGraph.proxy) //proxy external files
-                    url = LiteGraph.proxy + url.substr(7);
-            }
-
-            tex = container[ name ] = GL.Texture.fromURL(name, {});
-        }
-    }
-
-    return tex;
-}
-
-//used to compute the appropiate output texture
-LGraphTexture.getTargetTexture = function( origin, target, mode )
-{
-    if(!origin)
-        throw("LGraphTexture.getTargetTexture expects a reference texture");
-
-    var tex_type = null;
-
-    switch(mode)
-    {
-        case LGraphTexture.LOW: tex_type = gl.UNSIGNED_BYTE; break;
-        case LGraphTexture.HIGH: tex_type = gl.HIGH_PRECISION_FORMAT; break;
-        case LGraphTexture.REUSE: return origin;
-        case LGraphTexture.COPY:
-        default: tex_type = origin ? origin.type : gl.UNSIGNED_BYTE; break;
-    }
-
-    if(!target || target.width != origin.width || target.height != origin.height || target.type != tex_type )
-        target = new GL.Texture( origin.width, origin.height, { type: tex_type, format: gl.RGBA, filter: gl.LINEAR });
-
-    return target;
-}
-
-LGraphTexture.getNoiseTexture = function()
-{
-    if(this._noise_texture)
-        return this._noise_texture;
-
-    var noise = new Uint8Array(512*512*4);
-    for(var i = 0; i < 512*512*4; ++i)
-        noise[i] = Math.random() * 255;
-
-    var texture = GL.Texture.fromMemory(512,512,noise,{ format: gl.RGBA, wrap: gl.REPEAT, filter: gl.NEAREST });
-    this._noise_texture = texture;
-    return texture;
-}
-
-LGraphTexture.loadTextureFromFile = function(data, filename, file, callback, gl){
-
-    gl = gl || window.gl;
-    if(data)
-    {
-        var texture = null;
-        var no_ext_name = LiteGraph.removeExtension(filename);
-        if( typeof(data) == "string" )
-            gl.textures[no_ext_name] = texture = GL.Texture.fromURL( data, {}, callback, gl );
-        else if( filename.toLowerCase().indexOf(".dds") != -1 )
-            texture = GL.Texture.fromDDSInMemory(data, { minFilter:  gl.LINEAR_MIPMAP_LINEAR });
-        else
-        {
-            var blob = new Blob([file]);
-            var url = URL.createObjectURL(blob);
-            texture = GL.Texture.fromURL( url, {}, callback , gl  );
-        }
-        texture.name = no_ext_name;
-        return texture;
-    }
-
-}
 
 LGraphTexture.prototype.toggleNormalMap = function () {
     if(this.properties.texture_type == "Normal map") {
@@ -1373,73 +1931,34 @@ LGraphTexture.prototype.toggleNormalMap = function () {
 }
 
 
-// Reads a file dropped on the node and gives its content to setDroppedFile
+LGraphTexture.prototype.is_cube = false;
+
 LGraphTexture.prototype.onDropFile = function(file)
 {
-    var that = this;
-    var reader = new FileReader();
-    reader.onload = function(){
-        that.setDroppedFile(reader.result, file.name, file);
-        LiteGraph.dispatchEvent("contentChange", null, null);
-    };
-    if(file.type.split("/")[0] == "image")
-        reader.readAsDataURL(file);
-    else
-        reader.readAsArrayBuffer(file);
-}
-
-LGraphTexture.prototype.setDroppedFile = function(data, filename, file)
-{
-    if(!data)
-    {
-        this._drop_texture = null;
-        this.properties.name = "";
-    } else {
-        var tex = LGraphTexture.loadTextureFromFile(data, filename, file, LGraphTexture.configTexture, gl);
-        if(tex){
-            this._drop_texture = tex;
-            this._last_tex = this._drop_texture;
-            this.properties.name = tex.name;
-            this._drop_texture.current_ctx = LiteGraph.current_ctx;
-        }
-    }
+    this.properties.name = LiteGraph.removeExtension(file.name);
+    this.properties.texture_url = ""; // the image is only in the page
+    LiteGraph.shader_textures.loadFile(this.properties.name, file, this.is_cube);
+    LiteGraph.dispatchEvent("contentChange", null, null);
 }
 
 LGraphTexture.prototype.getExtraMenuOptions = function(graphcanvas)
 {
     var that = this;
-    if(!this._drop_texture)
+    if(!this.properties.name || this.properties.texture_url) // only for the dropped images
         return;
     return [ {content:"Clear", callback:
         function() {
-            that._drop_texture = null;
             that.properties.name = "";
+            that.properties.texture_url = "";
+            LiteGraph.dispatchEvent("contentChange", null, null);
         }
     }];
 }
 
 LGraphTexture.prototype.onExecute = function()
 {
-    //this.processNodePath();
-
-    if(this._drop_texture ){
-
-        if(this._drop_texture.current_ctx != LiteGraph.current_ctx){
-            this._drop_texture = LGraphTexture.getTexture( this.properties.name, this.properties.texture_url );
-        }
-            this.setOutputData(0, this._drop_texture);
-            return;
-    }
-
-    if(!this.properties.name)
-        return;
-
-    var tex = LGraphTexture.getTexture( this.properties.name, this.properties.texture_url );
-    if(!tex)
-        return;
-
-    this._last_tex = tex;
-    this.setOutputData(0, tex);
+    if(this.properties.name)
+        LiteGraph.shader_textures.load(this.properties.name, this.properties.texture_url, this.is_cube);
 }
 
 LGraphTexture.prototype.onDrawBackground = function(ctx)
@@ -1447,100 +1966,16 @@ LGraphTexture.prototype.onDrawBackground = function(ctx)
     if( this.flags.collapsed || this.size[1] <= 20 )
         return;
 
-    if( this._drop_texture && ctx.webgl )
-    {
-        ctx.drawImage(this._drop_texture,this.size[1]* 0.05,this.size[1]* 0.2,this.size[0]* 0.75,this.size[1]* 0.75);
-        //this._drop_texture.renderQuad(this.pos[0],this.pos[1],this.size[0],this.size[1]);
-        return;
-    }
-
-    //Different texture? then get it from the GPU
-    if(this._last_preview_tex != this._last_tex)
-    {
-        if(ctx.webgl)
-        {
-            this._canvas = this._last_tex;
-        }
-        else if( !this._drop_texture && !this._last_tex.hasOwnProperty("ready")|| this._drop_texture && !this._drop_texture.hasOwnProperty("ready"))
-        {
-            var tex_canvas = LGraphTexture.generateLowResTexturePreview(this._last_tex);
-            if(!tex_canvas)
-                return;
-
-            this._last_preview_tex = this._last_tex;
-            this._canvas = cloneCanvas(tex_canvas);
-        }
-    }
-
-    if(!this._canvas)
-        return;
-
-    //render to graph canvas
-    ctx.save();
-    if(!ctx.webgl) //reverse image
-    {
-        ctx.translate(0,this.size[1]);
-        ctx.scale(1,-1);
-    }
-    ctx.drawImage(this._canvas,this.size[1]* 0.05,this.size[1]* 0.1,this.size[0]* 0.75,this.size[1]* 0.75);
-    ctx.restore();
+    var image = this.properties.name && LiteGraph.shader_textures.getImage(this.properties.name);
+    if(image)
+        ctx.drawImage(image, this.size[1]* 0.05, this.size[1]* 0.15, this.size[0]* 0.75, this.size[1]* 0.75);
 }
 
-
-//very slow, used at your own risk
-LGraphTexture.generateLowResTexturePreview = function(tex)
+// name of the uniform with the texture
+LGraphTexture.prototype.getTextureUniform = function()
 {
-    if(!tex) return null;
-
-    var size = LGraphTexture.image_preview_size;
-    var temp_tex = tex;
-
-    //Generate low-level version in the GPU to speed up
-    if(tex.width > size || tex.height > size)
-    {
-        temp_tex = this._preview_temp_tex;
-        if(!this._preview_temp_tex)
-        {
-            temp_tex = new GL.Texture(size,size, { minFilter: gl.NEAREST });
-            this._preview_temp_tex = temp_tex;
-        }
-
-        //copy
-        tex.copyTo(temp_tex);
-        tex = temp_tex;
-    }
-
-    //create intermediate canvas with lowquality version
-    var tex_canvas = this._preview_canvas;
-    if(!tex_canvas)
-    {
-        tex_canvas = createCanvas(size,size);
-        this._preview_canvas = tex_canvas;
-    }
-
-    if(temp_tex)
-        temp_tex.toCanvas(tex_canvas);
-    return tex_canvas;
+    return "u_" + (this.properties.name ? this.properties.name : "default_name") + "_texture";
 }
-
-//LGraphTexture.prototype.processNodePath = function()
-//{
-//
-//    var input = this.getInputNodePath(0);
-//
-//    this.insertIntoPath(input);
-//
-//    this.node_path[1] = input;
-//    this.node_path[2] = input;
-//    this.node_path[3] = input;
-//    this.node_path[4] = input;
-//    this.node_path[5] = input;
-////    this.node_path[2] = cloned_input.slice(0);
-////    this.node_path[3] = cloned_input.slice(0);
-////    this.node_path[4] = cloned_input.slice(0);
-////    this.node_path[5] = cloned_input.slice(0);
-//
-//}
 
 LGraphTexture.prototype.processInputCode = function(scope)
 {
@@ -1557,18 +1992,18 @@ LGraphTexture.prototype.processInputCode = function(scope)
     var texture_type = 0;
     if(this.properties.texture_type == "Normal map"  ){
         if(this.properties.normal_map_type == "Tangent space")
-            texture_type =  LiteGraph.TANGENT_MAP;
+            texture_type =  EZShaderLib.TANGENT_MAP;
         else if(this.properties.normal_map_type == "Model space")
-            texture_type = LiteGraph.NORMAL_MAP;
+            texture_type = EZShaderLib.NORMAL_MAP;
         else if(this.properties.normal_map_type == "Bump map")
-            texture_type = LiteGraph.BUMP_MAP;
+            texture_type = EZShaderLib.BUMP_MAP;
     }
     else
-        texture_type = LiteGraph.COLOR_MAP;
+        texture_type = EZShaderLib.COLOR_MAP;
 
 
     if(input_code){
-        var texture_name = "u_" + (this.properties.name ? this.properties.name : "default_name") + "_texture"; // TODO check if there is a texture
+        var texture_name = this.getTextureUniform();
         var color_output = this.codes[1] = this.shader_piece.getCode(
             {   out_var:"color_"+this.id,
                 input:input_code.getOutputVar(),
@@ -1595,12 +2030,12 @@ LGraphTexture.prototype.processInputCode = function(scope)
 //        this.codes[4]
 //        this.codes[5]
     } else {
-        this.codes[0] = LiteGraph.EMPTY_CODE;
-        this.codes[1] = LiteGraph.EMPTY_CODE;
-        this.codes[2] = LiteGraph.EMPTY_CODE;
-        this.codes[3] = LiteGraph.EMPTY_CODE;
-        this.codes[4] = LiteGraph.EMPTY_CODE;
-        this.codes[5] = LiteGraph.EMPTY_CODE;
+        this.codes[0] = EZShaderLib.EMPTY_CODE;
+        this.codes[1] = EZShaderLib.EMPTY_CODE;
+        this.codes[2] = EZShaderLib.EMPTY_CODE;
+        this.codes[3] = EZShaderLib.EMPTY_CODE;
+        this.codes[4] = EZShaderLib.EMPTY_CODE;
+        this.codes[5] = EZShaderLib.EMPTY_CODE;
     }
 
 }
@@ -1612,40 +2047,6 @@ LGraphTexture.prototype.onGetNullCode = function(slot)
         return code;
     }
 
-}
-
-LGraphTexture.loadTextureCallback = function(name, url, is_cube)
-{
-    is_cube = is_cube || false;
-    function callback(tex){
-        LGraphTexture.configTexture(tex);
-        LiteGraph.dispatchEvent("graphCanvasChange", null, null);
-    }
-    if(!is_cube)
-        tex = gl.textures[ name ] = GL.Texture.fromURL(url, {}, callback);
-    else
-        tex = gl.textures[ name ] = GL.Texture.cubemapFromURL( url, {temp_color:[80,120,40,255], is_cross:1, minFilter: gl.LINEAR_MIPMAP_LINEAR}, callback);
-    return tex;
-}
-
-LGraphTexture.configTexture = function(tex)
-{
-    tex.bind();
-    if(GL.isPowerOfTwo(tex.width) && GL.isPowerOfTwo(tex.height)){
-        gl.generateMipmap(tex.texture_type);
-        tex.has_mipmaps = true;
-        tex.minFilter = gl.LINEAR_MIPMAP_LINEAR;
-        tex.wrapS = gl.REPEAT;
-        tex.wrapT = gl.REPEAT;
-    } else {
-        tex.minFilter = gl.NEAREST;
-        tex.wrapS = gl.CLAMP_TO_EDGE;
-        tex.wrapT = gl.CLAMP_TO_EDGE;
-    }
-    gl.texParameteri(tex.texture_type, gl.TEXTURE_WRAP_S, tex.wrapS );
-    gl.texParameteri(tex.texture_type, gl.TEXTURE_WRAP_T, tex.wrapT );
-    gl.texParameteri(tex.texture_type, gl.TEXTURE_MIN_FILTER, tex.minFilter );
-    gl.bindTexture(tex.texture_type, null); //disable
 }
 
 
@@ -1679,81 +2080,16 @@ function LGraphCubemap()
 LGraphCubemap.title = "TextureSampleCube";
 LGraphCubemap.desc = "textureSampleCube";
 
+LGraphCubemap.prototype.is_cube = true;
 LGraphCubemap.prototype.onDropFile = LGraphTexture.prototype.onDropFile;
-
-LGraphCubemap.prototype.setDroppedFile = function(data, filename, file)
-{
-    if(!data)
-    {
-        this._drop_texture = null;
-        this.properties.name = "";
-    }
-    else
-    {
-        var no_ext_name = filename.split('.')[0];
-        if( typeof(data) == "string" )
-            gl.textures[no_ext_name] = this._drop_texture = GL.Texture.cubemapFromURL(data);
-        else
-            gl.textures[no_ext_name] =this._drop_texture = GL.Texture.fromDDSInMemory(data);
-        this.properties.name = no_ext_name;
-    }
-}
-
-LGraphCubemap.prototype.onExecute = function()
-{
-
-    //this.processNodePath();
-    if(this._drop_texture)
-    {
-        this.setOutputData(0, this._drop_texture);
-        return;
-    }
-
-    if(!this.properties.name)
-        return;
-
-    var tex = LGraphTexture.getTexture( this.properties.name, this.properties.texture_url, true );
-    if(!tex)
-        return;
-
-    this._last_tex = tex;
-    this.setOutputData(0, tex);
-}
-
-LGraphCubemap.prototype.onDrawBackground = function(ctx)
-{
-    //    if( this.flags.collapsed || this.size[1] <= 20)
-//        return;
-//
-//    if(!ctx.webgl)
-//        return;
-//
-//    var cube_mesh = gl.meshes["cube"];
-//    if(!cube_mesh)
-//        cube_mesh = gl.meshes["cube"] = GL.Mesh.cube({size:1});
-//
-//    //var view = mat4.lookAt( mat4.create(), [0,0
-
-
-}
-
-//LGraphCubemap.prototype.processNodePath = function()
-//{
-//    var input = this.getInputNodePath(0);
-//    this.insertIntoPath(input);
-//    this.node_path[1] = input;
-//    this.node_path[2] = input;
-//    this.node_path[3] = input;
-//    this.node_path[4] = input;
-//    this.node_path[5] = input;
-//
-//}
+LGraphCubemap.prototype.onExecute = LGraphTexture.prototype.onExecute;
+LGraphCubemap.prototype.getTextureUniform = LGraphTexture.prototype.getTextureUniform;
 
 LGraphCubemap.prototype.processInputCode = function(scope)
 {
     var input_code = this.getInputCode(0) || this.onGetNullCode(0); // get input in link 0
     if(input_code){
-        var texture_name = "u_" + (this.properties.name ? this.properties.name : "default_name") + "_texture"; // TODO check if there is a texture
+        var texture_name = this.getTextureUniform();
         var color_code = this.codes[1] = this.shader_piece.getCode(
             {   out_var:"color_"+this.id,
                 input:input_code.getOutputVar(),
@@ -1764,8 +2100,8 @@ LGraphCubemap.prototype.processInputCode = function(scope)
         color_code.merge(input_code);
 
     } else {
-        this.codes[0] = LiteGraph.EMPTY_CODE;
-        this.codes[1] = LiteGraph.EMPTY_CODE;
+        this.codes[0] = EZShaderLib.EMPTY_CODE;
+        this.codes[1] = EZShaderLib.EMPTY_CODE;
     }
 
 }
@@ -1879,7 +2215,7 @@ LGraphVecToVec.prototype.onExecute = function()
 LGraphVecToVec.prototype.processInputCode = function(scope)
 {
 
-    var v = this.getInputCode(0) || LiteGraph.EMPTY_CODE;
+    var v = this.getInputCode(0) || EZShaderLib.EMPTY_CODE;
 
     var output_code = this.codes[0] = this.shader_piece.getCode(
         {   out_var:"float_"+this.id,
@@ -2330,8 +2666,8 @@ LGraphFresnel.prototype.onExecute = function()
 LGraphFresnel.prototype.processInputCode = function(scope)
 {
 
-    var code_normal = this.getInputCode(0) || LiteGraph.EMPTY_CODE;
-    var code_exp = this.getInputCode(1) || LiteGraph.EMPTY_CODE;
+    var code_normal = this.getInputCode(0) || EZShaderLib.EMPTY_CODE;
+    var code_exp = this.getInputCode(1) || EZShaderLib.EMPTY_CODE;
 
     //(out_var, input, dx, dy, scope, out_type)
 
@@ -2348,7 +2684,7 @@ LGraphFresnel.prototype.processInputCode = function(scope)
             order:this.order
         });
 
-    if(code_normal != LiteGraph.EMPTY_CODE)
+    if(code_normal != EZShaderLib.EMPTY_CODE)
         output_code.merge(code_normal);
     output_code.merge(code_exp);
 
@@ -2408,15 +2744,15 @@ LGraphIf.prototype.onExecute = function()
 
 LGraphIf.prototype.processInputCode = function(scope)
 {
-    var A = this.getInputCode(0) || LiteGraph.EMPTY_CODE;
-    var B = this.getInputCode(1) || LiteGraph.EMPTY_CODE;
-    var gt = this.getInputCode(2) || LiteGraph.EMPTY_CODE;
-    var lt = this.getInputCode(3) || LiteGraph.EMPTY_CODE;
-    var eq = this.getInputCode(4) || LiteGraph.EMPTY_CODE;
+    var A = this.getInputCode(0) || EZShaderLib.EMPTY_CODE;
+    var B = this.getInputCode(1) || EZShaderLib.EMPTY_CODE;
+    var gt = this.getInputCode(2) || EZShaderLib.EMPTY_CODE;
+    var lt = this.getInputCode(3) || EZShaderLib.EMPTY_CODE;
+    var eq = this.getInputCode(4) || EZShaderLib.EMPTY_CODE;
 
 
     // the code of every input is gathered in A, and nothing can be merged into the shared EMPTY_CODE
-    if(A === LiteGraph.EMPTY_CODE)
+    if(A === EZShaderLib.EMPTY_CODE)
         A = new ShaderCode();
 
     A.merge(B);
@@ -2590,7 +2926,7 @@ LGraphPanner.prototype.processInputCode = function(scope)
 {
 
     var code_input = this.getInputCode(0) || this.onGetNullCode(0, scope);
-    var code_time = this.getInputCode(1) || LiteGraph.EMPTY_CODE;
+    var code_time = this.getInputCode(1) || EZShaderLib.EMPTY_CODE;
 
     //(out_var, input, dx, dy, scope, out_type)
 
@@ -2605,7 +2941,7 @@ LGraphPanner.prototype.processInputCode = function(scope)
         order:this.order
         });
 
-    if(code_time != LiteGraph.EMPTY_CODE)
+    if(code_time != EZShaderLib.EMPTY_CODE)
         output_code.merge(code_time);
     output_code.merge(code_input);
 
@@ -2662,7 +2998,7 @@ function LGraphReflect()
     this.addShaderInput("normal","vec3", {vec3:1});
     this.addShaderInput("vector","vec3", {vec3:1});
 
-    this.shader_piece = LiteGraph.CodeLib["reflect"]; // hardcoded for testing
+    this.shader_piece = EZShaderLib.CodeLib["reflect"]; // hardcoded for testing
 }
 
 LGraphReflect.title = "Reflect";
@@ -2695,7 +3031,7 @@ LGraphReflect.prototype.processInputCode = function(scope)
         output_code.merge(code_normal);
         output_code.merge(code_incident);
     } else {
-        this.codes[0] = LiteGraph.EMPTY_CODE;
+        this.codes[0] = EZShaderLib.EMPTY_CODE;
     }
 
 }

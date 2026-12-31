@@ -19,6 +19,8 @@ export default defineConfig({
             args: ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
         },
     },
+    // Everything has to work the same with any renderer.
+    projects: ['ez', 'three'].map((renderer) => ({ name: renderer, use: { renderer } })),
     webServer: {
         command: 'node tests/server.mjs',
         env: { PORT: String(port) },

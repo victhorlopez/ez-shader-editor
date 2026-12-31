@@ -81,7 +81,7 @@ test('opening a graph with Live Update off still shows it', async ({ editor, pag
     await page.locator('#live_update').click();
     await page.locator('#load_graph').click();
     await page.locator('#popup-list #Reflection').click();
-    await expect.poll(async () => (await editor.shader()).fragment).toContain('textureCube');
+    await expect.poll(async () => (await editor.shader()).fragment).toMatch(/texture(Cube)?\(u_\w+, reflected_vector\)/);
     await editor.expectCompiled();
 });
 
@@ -121,8 +121,7 @@ test('Code tab shows the generated shader', async ({ editor, page }) => {
     await editor.open('reflection.json');
     await page.getByText('Code', { exact: true }).click();
     await expect(page.locator('#fragment_code')).toBeVisible();
-    const squash = (text) => text.replace(/\s+/g, '');
-    expect(squash(await page.locator('#fragment_code').textContent())).toBe(squash((await editor.shader()).fragment));
+    expect(await page.locator('#fragment_code').textContent()).toBe((await editor.shader()).fragment);
 });
 
 test('palette search filters the nodes', async ({ editor, page }) => {

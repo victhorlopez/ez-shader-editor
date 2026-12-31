@@ -36,7 +36,7 @@ function tryNode({ type, slot = 0, sources = {}, rejectedFirst = false }) {
     if (!used) return 'the output connects to nothing';
 
     vik.app.compile(true, true);
-    if (gl.shaders.current === gl.shaders.phong) return 'the shader does not compile';
+    if (vik.app.material_error !== null) return 'the shader does not compile';
     return null;
 }
 
@@ -135,7 +135,7 @@ test('a texture without image can feed any node', async ({ editor, page }) => {
         node.connect(0, output, 0);
         if (output.inputs[0].link == null) node.connect(0, output, 5);
         vik.app.compile(true, true);
-        return gl.shaders.current === gl.shaders.phong;
+        return vik.app.material_error !== null;
     }));
     expect(failures).toEqual([]);
 });
@@ -180,7 +180,7 @@ for (const type of ['math/Clamp', 'math/SmoothStep', 'math/Mix', 'math/If', 'mat
                     const node = create(type);
                     const check = (step) => {
                         vik.app.compile(true, true);
-                        if (gl.shaders.current === gl.shaders.phong) failures.push(`${name}, ${source}, ${step}`);
+                        if (vik.app.material_error !== null) failures.push(`${name}, ${source}, ${step}`);
                     };
                     node.connect(0, output, slot);
                     check('nothing connected');

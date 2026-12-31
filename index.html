@@ -22,14 +22,17 @@
     <script type="text/javascript" src="js/external/highlight.pack.js"></script>
 
 
-    <script type="text/javascript" src="js/external/gl-matrix.js"></script>
-    <script type="text/javascript" src="js/external/litegl.js"></script>
+    <!-- three.js is only downloaded when it is the renderer, see js/renderers.js -->
+    <script type="importmap">
+    { "imports": { "three": "./js/external/three/three.module.js", "three/addons/": "./js/external/three/" } }
+    </script>
+
     <script type="text/javascript" src="js/external/litegraph.js"></script>
-    <script type="text/javascript" src="js/external/Canvas2DtoWebGL.js"></script>
-    <script type="text/javascript" src="js/external/nodes_for_shader_editor.js"></script>
+    <script type="text/javascript" src="js/external/ez-node-shaderlib.core.js"></script>
+    <script type="text/javascript" src="js/external/ez-node-shaderlib.litegraph.js"></script>
 
-    <script type="text/javascript" src="js/external/ez.render.js"></script>
-
+    <script type="text/javascript" src="js/renderers.js"></script>
+    <script type="text/javascript" src="js/textures.js"></script>
     <script type="text/javascript" src="js/ui.js"></script>
     <script type="text/javascript" src="js/app.js"></script>
     <link rel="stylesheet" type="text/css" href="css/style.css"/>

@@ -18,16 +18,17 @@ const knownIssues = {
 };
 
 for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.json'))) {
-    test(`graph ${file}`, async ({ editor, page }) => {
+    test(`graph ${file}`, async ({ editor, page, renderer }) => {
         test.fail(file in knownIssues, knownIssues[file]);
         const saved = JSON.parse(fs.readFileSync(new URL(file, folder), 'utf8'));
-        await editor.open(file);
+        await editor.open(file, file in knownIssues ? 3000 : undefined);
 
         expect(await editor.nodeTypes()).toEqual(saved.nodes.map((node) => node.type).sort());
         // Nodes of an unknown type are replaced by an empty one, to not lose them when saving.
         expect(await page.evaluate(() => testGraph._nodes.filter((node) => node.has_errors).map((node) => node.type))).toEqual([]);
         const shader = await editor.expectCompiled();
-        const name = file.replace('.json', '');
+        // Each renderer has its own version of the code
+        const name = (renderer === 'ez' ? '' : `${renderer}-`) + file.replace('.json', '');
         expect(shader.vertex).toMatchSnapshot(`${name}.vert`);
         expect(shader.fragment).toMatchSnapshot(`${name}.frag`);
 
