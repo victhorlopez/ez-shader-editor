@@ -244,6 +244,10 @@ vik.ui = (function () {
         document.getElementById(name + "_select").value = id;
     }
 
+    module.setVisible = function(name, visible) {
+        document.getElementById(name + "_select").parentNode.style.display = visible ? "" : "none";
+    }
+
     function addMeshChangerButton(mesh,icon_class,text, options){
         options = options || {};
         var node = document.getElementById("mesh-changer");
@@ -261,11 +265,22 @@ vik.ui = (function () {
         node.appendChild(div);
     }
 
+    // without the hidden ones, unless the address asks for one
+    function getRenderers() {
+        var asked = new URLSearchParams(document.location.search).get("renderer");
+        var options = {};
+        for(var id in vik.renderers)
+            if(!vik.renderers[id].hidden || id == asked)
+                options[id] = vik.renderers[id];
+        return options;
+    }
+
     function addButtons() {
         addTopBarButton("load_graph","fa fa-upload","Load");
         addTopBarButton("download_code","fa fa-download","Download", {download:"graph.json"});
         addTopBarButton("export_code","fa fa-file-code-o","Export");
-        addTopBarSelect("renderer", "fa fa-eye", "Renderer", vik.renderers);
+        addTopBarSelect("renderer", "fa fa-cubes", "Export as", getRenderers());
+        addTopBarSelect("material", "fa fa-adjust", "Material", EZShaderLib.targets["three-nodes"].materials);
         addTopBarButton("live_update","fa fa-refresh fa-spin","Live Update", {div_class:"pressed"});
         addTopBarButton("apply","fa fa-check-circle","Apply");
         addTopBarButton("clean_graph","fa fa-trash-o","Clean Up");
@@ -543,7 +558,6 @@ vik.ui = (function () {
         }
 
         var f2 = properties_gui.__folders["Lighting"];
-        f2.add(properties, 'light_mode', [ 'phong' ]);
         f2.addColor(properties, 'color');
         f2.add(properties, 'light_dir_x', -1, 1, 0.01);
         f2.add(properties, 'light_dir_y', -1, 1, 0.01);

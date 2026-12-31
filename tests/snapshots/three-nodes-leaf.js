@@ -1,0 +1,12 @@
+const material = new THREE.MeshPhongNodeMaterial();
+const u_leaf_texture = textures.u_leaf_texture || new THREE.Texture();
+const u_alpha_threshold = uniform(0.5);
+const v_coord = uv();
+const float_13 = float(0.300).toVar();
+const float_9 = float(73.000).toVar();
+const color_10 = texture(u_leaf_texture, v_coord);
+material.colorNode = color_10.xyz;
+material.specularNode = vec3(float_13);
+material.shininessNode = float_9;
+material.maskNode = greaterThanEqual(color_10.a, u_alpha_threshold);
+material.uniforms = { u_alpha_threshold };

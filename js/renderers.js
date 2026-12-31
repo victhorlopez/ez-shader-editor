@@ -1,6 +1,9 @@
 /**
  * The engines that can draw the preview. Nothing outside js/renderers can use an engine directly.
  *
+ * The Export menu shows the ones that are not `hidden`: each one draws exactly the code that its target exports. The hidden ones
+ * are only for ?renderer= in the address.
+ *
  * `load` is called when the engine is chosen, so only the libraries of that one are downloaded. The module
  * exports create(width, height), that returns a promise of an object with:
  *
@@ -20,14 +23,21 @@
 var vik = vik || {};
 
 vik.renderers = {
-    ez: {
-        label: "ez-render",
-        target: "webgl", // the one in EZShaderLib.targets that it understands
-        load: function () { return import("./renderers/ez.js"); }
+    "three-nodes": {
+        label: "Node material",
+        target: "three-nodes", // the one in EZShaderLib.targets that it understands
+        fallback: "three", // used if it can't start
+        load: function () { return import("./renderers/three-nodes.js"); }
     },
     three: {
-        label: "three.js",
+        label: "Raw shader (expert)",
         target: "three",
         load: function () { return import("./renderers/three.js"); }
+    },
+    ez: {
+        label: "ez-render",
+        target: "webgl",
+        hidden: true,
+        load: function () { return import("./renderers/ez.js"); }
     }
 };

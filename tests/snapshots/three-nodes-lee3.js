@@ -1,0 +1,13 @@
+const material = new THREE.MeshPhongNodeMaterial();
+const u_lee_normal_texture = textures.u_lee_normal_texture || new THREE.Texture();
+const u_lee_spec_texture = textures.u_lee_spec_texture || new THREE.Texture();
+const u_lee_texture = textures.u_lee_texture || new THREE.Texture();
+const v_coord = uv();
+let normal = negateOnBackSide(normalWorldGeometry);
+const color_5 = sub(mul(texture(u_lee_normal_texture, v_coord), 2.0), 1.0);
+normal = normalize(color_5.xyz);
+const color_6 = texture(u_lee_texture, v_coord);
+const color_7 = texture(u_lee_spec_texture, v_coord);
+material.colorNode = color_6.xyz;
+material.normalNode = transformDirection(normal, cameraViewMatrix); // three.js wants it in view space
+material.specularNode = vec3(color_7.r);

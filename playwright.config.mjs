@@ -16,11 +16,17 @@ export default defineConfig({
         viewport: { width: 1280, height: 720 },
         launchOptions: {
             // Uses the graphics card if there is one, software WebGL otherwise.
-            args: ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
+            args: ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu'],
         },
     },
     // Everything has to work the same with any renderer.
-    projects: ['ez', 'three'].map((renderer) => ({ name: renderer, use: { renderer } })),
+    projects: [
+        { name: 'ez', use: { renderer: 'ez' } },
+        { name: 'three', use: { renderer: 'three' } },
+        { name: 'nodes', use: { renderer: 'three-nodes', backend: 'webgl' } },
+        // The same code in WebGPU. Without it three.js uses WebGL 2, so it is not an error.
+        { name: 'nodes-webgpu', use: { renderer: 'three-nodes' }, testMatch: /(graphs|nodes|materials)\.spec/ },
+    ],
     webServer: {
         command: 'node tests/server.mjs',
         env: { PORT: String(port) },

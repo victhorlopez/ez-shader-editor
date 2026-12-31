@@ -7,14 +7,33 @@ Many thanks to my tutor, Javier Agenjo (https://github.com/jagenjo) who advised 
  * Litegl.js(https://github.com/jagenjo/litegl.js) is a library that wraps WebGL to make it more user-friendly.
  * Litegraph.js(https://github.com/jagenjo/litegraph.js) is the core library of the project used to create graphs and nodes visually.
 
+Using the materials in three.js
+-----
+The Export button gives a file for [three.js](https://threejs.org), of the kind chosen in the "Export as" menu. The preview uses the same code.
+
+**Node material** is a normal material of three.js, so it works with the lights, shadows, fog and environment of your scene. The Material menu chooses which one: Standard, Physical, Phong, Lambert, Toon or Basic. The Output node shows only the inputs that it uses. If something is connected to another one, it stays there dimmed.
+
+    import * as THREE from 'three/webgpu';
+    import { createMaterial, loadTextures } from './material.three.js';
+
+    const material = createMaterial(await loadTextures({ u_lee_texture: 'lee.jpg' }));
+    scene.add(new THREE.Mesh(geometry, material));
+
+Colors are calculated in linear light, like in three.js and most editors, so the same graph can look different as a raw shader. Images that are colors have to be converted, and the ones with data, like masks or roughness, can't be. The `color_space` property of the texture nodes says which one it is: Auto finds it in the connections, and Color and Data choose it. `Material_linear` is the graph `Material` with its colors adjusted for this.
+
+The names of the textures are in the file. `loadTextures` is only there if the material has some. The global properties of the graph are in `material.uniforms`, like `material.uniforms.float_3.value = 1`.
+It needs three.js r188 or later and `WebGPURenderer`, that uses WebGL 2 if there is no WebGPU. `WebGLRenderer` also works with [WebGLNodesHandler](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/WebGLNodesHandler.js), but without transmission.
+
+**Raw shader (expert)** is a `RawShaderMaterial` with all the GLSL code, for `WebGLRenderer`. It has its own light, in its uniforms, so it ignores the ones of the scene.
+
 Renderers and targets
 -----
-The Renderer menu of the top bar chooses the engine that draws the preview: [ez-render](https://github.com/victhorlopez/ez-render) or [three.js](https://threejs.org). `?renderer=three` in the address also works.
-Each renderer has a target, that is how its code is written: WebGL or three.js. The Code tab and the Export button give the same code that the renderer is using.
+Each option of "Export as" is a renderer, that draws the preview, with its target, that is how its code is written. [ez-render](https://github.com/victhorlopez/ez-render) is hidden, but `?renderer=ez` in the address still opens it.
+`?backend=webgl` draws the node materials without WebGPU.
 
 To add a renderer, write a file in `js/renderers` and add it to `js/renderers.js`, that explains what it has to do.
 Only the files in `js/renderers` can use an engine: the rest of the editor does not know which one is running.
-To add a target, write a file in `src/targets` of ez-node-shaderlib. `webgl.js` explains what it needs.
+To add a target, write a file in `src/targets` of ez-node-shaderlib. `glsl.js` explains what it needs.
 
 three.js is in `js/external/three`, version 0.188.0, without changes.
 
@@ -57,7 +76,8 @@ The tests drive the real editor in Chrome, which must be installed:
     npm install
     npm test
 
-Everything is tested with each renderer. To use only one: `npx playwright test --project=three`.
+Everything is tested with each renderer, and the node materials with and without WebGPU. To use only one: `npx playwright test --project=nodes`.
+`tests/materials.spec.mjs` uses the exported materials in a scene without the editor.
 They check that every graph in `graphs` still generates the same shader, that every node in the palette compiles, and that building a graph by hand works.
 If you change the generated code on purpose, run `npx playwright test --update-snapshots` and review the changes in `tests/snapshots`.
 Known bugs are tests marked with `test.fail`: they start failing once the bug is fixed, and then the mark can be removed.

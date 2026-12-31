@@ -24,7 +24,12 @@
 
     <!-- three.js is only downloaded when it is the renderer, see js/renderers.js -->
     <script type="importmap">
-    { "imports": { "three": "./js/external/three/three.module.js", "three/addons/": "./js/external/three/" } }
+    { "imports": {
+        "three": "./js/external/three/three.module.js",
+        "three/webgpu": "./js/external/three/three.webgpu.js",
+        "three/tsl": "./js/external/three/three.tsl.js",
+        "three/addons/": "./js/external/three/"
+    } }
     </script>
 
     <script type="text/javascript" src="js/external/litegraph.js"></script>

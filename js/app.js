@@ -43,7 +43,6 @@ vik.app = (function () {
         light_dir_x: 1.0,
         light_dir_y: 1.0,
         light_dir_z: 1.0,
-        light_mode:"phong",
         alpha_threshold:0.5,
         environment_name: "default"
     };
@@ -59,7 +58,7 @@ vik.app = (function () {
         loadListeners();
 
         var params = new URLSearchParams(document.location.search);
-        module.setRenderer(known(params.get("renderer"), vik.renderers) || readChoice("renderer", vik.renderers) || "ez").then(function () {
+        module.setRenderer(known(params.get("renderer"), vik.renderers) || readChoice("export", vik.renderers) || "three-nodes").then(function () {
             module.changeGraph(params.get("graph") || "lee.json");
         });
     }
@@ -109,21 +108,37 @@ vik.app = (function () {
             vik.textures.setRenderer(renderer);
             graph.shader_target = EZShaderLib.targets[vik.renderers[id].target];
             vik.ui.setSelected("renderer", id);
+            updateMaterialMenu();
             module.compile(true, true);
         }).catch(function (err) {
             console.error(err);
             if (request != renderer_request)
                 return;
             vik.ui.setSelected("renderer", renderer_id);
-            if (!renderer && id != "ez") // a preview is always needed
-                return module.setRenderer("ez");
+            var fallback = vik.renderers[id].fallback;
+            if (!renderer && fallback) // a preview is always needed
+                return module.setRenderer(fallback);
             w2alert(vik.renderers[id].label + " could not start: " + (err.message || err));
         });
     }
 
     module.chooseRenderer = function (id) {
-        saveChoice("renderer", id);
+        saveChoice("export", id);
         return module.setRenderer(id);
+    }
+
+    // The material of the graph, only the node materials have it
+    module.chooseMaterial = function (id) {
+        graph.material = id;
+        module.compile(true, true);
+    }
+
+    function updateMaterialMenu() {
+        var target = EZShaderLib.targets["three-nodes"];
+        if (!target.materials[graph.material]) // from a file with something else
+            graph.material = target.default_material;
+        vik.ui.setSelected("material", graph.material);
+        vik.ui.setVisible("material", graph.shader_target === target);
     }
 
     function loadContent() {
@@ -156,21 +171,31 @@ vik.app = (function () {
     function addEnvironmentGlobals(shader) {
 
         shader.globals["light_dir"] = {name:"u_light_dir", value: module.scene_properties , getValue:function(){return [this.value.light_dir_x,this.value.light_dir_y,this.value.light_dir_z]}};
-        shader.globals["light_color"] = {name:"u_light_color", value: module.scene_properties , getValue:function(){return LiteGraph.hexToColor(this.value["color"], true)}};
+        shader.globals["light_color"] = {name:"u_light_color", is_color: true, value: module.scene_properties , getValue:function(){return LiteGraph.hexToColor(this.value["color"], true)}};
         shader.globals["alpha_threshold"] = {name:"u_alpha_threshold", value: module.scene_properties , getValue:function(){return this.value.alpha_threshold}};
     }
 
     module.compile = function (force_compile, draw) {
         if (renderer && (live_update || force_compile)) {
 
-            graph.runStep(1);
+            var error = null;
+            graph.shader_output = null;
+            try {
+                graph.runStep(1);
+            } catch (err) { // the target refuses to write something in the graph
+                error = err.message || String(err);
+            }
 
             var shader = graph.shader_output;
             if (shader)
                 addEnvironmentGlobals(shader);
             module.material_error = renderer.setMaterial(shader);
+            if (error) {
+                module.material_error = error;
+                console.error(error);
+            }
             if (shader && module.material_error) {
-                console.log("vertex:\n" + shader.vertex_code + "\nfragment:\n" + shader.fragment_code);
+                console.log(shader.material_code || "vertex:\n" + shader.vertex_code + "\nfragment:\n" + shader.fragment_code);
                 console.error(module.material_error);
             }
             updateCode();
@@ -191,16 +216,17 @@ vik.app = (function () {
         var code_div = $("#code");
         code_div.height(code_div.parent().parent().height() - 30);
         var label = " (" + graph.shader_target.label + ")";
-        code_div[0].innerHTML = '<div class="dg"><ul>' +
-            '<li class="code-title">Vertex Code' + label + '</li>' +
-            '<pre><code class="glsl" id="vertex_code"></code></pre>' +
-            '<li class="code-title">Fragment Code' + label + '</li>' +
-            '<pre><code class="glsl" id="fragment_code"></code></pre>' +
-            '</ul></div>';
-        document.getElementById("vertex_code").textContent = shader.vertex_code;
-        document.getElementById("fragment_code").textContent = shader.fragment_code;
-        hljs.highlightBlock(document.getElementById("vertex_code"));
-        hljs.highlightBlock(document.getElementById("fragment_code"));
+        var parts = shader.material_code ? [["Material Code", "material_code", "javascript"]]
+            : [["Vertex Code", "vertex_code", "glsl"], ["Fragment Code", "fragment_code", "glsl"]];
+        code_div[0].innerHTML = '<div class="dg"><ul>' + parts.map(function (part) {
+            return '<li class="code-title">' + part[0] + label + '</li>' +
+                '<pre><code class="' + part[2] + '" id="' + part[1] + '"></code></pre>';
+        }).join("") + '</ul></div>';
+        parts.forEach(function (part) {
+            var element = document.getElementById(part[1]);
+            element.textContent = shader[part[1]];
+            hljs.highlightBlock(element);
+        });
     }
 
     module.resize = function () {
@@ -251,6 +277,7 @@ vik.app = (function () {
                 var obj = JSON.parse(data);
                 graph.configure(obj);
                 view.mesh = obj.mesh || view.mesh;
+                updateMaterialMenu();
                 vik.ui.reset();
                 if (!live_update) module.compile(true, true);
             }
@@ -265,6 +292,7 @@ vik.app = (function () {
 
         }
         function onComplete(data) {
+            updateMaterialMenu();
             vik.ui.reset(graph._nodes);
             if (!live_update) module.compile(true, true); // a graph just opened is always shown
         }
@@ -342,6 +370,10 @@ vik.app = (function () {
 
         document.getElementById("renderer_select").addEventListener("change", function () {
             module.chooseRenderer(this.value);
+        });
+
+        document.getElementById("material_select").addEventListener("change", function () {
+            module.chooseMaterial(this.value);
         });
 
         var live_update_el = document.getElementById("live_update");

@@ -236,7 +236,8 @@ body #layout div.w2ui-panel div.w2ui-panel .left_rotated_tab {
     -o-transform-origin: 25% 0%;
     transform-origin: 25% 0%;
     margin: 50px 0px 105px -8px;
-    width: 125px;
+    width: 106px;
+    font-size: 12px;
     padding: 0;
     background: #222;
 }
@@ -320,6 +321,11 @@ body #layout .dg .selector {
     border: 1px solid #555;
     font: inherit;
     font-size: 14px;
+}
+
+#renderer_select {
+    width: 106px;
+    font-size: 12px;
 }
 
 .top-button i {
