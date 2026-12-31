@@ -43,7 +43,7 @@ To save a library change, check out its main branch inside its `libs` folder, co
 
 Updating litegraph.js
 -----
-What the editor needs to change in it is in `src/litegraph/shader_graph.js` of ez-node-shaderlib. To get the latest version, inside `libs/litegraph.js`:
+The graph, the canvas and the nodes of the editor inherit from its classes, they are in `src/litegraph` of ez-node-shaderlib. To get the latest version, inside `libs/litegraph.js`:
 
     git fetch https://github.com/jagenjo/litegraph.js.git master
     git checkout FETCH_HEAD
