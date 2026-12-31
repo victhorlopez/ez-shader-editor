@@ -25,6 +25,17 @@ New source files must be added to the list in `build.mjs`.
 
 To save a library change, check out `master` inside its `libs` folder, commit and push there first, then commit the updated `libs` entry and bundles here.
 
+Testing
+-----
+The tests drive the real editor in Chrome, which must be installed:
+
+    npm install
+    npm test
+
+They check that every graph in `graphs` still generates the same shader, that every node in the palette compiles, and that building a graph by hand works.
+If you change the generated code on purpose, run `npx playwright test --update-snapshots` and review the changes in `tests/snapshots`.
+Known bugs are tests marked with `test.fail`: they start failing once the bug is fixed, and then the mark can be removed.
+
 Other libraries
 -----
 The project includes some other libraries to fulfill other requirements

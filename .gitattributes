@@ -1,0 +1,2 @@
+# Generated shaders are compared byte by byte.
+tests/snapshots/* text eol=lf
