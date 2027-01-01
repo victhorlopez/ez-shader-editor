@@ -3,6 +3,7 @@ test-results/
 playwright-report/
 
 # Made by npm run build. The other files of the external folders are not.
+/graphs/catalog/catalog.json
 /js/editor.bundle.js
 /css/editor.css
 /css/external/litegraph.css

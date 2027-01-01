@@ -137,7 +137,7 @@ export async function exportFile(page, choices = {}) {
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect(page.locator('#export_download')).toBeEnabled({ timeout: 15000 });
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export_download').click()]);
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.locator('#w2ui-popup').getByRole('button', { name: 'Close', exact: true }).click(); // a notice can have another one
     await expect(page.locator('#w2ui-popup')).toHaveCount(0);
     return { name: download.suggestedFilename(), data: fs.readFileSync(await download.path()) };
 }

@@ -5,7 +5,7 @@
  * run(input, editor) returns what the agent gets, as JSON. It can also have `images`, [{title, canvas}], that are taken out of the
  * answer: they are shown to the person, and an agent that can receive images gets them.
  */
-import { loadGraph, loadGraphFile, loadList } from '../editor/assets.js';
+import { loadExamples, loadGraph, loadGraphFile } from '../editor/assets.js';
 import { describeType, getOutputName, getTypes, isValue } from '../editor/catalog.js';
 import { readContent } from '../editor/format.js';
 import { LiteGraph, ShaderGraph } from '../editor/libraries.js';
@@ -16,7 +16,7 @@ import { ToolError, getNodeName, parseOutput } from './names.js';
 import { describeGraph, getWarnings } from './read.js';
 import { applyChanges, applyScene, findExample, isLinear, loadMaterials } from './write.js';
 
-const MESHES = ['sphere', 'box', 'plane', 'floor', 'pool', 'torus', 'lee', 'suzanne', 'grass'];
+const MESHES = ['sphere', 'shaderball', 'box', 'plane', 'floor', 'pool', 'torus', 'lee', 'suzanne', 'grass'];
 const IMAGE_WIDTH = 512;
 
 // Where the preview is seen from: the meshes are at 0, 0.5, 0. The ones that are flat on the floor are only seen from above
@@ -72,10 +72,8 @@ function getScene(editor) {
 
 const readGroups = (graph) => (graph._groups.length ? { groups: describeGroups(graph, getNodeName) } : {});
 
-const getExamples = async () => (await loadList('graph')).filter(Boolean);
-
 async function needExample(name) {
-    const examples = await getExamples();
+    const examples = await loadExamples();
     const example = findExample(examples, name);
     if (!example) throw new ToolError(`There is no example "${name}". The examples are: ${examples.join(', ')}`);
     return example;
@@ -117,7 +115,7 @@ export const tools = [
         reads: true,
         async run(_, editor) {
             const names = (kind) => (editor.images[kind] || []).map((file) => file.replace(/\.[^.]*$/, ''));
-            return { textures: names('texture'), environments: names('cubemap'), meshes: MESHES, examples: await getExamples() };
+            return { textures: names('texture'), environments: names('cubemap'), meshes: MESHES, examples: await loadExamples() };
         },
     },
     {
@@ -178,7 +176,7 @@ export const tools = [
         description: 'Changes the kind of material, the mesh of the preview, the light, the environment and how it is blended. Only what is given is changed.',
         input: object({
             material: { type: 'string', enum: ['standard', 'physical', 'subsurface', 'phong', 'lambert', 'toon', 'basic'], description: 'standard is the normal one, physical also has clearcoat, transmission, sheen and iridescence, and subsurface is physical with light that goes through it' },
-            mesh: { type: 'string', enum: MESHES, description: 'sphere is good for most materials, plane and box to see a pattern, pool for water' },
+            mesh: { type: 'string', enum: MESHES, description: 'sphere is good for most materials, shaderball to see them in curves and edges, plane and box to see a pattern, pool for water' },
             light_color: text('like "#ffffff"'),
             light_direction: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'from the object to the light, each number from -1 to 1' },
             environment: text('one of the environments of list_assets, it is what the material reflects'),

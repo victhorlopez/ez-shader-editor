@@ -2,6 +2,8 @@
 // The ones that are ours are built first, each one with its own build.mjs.
 // Then builds the editor, from src/ to js/editor.bundle.js and css/editor.css, with the options of vite.config.mjs.
 //
+// It also makes graphs/catalog/catalog.json, see catalog.mjs.
+//
 // None of these files is in git: run it with npm run build after cloning, pulling or changing something.
 // It needs: npm install
 // If libs/ is empty, run: git submodule update --init
@@ -10,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { readCatalog } from './catalog.mjs';
 
 const editorDir = path.dirname(fileURLToPath(import.meta.url));
 const libsDir = path.join(editorDir, 'libs');
@@ -83,6 +86,13 @@ for (const { repo, files } of libraries) {
     for (const [file, target] of Object.entries(files)) copy(path.join(libsDir, repo, file), target);
 }
 for (const [file, target] of Object.entries(threeFiles)) copy(path.join(threeDir, file), target);
+
+try {
+    fs.writeFileSync(path.join(editorDir, 'graphs', 'catalog', 'catalog.json'), JSON.stringify(readCatalog()));
+} catch (error) {
+    fail(error.message);
+}
+console.log('built   graphs/catalog/catalog.json');
 
 const { build } = await import('vite').catch(() => fail('vite is missing. Run: npm install'));
 await build({ root: editorDir, configFile: path.join(editorDir, 'vite.config.mjs'), logLevel: 'warn' });

@@ -43,7 +43,7 @@
  *   writeUpdate(shader)                     lines for each frame, that use `material`, `time` and `delta`
  *   createGlb(shader, view, {size})         promise of {blob, images, notes}, see three-glb.js
  *
- * All of them have the meshes sphere, box, plane, floor, torus, lee, suzanne, grass and pool. The camera is moved with the mouse.
+ * All of them have the meshes sphere, shaderball, box, plane, floor, torus, lee, suzanne, grass and pool. The camera is moved with the mouse.
  */
 
 // They are not in the bundle: the page loads them when they are needed, with the import map of index.html.

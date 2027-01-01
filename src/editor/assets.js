@@ -1,4 +1,4 @@
-// The files that come with the editor. Each folder has their names in a list.txt.
+// The files that come with the editor. The folders of images have their names in a list.txt, and the graphs in catalog/catalog.json.
 export const paths = {
     texture: 'assets/textures/texture/',
     cubemap: 'assets/textures/cubemap/',
@@ -11,9 +11,18 @@ export async function loadList(kind) {
     return (await response.text()).split(/\r?\n/);
 }
 
+// The examples, with what the pickers need to classify them: see catalog.mjs
+export async function loadCatalog() {
+    const response = await fetch(`${paths.graph}catalog/catalog.json`);
+    if (!response.ok) throw new Error(`${paths.graph}catalog/catalog.json: ${response.status}`);
+    return response.json();
+}
+
+export const loadExamples = async () => (await loadCatalog()).map(({ name }) => name);
+
 // The content of one of the examples. Only the ones of the list: the name can come from a file of someone else
 export async function loadGraph(name) {
-    if (!(await loadList('graph')).includes(name)) throw new Error(`${name} is not one of the examples`);
+    if (!(await loadExamples()).includes(name)) throw new Error(`${name} is not one of the examples`);
     return loadGraphFile(`${name.toLowerCase()}.json`);
 }
 

@@ -64,6 +64,17 @@ test('a material is made in one step', async ({ editor, page }) => {
     expect(await page.evaluate(() => vik.app.history.can_undo)).toBe(false);
 });
 
+test('a node can have the name of its type', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const changes = [
+        { do: 'add', name: 'Color', type: 'constants/Color', properties: { color: '#ff8800' } },
+        { do: 'connect', from: 'Color', to: 'Output.albedo' },
+    ];
+    expect(await run(page, 'edit_graph', { changes })).toEqual({ done: true, compiles: true, warnings: [] });
+    expect((await run(page, 'edit_graph', { changes: changes.slice(0, 1) })).error).toContain('already');
+    await editor.expectCompiled();
+});
+
 test('if a change is not valid nothing is changed', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await run(page, 'edit_graph', { changes: STONE });

@@ -226,7 +226,15 @@ Then run `npm run build` and `npm test` here.
 
 Examples of the Load menu
 -----
-They are the graphs listed in `graphs/list.txt`. When you add or change one, make its image again (needs `npm install` and Chrome):
+They are the graphs listed in `graphs/catalog/list.json`. Each one has:
+
+ * `kind`: `material`, or `demo` if it is more a scene than a material, like `Grass`. Demos are hidden when choosing the graph of a `Material` node, until "Show demos" is checked.
+ * `category`: only one, from the list in `catalog.mjs`. They are the buttons of the menu, and the ones without examples are not shown.
+ * `tags`: any other words to find it with the search.
+
+Do not write there what the graph already says: its type (Physical, Standard...) and if it is animated, transparent, displaced... `npm run build` reads that from the graph and writes everything in `graphs/catalog/catalog.json`, so build again after changing an example.
+
+When you add or change one, make its image again (needs `npm install` and Chrome):
 
     npm run thumbnails -- lava
 
@@ -263,5 +271,6 @@ The assets for the project all are extracted from the following links.
 * http://graphics.cs.williams.edu/data/meshes.xml
 * https://forums.epicgames.com/threads/506748-My-skies-and-and-cliff-textures-(large-images
 * http://www.humus.name/index.php?page=Textures
+* https://github.com/AcademySoftwareFoundation/MaterialX/tree/main/resources/Geometry (the shader ball)
 * http://irrlicht.sourceforge.net/forum//viewtopic.php?t=21057
 * http://unigine.com/articles/130605-procedural-content-generation/

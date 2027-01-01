@@ -1,6 +1,6 @@
 // Makes the images of the Load menu, graphs/thumbs/*.jpg, with the editor itself.
 //
-//   npm run thumbnails                 all the graphs of graphs/list.txt
+//   npm run thumbnails                 all the graphs of graphs/catalog/list.json
 //   npm run thumbnails -- lava water   only these ones
 //
 // Run it when an example is added or changes.
@@ -16,11 +16,11 @@ const origin = `http://127.0.0.1:${port}`;
 const graphs = new URL('graphs/', import.meta.url);
 const thumbs = new URL('thumbs/', graphs);
 
-const listed = fs.readFileSync(new URL('list.txt', graphs), 'utf8').split(/\r?\n/).filter(Boolean).map((name) => name.toLowerCase());
+const listed = JSON.parse(fs.readFileSync(new URL('catalog/list.json', graphs), 'utf8')).map(({ name }) => name.toLowerCase());
 const asked = process.argv.slice(2).map((name) => name.toLowerCase());
 const unknown = asked.filter((name) => !listed.includes(name));
 if (unknown.length) {
-    console.error(`thumbnails: not in graphs/list.txt: ${unknown.join(', ')}`);
+    console.error(`thumbnails: not in graphs/catalog/list.json: ${unknown.join(', ')}`);
     process.exit(1);
 }
 

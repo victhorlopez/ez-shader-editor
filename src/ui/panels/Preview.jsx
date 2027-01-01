@@ -2,6 +2,7 @@ import { useEditor } from '../useEditor.js';
 
 const meshes = [
     ['sphere', 'fa-globe', 'Sphere'],
+    ['shaderball', 'fa-dot-circle-o', 'Shader ball'],
     ['box', 'fa-cube', 'Cube'],
     ['plane', 'fa-square-o', 'Plane'],
     ['floor', 'fa-minus', 'Floor'],

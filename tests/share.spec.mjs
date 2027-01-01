@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { test, expect } from './editor.mjs';
 
-const listed = fs.readFileSync(new URL('../graphs/list.txt', import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean).map((name) => `${name.toLowerCase()}.json`);
+const listed = JSON.parse(fs.readFileSync(new URL('../graphs/catalog/list.json', import.meta.url), 'utf8')).map(({ name }) => `${name.toLowerCase()}.json`);
 const empty = JSON.parse(fs.readFileSync(new URL('../graphs/empty_graph.json', import.meta.url), 'utf8'));
 const pack = (content) => zlib.deflateRawSync(typeof content === 'string' ? content : JSON.stringify(content)).toString('base64url');
 const unpack = (url) => JSON.parse(zlib.inflateRawSync(Buffer.from(url.split('#graph=')[1], 'base64url')));
@@ -130,7 +130,7 @@ test('the addresses inside a link are never used', async ({ editor, page }) => {
     const material = withImage({ name: 'inside', texture_url: outside });
     const graph = withImage({ name: 'lava', texture_url: outside });
     graph.nodes.push({ id: 3, type: 'texture/TextureSample', pos: [100, 300], properties: { name: 'mine', texture_url: outside } },
-        { id: 4, type: 'texture/TextureSampleCube', pos: [100, 500], properties: { name: '../../secret', texture_url: '/graphs/list.txt' } },
+        { id: 4, type: 'texture/TextureSampleCube', pos: [100, 500], properties: { name: '../../secret', texture_url: '/graphs/catalog/list.json' } },
         { id: 5, type: 'materials/Material', pos: [100, 700], properties: { material: 'M', images: { 'color texture': { name: 'value', texture_url: outside } } } });
     graph.materials = { M: { source: '', graph: material } };
     expect(await open(page, pack(graph))).toBe(true);
@@ -139,7 +139,7 @@ test('the addresses inside a link are never used', async ({ editor, page }) => {
     expect(await page.evaluate(() => vik.app.missing_images.toSorted())).toEqual(['../../secret', 'inside', 'mine', 'value']);
     await editor.apply();
     await page.waitForTimeout(500);
-    expect(asked.filter((url) => url.includes('example.com') || url.includes('list.txt'))).toEqual([]);
+    expect(asked.filter((url) => url.includes('example.com') || url.includes('list.json'))).toEqual([]);
     expect(asked.filter((url) => url.endsWith('/lava.jpg'))).toHaveLength(1);
 
     await page.locator('#missing_images button[title="Close"]').click();
