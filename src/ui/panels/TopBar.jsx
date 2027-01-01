@@ -4,7 +4,7 @@ import { useCommands } from '../useCommands.js';
 import { useEditor } from '../useEditor.js';
 
 const box = `float-left box-border cursor-pointer border border-t-0 border-[#111] border-l-button bg-linear-to-b text-center font-bar text-[16px] font-bold leading-[normal]`;
-const item = `${box} w-[96px] max-[1200px]:w-[84px] max-[1200px]:text-[14px]`; // all of them fit in 1040 pixels
+const item = `${box} w-[96px] max-[1300px]:w-[84px] max-[1300px]:text-[14px] max-[1140px]:w-[77px] max-[1140px]:text-[13px]`; // all of them fit in 1040 pixels
 const idle = 'from-back to-panel text-text hover:from-[#3a3a3a] hover:to-[#4f4f4f] hover:text-bright';
 const pressed = 'from-[#3a3a3a] to-[#4f4f4f] text-bright';
 

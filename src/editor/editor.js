@@ -38,7 +38,7 @@ import { Textures } from './textures.js';
  *   previews    previews.js    the images inside of the nodes
  *   textures    textures.js    the images that the graph uses
  *   document    document.js    all that is saved, to write it and to read it
- *   files       files.js       open and save: files, links, the last visit and the copies
+ *   files       files.js       open and save: files, links, the browser, the last visit and the copies
  *   history     history.js     undo and redo
  */
 export class Editor {

@@ -4,12 +4,17 @@ import { Autosave } from './autosave.js';
 import { Copies } from './copies.js';
 import { createExport, describeFormats } from './export/index.js';
 import { unpackModel } from './model.js';
+import { readSaved, writeSaved } from './saved.js';
 import { clearLink, createLink, pack, unpack } from './share.js';
+
+const IMAGE_WIDTH = 280; // of the graphs that are saved in the browser
 
 export class Files {
     missing_images = []; // names of the ones that were not in the link of the graph
     left_out = []; // names of the post-processes that a file from before had, and now there is only one
     saved_content = null; // the graph of the last visit, until the person says what to do with it
+    saved_name = null; // of the graph that is open, if it is one of saved.js
+    is_just_saved = false; // until the person closes the message
     request = 0; // changes when another graph is asked
     #document;
     #preview;
@@ -84,6 +89,7 @@ export class Files {
             if (!data) return false;
             this.left_out = this.#document.setContent(data, { keeps_places, keeps_material, only });
             this.missing_images = [];
+            this.saved_name = null;
             if (!keeps_address) clearLink();
             this.#options.onChange();
             if (data.model && only !== 'postprocess') await this.#preview.addModel('The model of the graph', () => unpackModel(data.model));
@@ -102,6 +108,30 @@ export class Files {
 
     forgetMissing() {
         this.missing_images = [];
+        this.#options.onChange();
+    }
+
+    // ---- The graphs that the person saved in the browser, see saved.js
+
+    // Throws an error, to show to the person, if it is not possible
+    saveInBrowser(name) {
+        const image = this.#preview.renderer ? this.#preview.capture(IMAGE_WIDTH, true).toDataURL('image/jpeg', 0.8) : null;
+        writeSaved(name, this.#document.getContent(), image);
+        this.saved_name = name;
+        this.is_just_saved = true;
+        this.#options.onChange();
+    }
+
+    // `only` is as in openFile
+    async openSaved(name, only) {
+        ++this.request;
+        const is_open = await this.open(name, () => readSaved(name), { keeps_places: true, only });
+        if (is_open && !only) this.saved_name = name; // with only a part of it, it is another graph
+        return is_open;
+    }
+
+    forgetJustSaved() {
+        this.is_just_saved = false;
         this.#options.onChange();
     }
 

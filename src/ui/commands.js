@@ -28,6 +28,7 @@ const pickMesh = ({ editor, popups }) =>
 const list = [
     // ---- The graph
     { id: 'load_graph', label: 'Load', icon: 'fa-upload', run: ({ popups }) => popups.open('graph') },
+    { id: 'save_graph', label: 'Save', icon: 'fa-floppy-o', title: 'Save in the browser (Ctrl+S)', keys: ['ctrl+s'], run: ({ popups }) => popups.open('save') },
     {
         id: 'download_code', label: 'Download', icon: 'fa-download',
         // its link saves the file, that is written when it is clicked
@@ -123,7 +124,7 @@ const list = [
 ];
 
 // Where the buttons are, in order
-export const top_bar = ['load_graph', 'download_code', 'export_code', 'share', 'use_agent', 'live_update', 'apply', 'node_previews', 'clean_graph',
+export const top_bar = ['load_graph', 'save_graph', 'download_code', 'export_code', 'share', 'use_agent', 'live_update', 'apply', 'node_previews', 'clean_graph',
     'change_layout', 'about', 'contact'];
 export const graph_tools = ['undo', 'redo', 'zoom_fit', 'arrange', 'all_links', 'find_node'];
 export const touch_tools = ['select_nodes', 'copy_nodes', 'paste_nodes', 'clone_nodes', 'delete_nodes'];
