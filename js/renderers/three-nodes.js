@@ -2,7 +2,6 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { ThreePreview, getFaces } from './three-common.js';
-import { numbers, writeMain } from './three-scene.js';
 
 const target = EZShaderLib.targets['three-nodes'];
 
@@ -137,34 +136,46 @@ class ThreeNodesRenderer extends ThreePreview {
         return getMirroredFaces(image);
     }
 
-    writeScene(shader, view, options) {
-        const { has_environment, material_file } = options;
-        const has_textures = shader.samplers.length > 0;
-        const scene = this.describeScene(shader, view, options);
-        const urls = [...(has_textures ? ['urls'] : []), ...(has_environment ? ['environment_urls'] : [])];
-        const [x, y, z] = EZShaderLib.getGlobalValue(shader.globals.light_dir);
-        const color = EZShaderLib.getGlobalValue(shader.globals.light_color).slice(0, 3);
-        return writeMain({
-            ...scene,
+    writeStage(shader, view, options) {
+        const light_dir = EZShaderLib.getGlobalValue(shader.globals.light_dir);
+        const color = EZShaderLib.getGlobalValue(shader.globals.light_color).slice(0, 3).map((value) => Math.round(value * 10000) / 10000);
+        return this.writeStageModule({
+            shader, view,
             three: 'three/webgpu',
-            imports: [...scene.imports, `import { createMaterial${has_textures ? ', loadTextures' : ''} } from './${material_file}';`,
-                ...(urls.length ? [`import { ${urls.join(', ')} } from './textures.js';`] : [])],
-            renderer: ['const renderer = new THREE.WebGPURenderer({ antialias: true }); // it uses WebGL 2 if there is no WebGPU', 'await renderer.init();'],
-            setup: [
-                `const light = new THREE.DirectionalLight(new THREE.Color().setRGB(${numbers(color)}, THREE.SRGBColorSpace), Math.PI);`,
-                `light.position.set(${numbers([x, y + this.main.position.y, z])});`,
-                `light.target.position.set(${numbers(this.main.position)});`,
-                `scene.add(light, light.target, new THREE.AmbientLight(0xffffff, ${numbers([AMBIENT])}));`,
-                ...(has_environment ? [
-                    '',
-                    'const environment = await new THREE.CubeTextureLoader().loadAsync(environment_urls);',
-                    'scene.environment = environment;',
-                    ...(view.show_skybox ? ['scene.background = environment;'] : []),
-                ] : []),
+            renderer: ['const renderer = new THREE.WebGPURenderer(options); // it uses WebGL 2 if there is no WebGPU', 'await renderer.init();'],
+            lights: [
+                `const light = new THREE.DirectionalLight(new THREE.Color().setRGB(${color.join(', ')}, THREE.SRGBColorSpace), Math.PI);`,
+                `light.position.set(${light_dir.join(', ')}).add(new THREE.Vector3(...view.mesh));`,
+                'light.target.position.set(...view.mesh);',
+                `group.add(light, light.target, new THREE.AmbientLight(0xffffff, ${AMBIENT.toFixed(4)}));`,
             ],
-            material: has_textures ? 'createMaterial(await loadTextures(urls))' : 'createMaterial()',
-            update: [],
+            environment: options.has_environment ? [
+                'const environment = await new THREE.CubeTextureLoader().loadAsync(environment_urls);',
+                'scene.environment = environment;',
+                ...(view.show_skybox ? ['scene.background = environment;'] : []),
+            ] : null,
+            mesh_url: options.mesh_url,
         });
+    }
+
+    // three.js gives the time to the node materials
+    writeUpdate() {
+        return [];
+    }
+
+    async createGlb(shader, view, options) {
+        const { createGlb } = await import('./three-glb.js');
+        await Promise.all(this.loading_meshes);
+        const geometry = this.geometries[view.mesh];
+        if (!geometry) throw new Error('The mesh could not be loaded');
+        const material = this.createMaterial(shader);
+        this.updateGlobals(material, shader);
+        try {
+            return await createGlb({ renderer: this.renderer, camera: this.camera, position: this.main.position, geometry, material, shader,
+                settings: this.settings, ...options });
+        } finally {
+            material.dispose();
+        }
     }
 
     drawPreview(material, shader, side) {

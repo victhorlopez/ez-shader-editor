@@ -2,7 +2,7 @@ import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphMaterial, LGraphTexture
 import { loadGraph, loadGraphFile, loadList, paths } from './assets.js';
 import { Autosave } from './autosave.js';
 import { Copies } from './copies.js';
-import { createExport } from './export.js';
+import { createExport, describeFormats } from './export/index.js';
 import { FORMAT, readContent, readValues } from './format.js';
 import { History } from './history.js';
 import { known, readChoice, saveChoice } from './preferences.js';
@@ -663,12 +663,12 @@ export class Editor {
         return result && { name: result.file.name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(result.file.content)}` };
     }
 
-    // If Export can give more than the file of the shader
-    get can_export_scene() {
-        return !!this.#renderer?.writeScene;
+    // What can be exported with this renderer, see export/index.js
+    getExportFormats() {
+        return this.#renderer ? describeFormats(this.#renderer) : [];
     }
 
-    // What Export gives, see export.js. null if there is no shader
+    // What Export gives. null if there is no shader
     async createExport(options) {
         await this.settle();
         const result = this.#writeShader();

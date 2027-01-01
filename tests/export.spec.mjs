@@ -2,6 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { build } from 'vite';
+import react from '@vitejs/plugin-react';
 import { test, expect, exportFile } from './editor.mjs';
 
 test.beforeEach(({ renderer }) => test.skip(renderer === 'ez'));
@@ -78,26 +80,30 @@ async function takePreview(page) {
     return { size: result.size, image: Buffer.from(result.data, 'base64') };
 }
 
-const all = { scope: 'scene', images: true, environment: true, controls: true, vite: false, single: false };
+// Instead of Time, because the two pictures are not taken at the same time
+function stopTime(page) {
+    return page.evaluate(() => {
+        for (const time of testGraph.findNodesByType('constants/Time')) {
+            const still = LiteGraph.createNode('constants/Number');
+            still.properties.value = 2;
+            testGraph.add(still);
+            for (const id of [...(time.outputs[0].links || [])]) {
+                const { target_id, target_slot } = testGraph.links[id];
+                still.connect(0, testGraph.getNodeById(target_id), target_slot);
+            }
+            testGraph.remove(time);
+        }
+        vik.app.compile(true, true);
+    });
+}
+
+const all = { format: 'scene', single: false, images: true, vite: false, environment: true, controls: true };
 
 // with images, a cubemap, a mesh made with code, copies of it, and the pool
 for (const graph of ['lee.json', 'reflection.json', 'instancing_grid.json', 'mossy_bricks.json', 'stylized_water.json']) {
     test(`the scene of ${graph} looks like the preview`, async ({ editor, page, context }) => {
         await editor.open(graph);
-        // the two pictures are not taken at the same time, so nothing can move
-        await page.evaluate(() => {
-            for (const time of testGraph.findNodesByType('constants/Time')) {
-                const still = LiteGraph.createNode('constants/Number');
-                still.properties.value = 2;
-                testGraph.add(still);
-                for (const id of [...(time.outputs[0].links || [])]) {
-                    const { target_id, target_slot } = testGraph.links[id];
-                    still.connect(0, testGraph.getNodeById(target_id), target_slot);
-                }
-                testGraph.remove(time);
-            }
-            vik.app.compile(true, true);
-        });
+        await stopTime(page);
         await editor.expectCompiled();
         const preview = await takePreview(page);
         const files = unzip((await exportFile(page, all)).data);
@@ -156,7 +162,7 @@ test('the popup shows the files, and remembers the choices', async ({ editor, pa
     await editor.open('lee.json');
     await page.locator('#export_code').click();
     await expect(page.locator('#export_environment')).toHaveCount(0);
-    await page.locator('#export_scope_scene').check();
+    await page.locator('#export_format_scene').check();
     await page.locator('#export_vite').check();
     const tab = (name) => page.locator('#export_files').getByRole('tab', { name, exact: true });
     await tab('package.json').click();
@@ -169,7 +175,7 @@ test('the popup shows the files, and remembers the choices', async ({ editor, pa
     await expect(page.locator('#export_files').getByRole('tab')).toHaveText(['index.html']);
     await page.reload();
     await page.locator('#export_code').click();
-    await expect(page.locator('#export_scope_scene')).toBeChecked();
+    await expect(page.locator('#export_format_scene')).toBeChecked();
     await expect(page.locator('#export_single')).toBeChecked();
 });
 
@@ -183,4 +189,142 @@ test('the kind can be changed in the popup', async ({ editor, page, renderer }) 
     await page.locator('#export_kind').selectOption(other);
     await expect(page.locator('#export_files')).toContainText(names[other]);
     await expect(page.locator('#renderer_select')).toHaveValue(other);
+});
+
+// Builds an exported npm project, with the packages of this one
+async function buildProject(files, name) {
+    const root = test.info().outputPath(name);
+    for (const [file, data] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+        fs.writeFileSync(path.join(root, file), data);
+    }
+    await build({ root, configFile: false, plugins: [react()], logLevel: 'error', build: { minify: false } });
+    const dist = path.join(root, 'dist');
+    return Object.fromEntries(fs.readdirSync(dist, { recursive: true }).filter((file) => fs.statSync(path.join(dist, file)).isFile())
+        .map((file) => [file.replace(/\\/g, '/'), fs.readFileSync(path.join(dist, file))]));
+}
+
+for (const graph of ['lee.json', 'instancing_grid.json', 'stylized_water.json']) {
+    test(`the React component of ${graph} looks like the preview`, async ({ editor, page, context }) => {
+        await editor.open(graph);
+        await stopTime(page);
+        await editor.expectCompiled();
+        const preview = await takePreview(page);
+        const files = unzip((await exportFile(page, { ...all, format: 'react', vite: true })).data);
+        expect(Object.keys(files)).toEqual(expect.arrayContaining(['GraphMaterial.jsx', 'App.jsx', 'main.jsx', 'package.json', 'vite.config.js']));
+        const scene = await run(context, await buildProject(files, 'react'), preview.size);
+        fs.writeFileSync(test.info().outputPath('preview.png'), preview.image);
+        fs.writeFileSync(test.info().outputPath('scene.png'), scene);
+        expect(await compare(page, [preview.image, scene])).toBeLessThan(2);
+    });
+}
+
+test('the React component alone is only the material', async ({ editor, page }) => {
+    await editor.open('lee.json');
+    const files = unzip((await exportFile(page, { format: 'react', images: true, vite: false })).data);
+    expect(Object.keys(files)).not.toContain('App.jsx');
+    expect(files['textures.js'].toString()).not.toContain('environment_urls');
+    expect((await exportFile(page, { format: 'react', images: true, single: true })).name).toBe('GraphMaterial.jsx');
+});
+
+test('StackBlitz gets a project that is only text', async ({ editor, page, context }) => {
+    await editor.open('lee.json');
+    let body = null;
+    await context.route('https://stackblitz.com/**', (route) => {
+        body = route.request().postDataBuffer().toString();
+        return route.fulfill({ contentType: 'text/html', body: 'ok' });
+    });
+    await page.locator('#export_code').click();
+    await page.locator('#export_format_material').check();
+    await expect(page.locator('#export_stackblitz')).toHaveCount(0);
+    await page.locator('#export_format_scene').check();
+    await expect(page.locator('#export_stackblitz')).toBeEnabled();
+    const [popup] = await Promise.all([context.waitForEvent('page'), page.locator('#export_stackblitz').click()]);
+    await popup.waitForURL('https://stackblitz.com/run');
+    const fields = Object.fromEntries([...body.matchAll(/name="(.+?)"\r\n\r\n([^]*?)\r\n--/g)].map(([, name, value]) => [name, value]));
+    expect(fields['project[template]']).toBe('node');
+    expect(JSON.parse(fields['project[files][package.json]']).dependencies.three).toMatch(/^\^0\.\d+\.0$/);
+    expect(fields['project[files][textures.js]']).toContain('data:image/jpeg;base64,');
+    expect(Object.keys(fields).filter((name) => /\.(jpg|obj)\]$/.test(name))).toEqual([]);
+});
+
+// The .glb is opened in a scene with the same light as the preview
+function openGlb(page, data, { width, height }) {
+    return page.evaluate(async ({ data, width, height }) => {
+        const THREE = await import('three/webgpu');
+        const { GLTFLoader } = await import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js');
+        const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+        const { scene: model } = await new GLTFLoader().parseAsync(bytes.buffer, '');
+        const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: true });
+        await renderer.init();
+        renderer.setSize(width, height);
+        renderer.setClearColor(0x333333);
+        const scene = new THREE.Scene();
+        model.position.y = 0.5;
+        const light = new THREE.DirectionalLight(0xffffff, Math.PI);
+        light.position.set(1, 1.5, 1);
+        light.target.position.set(0, 0.5, 0);
+        scene.add(model, light, light.target, new THREE.AmbientLight(0xffffff, 0.1039));
+        const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+        camera.position.set(0, 0.5, 2);
+        renderer.render(scene, camera);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        renderer.render(scene, camera);
+        const image = renderer.domElement.toDataURL().split(',')[1];
+        let material;
+        model.traverse((object) => { material ??= object.material; });
+        return { image, type: material.type, maps: Object.keys(material).filter((name) => material[name]?.isTexture) };
+    }, { data: data.toString('base64'), width, height });
+}
+
+test.describe('the .glb', () => {
+    test.beforeEach(({ renderer }) => test.skip(renderer !== 'three-nodes'));
+
+    // a mesh with normal maps, a pattern in the coordinates of a sphere, and the position in the world
+    for (const [graph, mesh, limit] of [['lee.json', null, 4], ['mossy_bricks.json', null, 4], ['mossy_bricks.json', 'sphere', 4], ['material.json', 'torus', 4]]) {
+        test(`${graph} looks like the preview, ${mesh || 'with its mesh'}`, async ({ editor, page }) => {
+            await editor.open(graph);
+            await stopTime(page);
+            await page.evaluate((mesh) => {
+                testGraph.material = 'standard';
+                if (mesh) vik.app.setMesh(mesh);
+                Object.assign(vik.app.view, { show_skybox: false, show_environment: false, show_grid: false });
+                vik.app.scene_properties.light_dir_x = vik.app.scene_properties.light_dir_y = vik.app.scene_properties.light_dir_z = 1;
+                vik.app.scene_properties.color = '#ffffff';
+                vik.app.compile(true, true);
+            }, mesh);
+            await editor.expectCompiled();
+            const preview = await takePreview(page);
+            const { name, data } = await exportFile(page, { format: 'glb', size: '2048' });
+            expect(name).toBe('model.glb');
+            expect(data.toString('latin1', 0, 4)).toBe('glTF');
+            const model = await openGlb(page, data, preview.size);
+            fs.writeFileSync(test.info().outputPath('preview.png'), preview.image);
+            fs.writeFileSync(test.info().outputPath('model.png'), Buffer.from(model.image, 'base64'));
+            const difference = await compare(page, [preview.image, Buffer.from(model.image, 'base64')]);
+            test.info().annotations.push({ type: 'difference', description: String(difference) });
+            expect(difference, model.maps.join()).toBeLessThan(limit);
+        });
+    }
+
+    test('says what it can not have', async ({ editor, page }) => {
+        await editor.open('wobbly_ball.json');
+        await page.locator('#export_code').click();
+        await page.locator('#export_format_glb').check();
+        await expect(page.locator('#export_notes')).toContainText('It does not move');
+        await expect(page.locator('#export_notes')).toContainText('The vertices are not moved');
+        await expect(page.locator('#export_copy')).toBeDisabled();
+        await page.getByRole('button', { name: 'Close', exact: true }).click();
+        await editor.open('stylized_water.json');
+        await page.locator('#export_code').click();
+        await expect(page.locator('#export_error')).toContainText('SceneDepth');
+        await expect(page.locator('#export_download')).toBeDisabled();
+    });
+});
+
+test('the .glb is only for node materials', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three');
+    await editor.open('lee.json');
+    await page.locator('#export_code').click();
+    await expect(page.locator('#export_format_glb')).toBeDisabled();
 });

@@ -126,12 +126,13 @@ class Editor {
 // Chooses what to export, and saves the file. Only the code of the material, without `choices`
 export async function exportFile(page, choices = {}) {
     await page.locator('#export_code').click();
-    const { scope = 'material', ...checks } = { images: false, graph: false, ...choices };
+    const { format = 'material', size, ...checks } = { images: false, graph: false, single: false, ...choices };
     await page.locator('#export_kind').waitFor();
-    if (await page.locator(`#export_scope_${scope}`).count()) await page.locator(`#export_scope_${scope}`).check();
+    await page.locator(`#export_format_${format}`).check();
+    if (size) await page.locator('#export_size').selectOption(size);
     for (const [id, is_on] of Object.entries(checks)) {
         const check = page.locator(`#export_${id}`);
-        if (await check.count()) await check.setChecked(is_on);
+        if (await check.count() && await check.isEnabled()) await check.setChecked(is_on);
     }
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect(page.locator('#export_download')).toBeEnabled({ timeout: 15000 });

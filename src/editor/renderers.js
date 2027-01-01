@@ -32,14 +32,16 @@
  *   getSceneState()                         only if the target reads the scene: changes with the camera and the meshes
  *   disposePreview(material)
  *
- * And these, for Export. Without writeScene it only gives the file of the target:
+ * And these, for Export. Each format of src/editor/export/formats.js says which ones it needs:
  *
  *   getCubeFaces(image)                     six canvases with the faces of a cubemap, as the exported material reads them
  *   texture_loader                          code of loadTextures(urls), if the file of the target does not have it
- *   getMeshFile(name)                       promise of the content of the .obj of a mesh, or of null if the code makes it
- *   writeScene(shader, view, options)       code of main.js. options is {material_file, url, has_environment, has_controls}
- *   writePage({script, has_vite})           code of index.html
- *   writePackage()                          code of package.json
+ *   three_version
+ *   getMesh(view)                           promise of {modules, file}: what makes the mesh, and the content of its .obj or null
+ *   writeStage(shader, view, options)       code of stage.js. options is {mesh_url, has_environment}. It exports view, createRenderer,
+ *                                           loadGeometry, createSurroundings, and addEnvironment with has_environment
+ *   writeUpdate(shader)                     lines for each frame, that use `material`, `time` and `delta`
+ *   createGlb(shader, view, {size})         promise of {blob, images, notes}, see three-glb.js
  *
  * All of them have the meshes sphere, box, plane, floor, torus, lee, suzanne, grass and pool. The camera is moved with the mouse.
  */

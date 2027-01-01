@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@react-three/fiber": "^9.8.2",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.4.0",
     "react": "^19.3.1",

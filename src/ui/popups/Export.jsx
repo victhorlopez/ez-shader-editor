@@ -1,16 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { choices, pack } from '../../editor/export.js';
+import { choices, destinations, formats as all_formats, isUsed } from '../../editor/export/index.js';
 import { hljs } from '../../editor/libraries.js';
 import { readChoice, saveChoice } from '../../editor/preferences.js';
 import { useEditor } from '../useEditor.js';
 import { Popup } from './Popup.jsx';
 
 const MAX_SHOWN = 60000; // characters, a mesh has much more
-const languages = { js: 'javascript', json: 'json', html: 'xml' };
+const languages = { js: 'javascript', jsx: 'javascript', json: 'json', html: 'xml' };
+
+const has_on = { on: 1, off: 1 };
 
 function readOptions() {
-    const options = { scope: readChoice('export_scope', { material: 1, scene: 1 }) || 'material' };
-    for (const { id, is_on } of choices) options[id] = (readChoice(`export_${id}`, { on: 1, off: 1 }) || (is_on ? 'on' : 'off')) === 'on';
+    const options = { format: readChoice('export_format', all_formats) || 'material' };
+    for (const [id, { initial, values }] of Object.entries(choices)) {
+        const saved = readChoice(`export_${id}`, values ? Object.fromEntries(values.map((value) => [value, 1])) : has_on);
+        options[id] = saved === null ? initial : values ? saved : saved === 'on';
+    }
     return options;
 }
 
@@ -39,14 +44,27 @@ function CodeView({ path, text }) {
     return <pre className="m-0"><code id="export_text" ref={code} /></pre>;
 }
 
-function ImageView({ path, blob }) {
+function Picture({ name, blob, className }) {
     const image = useRef(null);
     useEffect(() => {
         const url = URL.createObjectURL(blob);
         image.current.src = url;
         return () => URL.revokeObjectURL(url);
     }, [blob]);
-    return <div className="flex h-full items-center justify-center p-[10px]"><img ref={image} alt={path} className="max-h-full max-w-full" /></div>;
+    return <img ref={image} alt={name} className={className} />;
+}
+
+function ImageView({ path, blob }) {
+    return <div className="flex h-full items-center justify-center p-[10px]"><Picture name={path} blob={blob} className="max-h-full max-w-full" /></div>;
+}
+
+// A file that can't be read, with the images that it has inside
+function ImagesView({ images }) {
+    return <div id="export_images" className="flex flex-wrap gap-[10px] p-[10px]">
+        {images.length ? images.map(({ name, blob }) => <figure key={name} className="m-0 w-[160px]">
+            <Picture name={name} blob={blob} className="w-full border border-line" /><figcaption className="pt-[3px] text-center">{name}</figcaption>
+        </figure>) : 'The material has only numbers, without images'}
+    </div>;
 }
 
 // A file of text that is not code of the editor, like the mesh
@@ -62,6 +80,7 @@ function BlobView({ path, blob }) {
 
 function FileView({ file }) {
     if (!file.blob) return <CodeView {...file} />;
+    if (file.images) return <ImagesView {...file} />;
     return file.blob.type.startsWith('image/') ? <ImageView {...file} /> : <BlobView {...file} />;
 }
 
@@ -73,31 +92,42 @@ function Option({ type, name, id, label, help, checked, disabled, onChange }) {
 }
 
 /**
- * The files of the material, or of a whole scene with it, to look at them, copy them or save them
+ * The files of a format, to look at them, copy them or send them somewhere
  */
 export function Export({ onClosed }) {
     const editor = useEditor();
+    const formats = editor.getExportFormats();
     const [options, setOptions] = useState(readOptions);
-    const [result, setResult] = useState(null); // {files, missing}, or {error}
+    const [result, setResult] = useState(null); // {files, notes}, or {error}
     const [selected, setSelected] = useState(null); // path of the file that is shown
     const [is_writing, setWriting] = useState(true);
     const [is_copied, setCopied] = useState(false);
-    const { code, renderer_id, can_export_scene } = editor;
+    const { code, renderer_id } = editor;
+    // the one that was chosen can be missing in this renderer, and it comes back with the other one
+    const format = formats.find(({ id, is_available }) => is_available && id === options.format) || formats.find(({ is_available }) => is_available);
+
+    async function create(others) {
+        const result = await editor.createExport({ ...options, format: format.id, ...others });
+        if (!result) throw new Error('There is no material');
+        return result;
+    }
+
+    function getError(error) {
+        console.warn(error);
+        return { error: `It could not be exported: ${error.message || error}` };
+    }
 
     // `code` is another one each time that the graph is compiled, also if the kind of material changes
     useEffect(() => {
         let is_current = true;
         setWriting(true);
-        editor.createExport(options).then((result) => result || { error: 'There is no material to export' }, (error) => {
-            console.error(error);
-            return { error: `It could not be exported: ${error.message || error}` };
-        }).then((result) => {
+        create().catch(getError).then((result) => {
             if (!is_current) return;
             setResult(result);
             setWriting(false);
         });
         return () => { is_current = false; };
-    }, [options, code, renderer_id]);
+    }, [options, format?.id, code, renderer_id]);
 
     const files = result?.files || [];
     const file = files.find(({ path }) => path === selected) || files[0];
@@ -108,13 +138,13 @@ export function Export({ onClosed }) {
         setOptions({ ...options, [id]: value });
     }
 
-    async function download() {
-        const { name, blob } = await pack(files, can_export_scene ? options.scope : 'material');
-        const link = document.createElement('a');
-        link.download = name;
-        link.href = URL.createObjectURL(blob);
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    async function send({ send, options }) {
+        try {
+            // the files that are shown, if it does not need other ones
+            await send(() => options ? create(options) : result, format.id);
+        } catch (error) {
+            setResult({ ...result, ...getError(error) });
+        }
     }
 
     async function copy() {
@@ -126,37 +156,43 @@ export function Export({ onClosed }) {
         }
     }
 
-    const shown = choices.filter(({ id, scope }) => can_export_scene ? !scope || scope === options.scope : id === 'graph');
-    const isExcluded = (id) => can_export_scene && choices.some((choice) => options[choice.id] && choice.excludes?.includes(id));
-    const total = files.reduce((sum, file) => sum + getSize(file), 0);
+    const total = formatSize(files.reduce((sum, file) => sum + getSize(file), 0));
+    const details = files.length > 1 ? ` .zip (${files.length} files, ${total})` : files.length ? ` ${files[0].path} (${total})` : '';
+    const places = format ? Object.entries(destinations).filter(([, { accepts }]) => accepts(format)) : [];
 
     return <Popup title="Export" width={960} height={640} can_maximize onClosed={onClosed} footer={(close) => <>
-        <button id="export_download" disabled={is_writing || !files.length} onClick={download}>
-            {files.length > 1 ? `Download .zip (${files.length} files, ${formatSize(total)})` : files.length ? `Download ${files[0].path} (${formatSize(total)})` : 'Download'}
-        </button>
-        {' '}<button id="export_copy" disabled={is_writing || !file || !!file.blob} onClick={copy}>{is_copied ? 'Copied' : 'Copy Code'}</button>
+        {places.map(([id, place]) => <span key={id}><button id={`export_${id}`} title={place.help} disabled={is_writing || !files.length} onClick={() => send(place)}>
+            {place.label}{id === 'download' && details}</button>{' '}</span>)}
+        <button id="export_copy" disabled={is_writing || !file || !!file.blob} onClick={copy}>{is_copied ? 'Copied' : 'Copy Code'}</button>
         {' '}<button onClick={close}>Close</button>
     </>}>
         <div id="export" className="absolute inset-x-0 top-[32px] bottom-[42px] flex">
             <div className="scroll-thin w-[220px] shrink-0 overflow-auto border-r border-[#252c39] p-[10px]">
-                {can_export_scene && <div role="radiogroup" aria-label="What to export" className="mb-[8px] border-b border-line pb-[8px]">
-                    <Option type="radio" name="export_scope" id="export_scope_material" label="Material" help="To use it in your own scene"
-                        checked={options.scope === 'material'} onChange={() => choose('scope', 'material')} />
-                    <Option type="radio" name="export_scope" id="export_scope_scene" label="Scene" help="The whole preview, ready to run: three.js, mesh, lights and camera"
-                        checked={options.scope === 'scene'} onChange={() => choose('scope', 'scene')} />
-                </div>}
                 <label className="mb-[8px] block border-b border-line pb-[10px]">Kind
                     <select id="export_kind" className="mt-[4px] w-full bg-button" value={renderer_id ?? ''} onChange={(event) => editor.chooseRenderer(event.target.value)}>
                         {editor.getRenderers().map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                     </select>
                 </label>
-                {shown.map(({ id, label, help }) => <Option key={id} type="checkbox" id={`export_${id}`} label={label} help={help}
-                    checked={options[id] && !isExcluded(id)} disabled={isExcluded(id)} onChange={() => choose(id, !options[id])} />)}
+                <div role="radiogroup" aria-label="What to export" className="mb-[8px] border-b border-line pb-[8px]">
+                    {formats.map(({ id, label, help, is_available }) => <Option key={id} type="radio" name="export_format" id={`export_format_${id}`} label={label}
+                        help={is_available ? help : 'Not with this kind'} checked={id === format?.id} disabled={!is_available} onChange={() => choose('format', id)} />)}
+                </div>
+                {format?.choices.map(({ id, label, help, values }) => {
+                    const is_used = isUsed(format, id, options);
+                    if (!values) return <Option key={id} type="checkbox" id={`export_${id}`} label={label} help={help}
+                        checked={options[id] && is_used} disabled={!is_used} onChange={() => choose(id, !options[id])} />;
+                    return <label key={id} className="block py-[4px]">{label}
+                        <select id={`export_${id}`} className="mt-[4px] w-full bg-button" value={options[id]} onChange={(event) => choose(id, event.target.value)}>
+                            {values.map((value) => <option key={value}>{value}</option>)}
+                        </select>
+                    </label>;
+                })}
+                {places.filter(([, { help }]) => help).map(([id, { help }]) => <div key={id} className="mt-[8px] border-t border-line pt-[8px] text-[11px] leading-[130%] text-text">{help}</div>)}
             </div>
             <div className="flex min-w-0 grow flex-col">
                 {editor.material_error && <div role="alert" className="bg-[#3a1c1c] px-[8px] py-[5px] text-[11px] text-[#f0b0b0]">The material does not compile, so what is exported will not work</div>}
-                {result?.error && <div role="alert" className="p-[10px]">{result.error}</div>}
-                {result?.missing?.length > 0 && <div id="export_missing" className="bg-title px-[8px] py-[5px] text-[11px] wrap-anywhere">These images could not be included: {result.missing.join(', ')}</div>}
+                {result?.error && <div id="export_error" role="alert" className="p-[10px]">{result.error}</div>}
+                {result?.notes?.length > 0 && <ul id="export_notes" className="m-0 bg-title py-[5px] pr-[8px] pl-[22px] text-[11px] wrap-anywhere">{result.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
                 <div id="export_files" role="tablist" className="scroll-thin flex max-h-[84px] shrink-0 flex-wrap overflow-auto border-b border-[#252c39] bg-button">
                     {files.map(({ path }) => <div key={path} role="tab" tabIndex={0} aria-selected={path === file.path} onClick={() => setSelected(path)}
                         onKeyDown={(event) => { if (event.key === 'Enter') setSelected(path); }}
