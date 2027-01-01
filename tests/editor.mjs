@@ -262,6 +262,6 @@ export const test = base.extend({
         if (renderer !== 'ez' && !editor.changes_renderer) {
             expect(await page.evaluate(() => [typeof GL, typeof EZ, typeof gl])).toEqual(['undefined', 'undefined', 'undefined']);
         }
-        expect(editor.errors.filter((error) => !editor.expected_errors?.test(error)), 'errors reported by the page').toEqual([]);
+        expect(editor.errors, 'errors reported by the page').toEqual([]);
     },
 });

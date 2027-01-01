@@ -175,7 +175,6 @@ test('looking at a graph is not a step, in any of the examples', async ({ editor
         expect(await steps(), graph).toBe(before);
         await expect(page.locator('#w2ui-popup'), `${graph} should open`).toHaveCount(0);
     }
-    editor.errors = editor.errors.filter((error) => !error.startsWith('404: /assets/textures')); // some old examples lost their images
 });
 
 test('undo is the one of the field while it is being written', async ({ editor, page }) => {
@@ -226,13 +225,19 @@ test('a graph without format is opened, and it can not replace what the graph do
 
 test('an old graph with nodes that were removed is opened, also after saving it', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await page.evaluate(() => vik.app.openGraph('terrain.json'));
+    expect(await tryContent(page, { // as they were saved then
+        nodes: [
+            { id: 1, type: 'core/Output', pos: [500, 100], inputs: [{ name: 'albedo', type: 'vec3', link: 1 }], properties: {} },
+            { id: 2, type: 'operations/Mix', pos: [200, 100], inputs: [{ name: 'A', type: 'vec4', link: null }], outputs: [{ name: 'Result', type: 'vec4', links: [1] }], properties: {} },
+        ],
+        links: [[1, 2, 0, 1, 0]],
+    })).toBe(null);
     const count = await page.evaluate(() => testGraph._nodes.length);
     const saved = await page.evaluate(() => JSON.parse(JSON.stringify(vik.app.getContent())));
     expect(saved.missing_nodes).toContain('operations/Mix');
     expect(await tryContent(page, saved)).toBe(null);
     expect(await page.evaluate(() => testGraph._nodes.length)).toBe(count);
-    editor.errors = editor.errors.filter((error) => !error.startsWith('404: /assets/textures'));
+    expect(count).toBe(2);
 });
 
 test('a dropped graph has its light', async ({ editor, page }) => {

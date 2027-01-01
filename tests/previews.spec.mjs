@@ -224,10 +224,7 @@ test('the preview of every palette node compiles', async ({ editor, page }) => {
 
 for (const file of fs.readdirSync('graphs').filter((name) => name.endsWith('.json'))) {
     test(`there is space for the previews: ${file}`, async ({ editor, page }) => {
-        await editor.load(editor.address(file)); // not all of them have a shader, that editor.open waits for
-        await page.waitForFunction(() => window.vik?.app.started);
-        await page.evaluate(() => vik.app.started);
-        editor.expected_errors = /^404: \/assets\/textures/; // some old examples lost their images
+        await editor.open(file);
         const overlaps = await page.evaluate(() => {
             vik.app.draw();
             const boxes = vik.app.graph._nodes.map(({ id, pos, size }) => ({ id, left: pos[0], top: pos[1] - 30, right: pos[0] + size[0], bottom: pos[1] + size[1] }));
