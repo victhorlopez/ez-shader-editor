@@ -487,6 +487,24 @@ test('the mesh and the node of the cut stone have the same sides', async () => {
     expect([...found].sort((a, b) => a - b)).toEqual(sides.map((_, i) => i));
 });
 
+test('the refraction of a Volume is also seen in the editor, where its value can be changed', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three-nodes', 'only node materials have Volume');
+    await editor.open('deep_ice.json');
+    const look = (refraction) => page.evaluate(async (refraction) => {
+        testGraph.findNodesByType('procedural/Volume')[0].properties.Refraction = refraction;
+        vik.app.compiler.compile(true, true);
+        await vik.app.settle();
+        const canvas = await vik.app.capturePreview(64, true);
+        const copy = new OffscreenCanvas(64, 64).getContext('2d');
+        copy.drawImage(canvas, 0, 0, 64, 64);
+        return [...copy.getImageData(0, 0, 64, 64).data];
+    }, refraction);
+    const [straight, again, bent] = [await look(1), await look(1), await look(1.31)];
+    const compare = (a, b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length;
+    expect(compare(straight, again)).toBeLessThan(0.5);
+    expect(compare(straight, bent)).toBeGreaterThan(3);
+});
+
 test('the raw shader says that it has no Volume', async ({ editor, page, renderer }) => {
     test.skip(renderer === 'three-nodes');
     await editor.open('empty_graph.json');

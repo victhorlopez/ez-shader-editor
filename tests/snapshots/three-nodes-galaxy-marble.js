@@ -91,10 +91,10 @@ const leaveSphere = (start, ray) => {
 // Goes through the mesh from the camera, and adds the color of what it finds in each step. Each pixel starts in a different part of the
 // first step: without it the steps are seen as bands. With shadow_steps it also looks at how much there is between each step and the light.
 // xyz: color, w: how much of it is seen
-const marchVolume = (inside, leave, start, steps, strength, shadow_steps, direction, bright, dark, refraction = 1) => Fn(() => {
+const marchVolume = (inside, leave, start, steps, strength, shadow_steps, direction, bright, dark, refraction = null) => Fn(() => {
     const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz;
     const ray = normalize(start.sub(eye)).toVar();
-    if (refraction > 1) ray.assign(refract(ray, normalize(normalLocal), 1 / refraction)); // like inside of glass
+    if (refraction !== null) ray.assign(refract(ray, normalize(normalLocal), div(1.0, refraction))); // like inside of glass. The editor gives it as a node
     const stride = leave(start, ray).div(steps).toVar();
     const grain = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189)).toVar();
     const light_step = normalize(modelWorldMatrixInverse.mul(vec4(direction, 0.0)).xyz).mul(0.3 / Math.max(shadow_steps, 1)).toVar();
@@ -237,7 +237,7 @@ const mul_Dust_power = mul(random_Dust_number, float_Dust_power_inB);
 const mul_Star_shine = mul(oneminus_Star, smoothstep_Star_power);
 const mul_Dust_shine = mul(oneminus_Dust, mul_Dust_power);
 const max_All_stars = max(mul_Star_shine, mul_Dust_shine);
-const volume_Nebula = marchVolume(density_Nebula, leaveSphere, v_local_pos, 64.0, 24.00000, 0.0, vec3(-0.50000, 0.75000, 0.40000), vec4(1.00000, 1.00000, 1.00000, 1.00000).xyz, vec4(0.10228, 0.14436, 0.21590, 1.00000).xyz, 1.50000);
+const volume_Nebula = marchVolume(density_Nebula, leaveSphere, v_local_pos, 64.0, 24.00000, 0.0, vec3(-0.50000, 0.75000, 0.40000), vec4(1.00000, 1.00000, 1.00000, 1.00000).xyz, vec4(0.10228, 0.14436, 0.21590, 1.00000).xyz);
 const oneminus_Seen_behind = sub(1.0, volume_Nebula.w);
 const mul_Gas_light = mul(volume_Nebula.xyz, volume_Nebula.w);
 const mul_Star_light = mul(max_All_stars, oneminus_Seen_behind);

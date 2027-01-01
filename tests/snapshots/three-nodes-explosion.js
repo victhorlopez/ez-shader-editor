@@ -52,10 +52,10 @@ const leaveSphere = (start, ray) => {
 // Goes through the mesh from the camera, and adds the color of what it finds in each step. Each pixel starts in a different part of the
 // first step: without it the steps are seen as bands. With shadow_steps it also looks at how much there is between each step and the light.
 // xyz: color, w: how much of it is seen
-const marchVolume = (inside, leave, start, steps, strength, shadow_steps, direction, bright, dark, refraction = 1) => Fn(() => {
+const marchVolume = (inside, leave, start, steps, strength, shadow_steps, direction, bright, dark, refraction = null) => Fn(() => {
     const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz;
     const ray = normalize(start.sub(eye)).toVar();
-    if (refraction > 1) ray.assign(refract(ray, normalize(normalLocal), 1 / refraction)); // like inside of glass
+    if (refraction !== null) ray.assign(refract(ray, normalize(normalLocal), div(1.0, refraction))); // like inside of glass. The editor gives it as a node
     const stride = leave(start, ray).div(steps).toVar();
     const grain = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189)).toVar();
     const light_step = normalize(modelWorldMatrixInverse.mul(vec4(direction, 0.0)).xyz).mul(0.3 / Math.max(shadow_steps, 1)).toVar();
