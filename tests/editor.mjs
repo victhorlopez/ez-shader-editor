@@ -179,7 +179,8 @@ class Editor {
                 else if (target.input !== undefined) point = node.getConnectionPos(true, target.input);
                 else point = [node.pos[0] + node.size[0] / 2, node.pos[1] - 8];
             }
-            return canvas.convertCanvasToOffset(point);
+            const { scale, offset } = canvas.ds;
+            return [(point[0] + offset[0]) * scale, (point[1] + offset[1]) * scale];
         }, target);
         const box = await this.page.locator('canvas#graph').boundingBox();
         return { x: box.x + offset[0], y: box.y + offset[1] };

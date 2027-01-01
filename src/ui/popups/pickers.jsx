@@ -54,6 +54,7 @@ const field = 'rounded-[3px] border border-line bg-back px-[8px] text-light outl
  *   onFile          when the person wants one of their files, without it there is no button for that
  */
 export function GraphPicker({ title, only_materials, onPick, onLink, onFile, onClosed }) {
+    const { uses_touch } = useEditor();
     const [catalog, setCatalog] = useState([]);
     const [text, setText] = useState('');
     const [category, setCategory] = useState(''); // all of them
@@ -78,7 +79,7 @@ export function GraphPicker({ title, only_materials, onPick, onLink, onFile, onC
             </form>}
             <div id="graph_filters" className="flex shrink-0 flex-col gap-[8px] px-[10px]">
                 <div className="flex items-center gap-[6px]">
-                    <input type="search" autoFocus autoComplete="off" spellCheck={false} placeholder="search: bricks, animated, car..." aria-label="Search the examples"
+                    <input type="search" autoFocus={!uses_touch /* it opens the keyboard */} autoComplete="off" spellCheck={false} placeholder="search: bricks, animated, car..." aria-label="Search the examples"
                         value={text} onChange={(event) => setText(event.target.value)} className={`search min-w-0 flex-1 py-[4px] ${field}`} />
                     <select aria-label="Type of material" value={material} onChange={(event) => setMaterial(event.target.value)} className={field}>
                         <option value="">Any type</option>

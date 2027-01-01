@@ -11,6 +11,7 @@ import { createLive, renderers } from './renderers.js';
 import { clearLink, createLink, hasLink, pack, unpack } from './share.js';
 import { Previews } from './previews.js';
 import { Textures } from './textures.js';
+import { Touch } from './touch.js';
 
 const default_environment = 'miramar_large';
 const node_target = EZShaderLib.targets['three-nodes'];
@@ -83,6 +84,8 @@ export class Editor {
     #background = { show_grid: true, show_skybox: true }; // what the person chose, for the graphs that do not say it
     #dropped_mesh = null; // content of the .obj dropped on the preview
     #graph_canvas = null;
+    #touch = null; // the fingers on the graph
+    uses_touch = matchMedia('(pointer: coarse)').matches; // or since the first finger
     #preview = null; // the element with the canvas of the renderer
 
     // `kept` is what dispose(true) gives
@@ -232,12 +235,79 @@ export class Editor {
         graph_canvas.onSelectionChange = (selected) => {
             const nodes = Object.values(selected);
             if (!nodes.includes(this.details.node)) this.select(nodes.at(-1));
+            else this.#notify();
         };
 
         graph_canvas.onDropFile = (data, filename) => {
             if (LGraphCanvas.getFileExtension(filename) !== 'json') return;
             this.#tryOpen(filename, () => JSON.parse(data));
         };
+
+        this.#touch = new Touch(graph_canvas, {
+            onUse: () => {
+                if (this.uses_touch) return;
+                this.uses_touch = true;
+                this.#notify();
+            },
+        });
+    }
+
+    // ---- What the keyboard and the mouse do in the graph, for the buttons
+
+    get is_selecting() {
+        return !!this.#touch?.is_selecting;
+    }
+
+    // Fingers select several nodes instead of moving them
+    setSelecting(is_selecting) {
+        this.#touch.is_selecting = is_selecting;
+        this.#notify();
+    }
+
+    get selected_count() {
+        return Object.keys(this.#graph_canvas?.selected_nodes || {}).length;
+    }
+
+    copySelected() {
+        this.#graph_canvas.copyToClipboard();
+    }
+
+    // In the middle of what is seen
+    paste() {
+        this.#graph_canvas.graph_mouse = this.#getCenter();
+        this.#graph_canvas.pasteFromClipboard();
+        this.#notify();
+    }
+
+    cloneSelected() {
+        const [node] = Object.values(this.#graph_canvas.selected_nodes);
+        if (!node) return;
+        LGraphCanvas.active_canvas = this.#graph_canvas;
+        ShaderGraphCanvas.onMenuNodeClone(null, null, null, null, node);
+        this.#notify();
+    }
+
+    deleteSelected() {
+        this.#graph_canvas.deleteSelectedNodes();
+        this.#notify();
+    }
+
+    // Like dragging it from the palette to the middle of what is seen
+    addNode(type) {
+        const node = LiteGraph.createNode(type);
+        const [x, y] = this.#getCenter();
+        node.pos = [Math.round(x - node.size[0] / 2), Math.round(y - node.size[1] / 2)];
+        while (this.graph._nodes.some(({ pos }) => pos[0] === node.pos[0] && pos[1] === node.pos[1])) {
+            node.pos = [node.pos[0] + 20, node.pos[1] + 20];
+        }
+        this.graph.add(node);
+        this.#graph_canvas.processNodeSelected(node);
+        this.#notify();
+    }
+
+    #getCenter() {
+        const { ds, canvas } = this.#graph_canvas;
+        return [canvas.clientWidth / 2 / ds.scale - ds.offset[0], canvas.clientHeight / 2 / ds.scale - ds.offset[1]];
     }
 
     // All the nodes, or the ones that are selected
@@ -272,7 +342,7 @@ export class Editor {
         const canvas = this.#graph_canvas;
         if (!canvas) return null;
         const { left, top } = canvas.canvas.getBoundingClientRect();
-        const point = canvas.ds.convertOffsetToCanvas([x - left, y - top]);
+        const point = canvas.ds.convertCanvasToOffset([x - left, y - top]);
         const node = this.graph.getNodeOnPos(...point, canvas.visible_nodes);
         const image = node && node.preview_height && !node.flags.collapsed && this.previews.getImage(node);
         if (!image) return null;
@@ -478,6 +548,12 @@ export class Editor {
 
     // ---- Files
 
+    // One of the files of the person
+    openFile(file) {
+        ++this.#open_request;
+        return this.#tryOpen(file.name, async () => JSON.parse(await file.text()));
+    }
+
     // One of the files of the editor
     async openGraph(file) {
         const request = ++this.#open_request;
@@ -604,6 +680,7 @@ export class Editor {
         if (content.node_flags) this.view.flags = readValues(this.view.flags, content.node_flags);
         this.scene_properties = this.graph.scene_properties = content.scene_properties
             ? readValues(this.default_scene_properties, content.scene_properties) : this.default_scene_properties;
+        this.#touch?.forgetLink();
         this.graph.configure({ ...content, scene_properties: this.scene_properties });
         this.#updateEnvironment();
         this.#updateMaterial();
