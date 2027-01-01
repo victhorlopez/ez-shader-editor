@@ -113,6 +113,12 @@ export function ChoiceField({ value, choices, onChange }) {
     </select>;
 }
 
+// The name of a graph, to choose another one
+export function GraphField({ value, onClick }) {
+    return <button type="button" className={`${field} mt-[4px] h-[19px] w-[99%] cursor-pointer overflow-hidden px-[4px] text-left text-ellipsis whitespace-nowrap hover:bg-title`}
+        onClick={onClick}>{value || 'Choose a graph...'}</button>;
+}
+
 const FIELD_SIZE = 100;
 
 export function ColorField({ value, onChange }) {

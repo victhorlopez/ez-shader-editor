@@ -33,15 +33,21 @@ function Example({ name, onClick }) {
     </li>;
 }
 
-// To open one of the examples. The images are made with: npm run thumbnails
-export function GraphPicker({ onClosed }) {
-    const editor = useEditor();
+/**
+ * To choose one of the examples. The images are made with: npm run thumbnails
+ *
+ *   onPick  gets its name
+ *   onFile  when the person wants one of their files, without it there is no button for that
+ */
+export function GraphPicker({ title, onPick, onFile, onClosed }) {
     const [names, setNames] = useState([]);
-    useEffect(() => { loadList('graph').then(setNames, console.error); }, []);
-    return <Popup title="Load Graph" width={640} height={560} onClosed={onClosed}>
+    useEffect(() => { loadList('graph').then((names) => setNames(names.filter(Boolean)), console.error); }, []);
+    return <Popup title={title} width={640} height={560} onClosed={onClosed}>
         {(close) => <div className="mt-[40px] h-4/5 w-full">
             <ul id="popup-list" className={`${list} grid! grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-[10px] p-[10px]!`}>
-                {names.map((name) => <Example key={name} name={name} onClick={() => { editor.openGraph(`${name.toLowerCase()}.json`); close(); }} />)}
+                {onFile && <li id="material_file" className="flex min-h-[140px] cursor-pointer items-center justify-center border border-title bg-button hover:border-accent hover:bg-[#3a3a3a]"
+                    onClick={() => { close(); onFile(); }}>From file...</li>}
+                {names.map((name) => <Example key={name} name={name} onClick={() => { close(); onPick(name); }} />)}
             </ul>
         </div>}
     </Popup>;

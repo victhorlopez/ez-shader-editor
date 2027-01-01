@@ -42,20 +42,23 @@ export function App({ editor }) {
     const graph = useRef(null);
     const preview = useRef(null);
     const material_file = useRef(null);
-    const material_node = useRef(null); // the one that is waiting for the file
+    const onMaterialFile = useRef(null); // what is waiting for the file
 
     // The canvases are put by the editor in these two elements, so React never draws anything else inside
     useEffect(() => {
         editor.on('error', (message) => setPopup({ type: 'alert', message }));
         editor.on('pick', (request) => setPopup({ type: 'image', kind: request.kind, onPick: (file) => editor.setTexture(request, file) }));
-        editor.on('file', ({ node }) => {
-            material_node.current = node;
-            material_file.current.click();
-        });
+        editor.on('graph', ({ node }) => setPopup({ type: 'material', node }));
+        editor.on('file', ({ node }) => pickFile((file) => editor.updateMaterialFromFile(node, file)));
         editor.start(graph.current, preview.current);
     }, []);
     useSize(graph, (width, height) => editor.resizeGraph(width, height));
     useSize(preview, (width, height) => editor.resizePreview(width, height));
+
+    function pickFile(onPick) {
+        onMaterialFile.current = onPick;
+        material_file.current.click();
+    }
 
     const areas = layouts.measure(layout, width, height);
 
@@ -78,7 +81,9 @@ export function App({ editor }) {
     }
 
     const popups = {
-        graph: () => <GraphPicker onClosed={() => setPopup(null)} />,
+        graph: () => <GraphPicker title="Load Graph" onPick={(name) => editor.openGraph(`${name.toLowerCase()}.json`)} onClosed={() => setPopup(null)} />,
+        material: ({ node }) => <GraphPicker title="Choose Material" onPick={(name) => editor.setMaterial(node, name)}
+            onFile={() => pickFile((file) => editor.setMaterialFromFile(node, file))} onClosed={() => setPopup(null)} />,
         image: ({ kind, onPick }) => <ImagePicker kind={kind} onPick={onPick} onClosed={() => setPopup(null)} />,
         clear: () => <Confirm message="Are you sure you want to delete the graph?" onYes={() => editor.clear()} onClosed={() => setPopup(null)} />,
         about: () => <About onClosed={() => setPopup(null)} />,
@@ -108,8 +113,8 @@ export function App({ editor }) {
         {areas.splitters.map(({ id, horizontal, ...area }) => <Splitter key={id} area={area} horizontal={horizontal} limits={layouts.getLimits(layout, id, width, height)}
             onMove={(distance) => setLayout(layouts.moveSplitter(layout, id, distance, width, height))} />)}
 
-        <input ref={material_file} id="material_update" type="file" accept=".json" className="hidden" onChange={({ target }) => {
-            if (target.files[0]) editor.updateMaterialFromFile(material_node.current, target.files[0]);
+        <input ref={material_file} id="material_file_input" type="file" accept=".json" className="hidden" onChange={({ target }) => {
+            if (target.files[0]) onMaterialFile.current(target.files[0]);
             target.value = '';
         }} />
 

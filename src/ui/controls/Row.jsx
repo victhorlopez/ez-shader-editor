@@ -2,6 +2,7 @@ const borders = {
     number: 'border-l-3 border-l-number',
     string: 'border-l-3 border-l-string',
     choice: 'border-l-3 border-l-string',
+    graph: 'border-l-3 border-l-string',
     color: 'border-l-3 border-l-string',
     boolean: 'border-l-3 border-l-boolean cursor-pointer',
 };

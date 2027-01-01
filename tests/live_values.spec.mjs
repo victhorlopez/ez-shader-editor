@@ -71,6 +71,30 @@ test('changing a number does not compile anything, and it is seen and exported',
     expect(await page.evaluate(() => window.programs)).toBe(0);
 });
 
+test('the numbers inside of a material do not compile anything either', async ({ editor, page }) => {
+    await editor.open('lava_rock.json');
+    await waitForPreviews(page);
+    const live = await page.evaluate(() => testGraph.shader_target.createLive(testGraph.shader_output));
+    const code = live.material_code || live.fragment_code;
+    // all the lines of its function that had a number that a person chose
+    const body = code.slice(code.search(/material_\w+( = )?\(/));
+    expect(body).toMatch(/live_\d|u_values\[/);
+    expect(body.split('\n').filter((line) => /^\s*(const|float|vec\d) \w+ = .*\d\.\d{3,}/.test(line) && !/uniform\(/.test(line))).toEqual([]);
+
+    await countPrograms(page);
+    await page.evaluate(() => {
+        for (const { graph } of Object.values(testGraph.materials)) {
+            for (const node of graph.nodes) for (const [name, value] of Object.entries(node.properties)) {
+                if (['Scale', 'B', 'alpha', 'UTiling'].includes(name) && typeof value === 'number') node.properties[name] = value * 1.1;
+            }
+        }
+        vik.app.compile(true, true);
+    });
+    await editor.expectCompiled();
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.programs)).toBe(0);
+});
+
 test('the previous material and images are seen while the new ones are compiled', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const ids = await page.evaluate(() => {

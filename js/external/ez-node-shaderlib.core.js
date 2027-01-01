@@ -256,7 +256,10 @@ CodePiece.prototype.merge = function (input_code)
         id = objKeys[i];
         order = body_hash[id].order;
         order = typeof order !== 'undefined' ? order : input_code.order;
-        this.setBody( body_hash[id].str, order, id);
+        if(body_hash[id].call)
+            this.addCall(body_hash[id].call, order);
+        else
+            this.setBody( body_hash[id].str, order, id);
     }
 
     this.setHeaderFromHashMap(input_code.getHeader());
@@ -268,6 +271,10 @@ CodePiece.prototype.partialMerge = function (input_code)
 {
     //this.setBody( input_code.getBody().concat(this.body) );
 
+    if(input_code.hasCalls()){ // other inputs can need the same call, so it can't be inside of a branch
+        this.merge(input_code);
+        return {};
+    }
 
     var body_hash = input_code.getBody();
     var map = {};
@@ -399,6 +406,145 @@ ShaderCode.prototype.getCodeStringFromMap = function (map)
 
 EZShaderLib.EMPTY_CODE = new ShaderCode();
 
+/**
+ * The code of a material that is inside another graph goes in its own function. In the body of a CodePiece, the line that calls
+ * it is an item with `call`, that is not text until writeCalls:
+ *
+ *   name        of the material, different for each node that uses one
+ *   is_normal   Output changes `normal` after its input is calculated, so what comes before that is another function, unless
+ *               the rest does not read it
+ *   uvs         variable for the parameter `uvs`, null if the function does not read it
+ *   outputs     {channel: {type, value, variable}}, value is the one inside, and variable the one outside
+ *   body        CodePiece with the lines of the function
+ *
+ * Each input of Output asks for some channels, and merging their codes puts them together in only one call.
+ */
+CodePiece.UVS = "uvs";
+
+CodePiece.prototype.getItems = function()
+{
+    var body = this.getBody();
+    return Object.keys(body).map(function(id){ return body[id]; }).sort(function(a, b){ return a.order - b.order; });
+};
+
+function getCallId(call)
+{
+    return "call:" + call.name + (call.is_normal ? ":normal" : "");
+}
+
+CodePiece.prototype.addCall = function(call, order)
+{
+    var id = getCallId(call);
+    var item = this.body_hash[id];
+    if(!item) // not the same objects, other codes can have them
+        item = this.body_hash[id] = {str: "", order: order, call: {name: call.name, is_normal: call.is_normal, uvs: null, outputs: {}, body: new CodePiece()}};
+    item.order = Math.min(item.order, order);
+    item.call.uvs = item.call.uvs || call.uvs;
+    Object.assign(item.call.outputs, call.outputs);
+    item.call.body.merge(call.body);
+};
+
+CodePiece.prototype.hasCalls = function()
+{
+    return this.getItems().some(function(item){ return !!item.call; });
+};
+
+// if the lines, or the ones of its functions, read a variable
+CodePiece.prototype.usesVariable = function(name)
+{
+    var word = new RegExp("\\b" + name + "\\b");
+    return this.getItems().some(function(item){
+        var call = item.call;
+        if(!call)
+            return word.test(item.str);
+        if(call.uvs && word.test(call.uvs))
+            return true;
+        return name != CodePiece.UVS && (call.body.usesVariable(name) // each function has its own uvs
+            || Object.keys(call.outputs).some(function(channel){ return word.test(call.outputs[channel].value); }));
+    });
+};
+
+/**
+ * Writes the text of the calls
+ * @param {Boolean} is_vertex
+ * @return {Array} what target.materialFunction returns for each function, in the order that they have to be declared
+ */
+CodePiece.prototype.writeCalls = function(is_vertex, functions)
+{
+    functions = functions || [];
+    var body = this.body_hash;
+    this.getItems().forEach(function(item){
+        var normal_id = item.call && !item.call.is_normal && getCallId(item.call) + ":normal";
+        var before = normal_id && body[normal_id];
+        if(!before)
+            return;
+        var call = item.call, outputs = before.call.outputs;
+        for(var channel in outputs) // they are already calculated
+            delete call.outputs[channel];
+        var reads_normal = call.body.usesVariable("normal")
+            || Object.keys(call.outputs).some(function(channel){ return /\bnormal\b/.test(call.outputs[channel].value); });
+        if(Object.keys(call.outputs).length && (reads_normal || call.uvs && !before.call.uvs)) // two functions
+            return;
+        if(Object.keys(call.outputs).length){
+            Object.assign(outputs, call.outputs);
+            before.call.body.merge(call.body);
+        }
+        before.call.is_whole = true;
+        delete body[getCallId(call)];
+    });
+    this.getItems().forEach(function(item){
+        var call = item.call;
+        if(!call)
+            return;
+        call.body.writeCalls(is_vertex, functions);
+        var title = "material_" + call.name + (call.is_normal && !call.is_whole ? "_normal" : "");
+        var name = title;
+        for(var i = 2; functions.some(function(other){ return other.name == name; }); ++i) // one that is inside of two functions
+            name = title + "_n" + i;
+        var result = EZShaderLib.target.materialFunction({
+            name: name,
+            uvs: call.uvs,
+            outputs: Object.keys(call.outputs).map(function(channel){
+                return Object.assign({name: channel.replace(/ /g, "_")}, call.outputs[channel]);
+            }),
+            body: call.body,
+            is_vertex: is_vertex
+        });
+        functions.push(result);
+        item.str = result.call;
+    });
+    return functions;
+};
+
+/**
+ * The code of some channel of a material, calculated in its function
+ * @param {Object} params name, channel, type, code (the one inside), value (the variable of `code`, in the type of the channel),
+ *                 uvs (the code of the texture coordinates, or null), scope and order
+ */
+ShaderCode.createCall = function(params)
+{
+    var is_vertex = params.scope == CodePiece.VERTEX;
+    var result = new ShaderCode(new CodePiece(params.order), new CodePiece(params.order), params.channel.replace(/ /g, "_") + "_of_" + params.name);
+    ["vertex", "fragment"].forEach(function(stage){
+        result[stage].setHeaderFromHashMap(params.code[stage].getHeader());
+        result[stage].setIncludesFromHashMap(params.code[stage].includes);
+    });
+    var piece = is_vertex ? result.vertex : result.fragment;
+    var inside = is_vertex ? params.code.vertex : params.code.fragment;
+    var uvs = null;
+    if(inside.usesVariable(CodePiece.UVS) || params.value == CodePiece.UVS){
+        uvs = params.uvs ? params.uvs.getOutputVar() : "v_coord";
+        if(params.uvs)
+            result.merge(params.uvs);
+        else
+            piece.setIncludesFromMap({v_coord: 1});
+    }
+    var outputs = {};
+    outputs[params.channel] = {type: params.type, value: params.value, variable: result.output_var};
+    piece.addCall({name: params.name, is_normal: CodePiece.ORDER_MODIFIER != 0, uvs: uvs, outputs: outputs, body: inside}, piece.order);
+    return result;
+};
+
 var ShaderConstructor = {};
 
 function sortMapByValue(map)
@@ -447,6 +593,7 @@ ShaderConstructor.createPreview = function (code) {
 ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emission,specular,gloss,alpha,alphaclip, refraction, offset) {
 
     var t = EZShaderLib.target;
+    var functions = albedo.vertex.writeCalls(true).map(function(item){ return item.code; }).join("");
 
     // header
     var r = t.vertex_header+
@@ -482,6 +629,7 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
     var h = albedo.vertex.getHeader();
     for(var id in h)
         r += h[id];
+    r += functions;
 
 
     // body
@@ -502,7 +650,7 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
     // The vertex offset can read the position, so it needs a value before the offset is added. It is written again after that.
     // The includes are not enough to know it: some pieces ask for variables that they only read in the fragment shader.
     var offset_body = offset.vertex.getBody();
-    var offset_code = Object.keys(offset_body).map(function(id){ return offset_body[id].str; }).concat(offset.getOutputVar() || "").join("\n");
+    var offset_code = Object.keys(offset_body).map(function(id){ return offset_body[id].str; }).concat(offset.getOutputVar() || "", functions).join("\n");
     var offset_uses_reflection = /\breflected_vector\b/.test(offset_code);
     var offset_uses_view_dir = offset_uses_reflection || /\bview_dir\b/.test(offset_code);
     if (offset_uses_view_dir || /\bv_pos\b/.test(offset_code))
@@ -562,6 +710,8 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
 //    for (var line in gloss.fragment.includes) { includes[line] = 1; }
 //    for (var line in alpha.fragment.includes) { includes[line] = 1; }
 //    for (var line in offset.fragment.includes) { includes[line] = 1; }
+    var functions = albedo.fragment.writeCalls(false).map(function(item){ return item.code; }).join("");
+
     if(albedo.fragment !== EZShaderLib.EMPTY_CODE.fragment && !is_unlit)
         albedo.fragment.addHeaderLine("uniform samplerCube u_cube_default_texture;\n");
 
@@ -610,6 +760,7 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
             "      return mat3( tangent * invmax, binormal * invmax, v_normal );\n" +
             "}\n\n";
     }
+    r += functions;
 
     r += "void main() {\n";
     r += "      vec3 normal = normalize(v_normal);\n";
@@ -1525,37 +1676,95 @@ PProcedural.prototype.getCode = function (params) {
  */
 PProcedural.addNextPixel = function (code, derivative) {
     var target = EZShaderLib.target;
+    var piece = code.fragment;
+    var next = getNextPixel(piece, derivative, false);
+    var result = next.rename(code.getOutputVar());
+    if(result == code.getOutputVar())
+        return null;
+    next.add(piece);
+    return result;
+}
+
+// The lines of a piece that are different in the next pixel. rename() has to be used before add(), it finds what has to be declared.
+// Inside of the function of a material the texture coordinates that it gets are already the ones of the next pixel.
+function getNextPixel(piece, derivative, is_function)
+{
+    var target = EZShaderLib.target;
     var suffix = derivative == "dFdx" ? "_nx" : "_ny";
+    var positions = {v_coord:"vec2", v_pos:"vec3", v_local_pos:"vec3"};
+    if(!is_function)
+        positions[CodePiece.UVS] = "vec2";
     var renamed = Object.create(null);
     var used = {};
-    var piece = code.fragment;
-    var body = piece.getBody();
     var rename = function(text){
         return text.replace(/(^|[^.\w])([A-Za-z_]\w*)/g, function(match, before, name){
-            if(name == "v_coord" || name == "v_pos" || name == "v_local_pos")
+            if(positions.hasOwnProperty(name))
                 used[name] = true;
             else if(!renamed[name])
                 return match;
             return before + name + suffix;
         });
     };
-    var items = Object.keys(body).map(function(id){ return body[id]; }).sort(function(a, b){ return a.order - b.order; });
-    var copies = [];
+    var items = piece.getItems();
+    var same = [], copies = [];
     items.forEach(function(item){
-        if(rename(item.str) == item.str) // the same in every pixel
+        if(item.call){
+            var call = copyCall(item.call, derivative, suffix, rename);
+            if(call.is_different){
+                for(var channel in item.call.outputs)
+                    renamed[item.call.outputs[channel].variable] = true;
+                copies.push({call: call, order: item.order});
+            } else {
+                same.push({call: call, order: item.order});
+            }
             return;
+        }
+        if(rename(item.str) == item.str){ // the same in every pixel
+            same.push(item);
+            return;
+        }
         item.str.replace(target.declaration, function(match, name){ renamed[name] = true; });
         copies.push({str: rename(item.str), order: item.order});
     });
-    var result = rename(code.getOutputVar());
-    if(result == code.getOutputVar())
-        return null;
     var first = items.length ? items[0].order - 1 : piece.order - 1;
-    Object.keys(used).forEach(function(name){
-        piece.setBody(target.declare(name == "v_coord" ? "vec2" : "vec3", name + suffix, target.operation("+", name, derivative + "(" + name + ")")), first);
-    });
-    copies.forEach(function(copy){ piece.setBody(copy.str, copy.order); });
-    return result;
+    return {
+        rename: rename,
+        isDifferent: function(){ return copies.length > 0 || Object.keys(used).length > 0; },
+        same: same,
+        add: function(result){
+            Object.keys(used).forEach(function(name){
+                result.setBody(target.declare(positions[name], name + suffix, target.operation("+", name, derivative + "(" + name + ")")), first);
+            });
+            copies.forEach(function(copy){ addItem(result, copy); });
+        }
+    };
+}
+
+function addItem(piece, item)
+{
+    if(item.call)
+        piece.addCall(item.call, item.order);
+    else
+        piece.setBody(item.str, item.order);
+}
+
+// The function of a material for the next pixel is another one, without the lines that it does not need
+function copyCall(call, derivative, suffix, rename)
+{
+    var next = getNextPixel(call.body, derivative, true);
+    var values = {};
+    for(var channel in call.outputs)
+        values[channel] = next.rename(call.outputs[channel].value);
+    var uvs = call.uvs && rename(call.uvs);
+    var copy = {name: call.name + suffix, is_normal: call.is_normal, uvs: uvs, outputs: {}, body: new CodePiece()};
+    copy.is_different = uvs != call.uvs || next.isDifferent();
+    for(var channel in call.outputs){
+        var output = call.outputs[channel];
+        copy.outputs[channel] = {type: output.type, value: values[channel], variable: output.variable + (copy.is_different ? suffix : "")};
+    }
+    next.same.forEach(function(item){ addItem(copy.body, item); });
+    next.add(copy.body);
+    return copy;
 }
 
 /**
@@ -1833,6 +2042,12 @@ EZShaderLib.glsl_helpers = {
         "}\n"
 };
 
+// The variables of main that the function of a material may need, the rest are global
+var glsl_locals = {
+    fragment: {normal:"vec3", view_dir:"vec3", light_dir:"vec3", half_dir:"vec3", depth:"float", TBN:"mat3"},
+    vertex: {view_dir:"vec3", pixel_normal_ws:"vec3", reflected_vector:"vec3", depth:"float"}
+};
+
 /**
  * A target is the adapter between the pieces and a language. All of them have these methods, so the pieces never ask which
  * target is running:
@@ -1858,6 +2073,8 @@ EZShaderLib.glsl_helpers = {
  *   sceneDepth(name, mode, is_vertex)    declares the depth of what is behind the surface: the distance from the "surface", from the
  *                                  "camera", or from the camera but "linear", from 0 to 1. If the scene can't be read it is far
  *   helper(name)                   code of a function that the ones above call, or nothing if the target adds it by itself
+ *   materialFunction(call)         the function of a material that is inside another graph, see material_call.js. Returns {name, code, call}:
+ *                                  the function and the line that calls it
  *   getInputDefault(name, material)   value of an input of Output that is not connected, when a material that has it is mixed
  *                                  with one that does not. The same number for the three channels of a color
  *   exportFile(shader, flags)      returns {name, content}, what is given to the user
@@ -1882,6 +2099,24 @@ EZShaderLib.glsl = {
     getInputDefault: function(name)
     {
         return name == "refraction" ? 1.5 : name == "emission" || name == "vertex offset" ? 0 : 1;
+    },
+
+    materialFunction: function(call)
+    {
+        var lines = call.body.getItems().map(function(item){ return "      " + item.str; })
+            .concat(call.outputs.map(function(output){ return "      out_" + output.name + " = " + output.value + ";\n"; })).join("");
+        var locals = glsl_locals[call.is_vertex ? "vertex" : "fragment"];
+        var used = Object.keys(locals).filter(function(name){ return new RegExp("\\b" + name + "\\b").test(lines); });
+        var params = (call.uvs ? ["vec2 " + CodePiece.UVS] : [])
+            .concat(used.map(function(name){ return locals[name] + " " + name; }),
+                call.outputs.map(function(output){ return "out " + output.type + " out_" + output.name; }));
+        var args = (call.uvs ? [call.uvs] : []).concat(used, call.outputs.map(function(output){ return output.variable; }));
+        return {
+            name: call.name,
+            code: "\nvoid " + call.name + "(" + params.join(", ") + ") {\n" + lines + "}\n\n",
+            call: call.outputs.map(function(output){ return output.type + " " + output.variable + ";\n      "; }).join("") +
+                call.name + "(" + args.join(", ") + ");\n"
+        };
     },
 
     declare: function(type, name, value) { return type + " " + name + " = " + value + ";\n"; },
@@ -2083,7 +2318,7 @@ EZShaderLib.targets.three = Object.assign({}, EZShaderLib.glsl, {
     {
         var values = [];
         var codes = [shader.vertex_code, shader.fragment_code].map(function(code){
-            var start = code.indexOf("void main() {");
+            var start = code.search(/^void (main|material_\w+)\(/m); // the functions of the materials are before main
             return [code.slice(0, start), EZShaderLib.replaceValues(code.slice(start), function(value){
                 var i = values.push(value) - 1;
                 return "u_values[" + Math.floor(i / 4) + "]." + "xyzw".charAt(i % 4);
@@ -2380,6 +2615,12 @@ function checkCode(lines, known)
     var names = Object.create(null);
     FUNCTIONS.concat(known).forEach(function(name){ names[name] = true; });
     lines.forEach(function(line){
+        var call = /^const \{ (\w+: \w+(?:, \w+: \w+)*) \} = (material_\w+)\((\w*)\);$/.exec(line);
+        if(call){ // the function of a material, its name is in `known`
+            checkExpression(call[2] + "(" + call[3] + ")", names, line);
+            call[1].split(", ").forEach(function(output){ names[output.split(": ")[1]] = true; });
+            return;
+        }
         var parts = /^(?:const ([A-Za-z_]\w*)|normal) = (.+?)(?:\.toVar\(\))?;$/.exec(line);
         if(!parts)
             throw new Error("Not a valid line: " + line);
@@ -2401,19 +2642,33 @@ function checkExpression(code, names, line)
         throw new Error("Not a valid value: " + (line || code));
 }
 
+// The functions of the materials that are inside the graph. They can read what is declared before them
+function checkFunctions(functions, known)
+{
+    return functions.reduce(function(known, item){
+        var names = checkCode(item.lines, known.concat(item.has_uvs ? CodePiece.UVS : []));
+        item.values.forEach(function(value){ checkExpression(value, names); });
+        return known.concat(item.name);
+    }, known);
+}
+
+function joinFunctions(functions)
+{
+    return functions.reduce(function(code, item){ return code.concat(item.code); }, []);
+}
+
 function getLines(piece)
 {
-    var body = piece.getBody();
-    return Object.keys(body).map(function(id){ return body[id]; })
-        .sort(function(a, b){ return a.order - b.order; })
+    return piece.getItems()
         .reduce(function(lines, item){ return lines.concat(item.str.split("\n")); }, [])
         .map(function(line){ return line.trim().replace(/,(?=\S)/g, ", "); }).filter(Boolean);
 }
 
-// The variables that `lines` or `values` need, and then the lines
-function writeStage(variables, lines, values)
+// The variables that `lines`, `functions` or `values` need, then the functions, and then the lines
+function writeStage(variables, functions, lines, values)
 {
-    var used = getWords(lines.concat(values).join("\n"));
+    functions = joinFunctions(functions);
+    var used = getWords(functions.concat(lines, values).join("\n"));
     variables.slice().reverse().forEach(function(variable){
         if(used[variable[0]])
             variable[1].forEach(function(name){ used[name] = true; });
@@ -2421,7 +2676,7 @@ function writeStage(variables, lines, values)
     var before = variables.filter(function(variable){ return used[variable[0]]; });
     return {
         names: before.map(function(variable){ return variable[0]; }),
-        code: before.reduce(function(code, variable){ return code.concat(variable[2]); }, []).concat(lines)
+        code: before.reduce(function(code, variable){ return code.concat(variable[2]); }, []).concat(functions, lines)
     };
 }
 
@@ -2452,6 +2707,23 @@ EZShaderLib.targets["three-nodes"] = {
         if(name == "specular" && this.getMaterial(material_id) === MATERIALS.phong)
             return 0.0056; // 0x111111 in linear
         return DEFAULTS.hasOwnProperty(name) ? DEFAULTS[name] : 1;
+    },
+
+    // It is inside createMaterial, so it can read the variables that are declared there
+    materialFunction: function(call)
+    {
+        var lines = getLines(call.body);
+        var results = call.outputs.map(function(output){ return output.name + ": " + output.value; });
+        return {
+            name: call.name,
+            has_uvs: !!call.uvs,
+            lines: lines,
+            values: call.outputs.map(function(output){ return output.value; }),
+            code: ["const " + call.name + " = (" + (call.uvs ? CodePiece.UVS : "") + ") => {"]
+                .concat(lines.concat("return { " + results.join(", ") + " };").map(function(line){ return "    " + line; }), "};"),
+            call: "const { " + call.outputs.map(function(output){ return output.name + ": " + output.variable; }).join(", ") + " } = " +
+                call.name + "(" + (call.uvs || "") + ");\n"
+        };
     },
 
     declare: function(type, name, value)
@@ -2647,10 +2919,11 @@ EZShaderLib.targets["three-nodes"] = {
             if(!vars.roughness) assigned.push("material.roughness = 0;");
         }
 
+        var functions = fragment.writeCalls(false);
         var lines = getLines(fragment);
-        var stage = writeStage(FRAGMENT_VARIABLES, lines, Object.keys(values).map(function(name){ return values[name]; })
+        var stage = writeStage(FRAGMENT_VARIABLES, functions, lines, Object.keys(values).map(function(name){ return values[name]; })
             .concat(vars.normal ? "normal" : [], adds_refraction ? ["normal", "view_dir", "v_pos"] : []));
-        var names = checkCode(lines, known.concat(stage.names));
+        var names = checkCode(lines, checkFunctions(functions, known.concat(stage.names)));
         for(var name in values)
             checkExpression(values[name], names);
 
@@ -2662,9 +2935,10 @@ EZShaderLib.targets["three-nodes"] = {
         code = code.concat(stage.code, assigned);
 
         if(vars["vertex offset"]){
+            var vertex_functions = vertex.writeCalls(true);
             var vertex_lines = getLines(vertex);
-            var vertex_stage = writeStage(VERTEX_VARIABLES, vertex_lines, [vars["vertex offset"]]);
-            checkExpression(vars["vertex offset"], checkCode(vertex_lines, known.concat(vertex_stage.names)));
+            var vertex_stage = writeStage(VERTEX_VARIABLES, vertex_functions, vertex_lines, [vars["vertex offset"]]);
+            checkExpression(vars["vertex offset"], checkCode(vertex_lines, checkFunctions(vertex_functions, known.concat(vertex_stage.names))));
             var offset = codes["vertex offset"].is_vector ? vars["vertex offset"] : "mul(normalLocal, " + vars["vertex offset"] + ")";
             code = code.concat("{ // vertex shader", vertex_stage.code.concat("material.positionNode = add(positionLocal, " + offset + ");").map(function(line){ return "    " + line; }), "}");
         }
