@@ -9,7 +9,8 @@
  *
  *   canvas                          the canvas of the preview
  *   resize(width, height)
- *   addMesh(name, text)             adds a mesh with the content of an .obj
+ *   addMesh(name, data)             adds a mesh with the content of an .obj, or of a .glb if it is an ArrayBuffer. Returns a promise, of
+ *                                   {has_uvs} if it is known
  *   setTexture(name, source, cube)  source is an image, the content of a .dds, or null while it is loading.
  *                                   A cubemap image is a horizontal cross, or its six faces in a column.
  *   setEnvironment(name, hdr_url)   the cubemap of the skybox, that shaders know as "cube_default". hdr_url is the same one in a .hdr, or null
@@ -24,6 +25,7 @@
  *   environment_result              optional, a promise that ends when the .hdr is loaded
  *   has_lighting                    optional, true if render also reads view.show_light, view.show_environment and view.environment
  *   dispose()
+ *   reset()                         optional, promise of leaving it as it was created, to use it in another editor
  *
  * These are optional, for the images inside the nodes. Without them there are none:
  *
@@ -39,7 +41,7 @@
  *   getCubeFaces(image)                     six canvases with the faces of a cubemap, as the exported material reads them
  *   texture_loader                          code of loadTextures(urls), if the file of the target does not have it
  *   three_version
- *   getMesh(view)                           promise of {modules, file}: what makes the mesh, and the content of its .obj or null
+ *   getMesh(view)                           promise of {modules, file}: what makes the mesh, and its file as {path, data, type} or null
  *   writeStage(shader, view, options)       code of stage.js. options is {mesh_url, has_environment, is_hdr}. It exports view, createRenderer,
  *                                           loadGeometry, createSurroundings, and addEnvironment with has_environment
  *   writeUpdate(shader)                     lines for each frame, that use `material`, `time` and `delta`

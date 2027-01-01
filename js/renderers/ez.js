@@ -76,7 +76,8 @@ class EzRenderer {
         this.camera.aspect = width / height;
     }
 
-    addMesh(name, text) {
+    async addMesh(name, text) {
+        if (typeof text !== 'string') throw new Error('It only reads .obj files');
         this.context.makeCurrent();
         this.renderer.addMesh(name, GL.Mesh.fromData(`${name}.obj`, text, this.context));
     }

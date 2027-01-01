@@ -58,9 +58,11 @@ export class ThreePreview {
         this.controls.target.set(0, 0.5, 0);
         this.controls.enablePan = false;
         this.controls.update();
+        this.controls.saveState(); // for reset
 
         this.geometries = Object.fromEntries(Object.entries(meshes).map(([name, { createGeometry }]) => [name, createGeometry()]));
-        this.mesh_files = {}; // {text, scale} of the ones that come from an .obj
+        this.mesh_files = {}; // {data, scale} of the ones that come from a file
+        this.mesh_requests = {}; // how many times each one was added
         this.loading_meshes = ['torus', 'lee', 'shaderball'].map((name) => this.loadMesh(name, `assets/meshes/${name}.obj`));
         this.loading_meshes.push(this.loadMesh('suzanne', 'assets/meshes/suzanne_low.obj', 0.5));
 
@@ -95,7 +97,7 @@ export class ThreePreview {
         try {
             const response = await fetch(url);
             if (!response.ok) throw new Error(response.status);
-            this.addMesh(name, await response.text(), scale);
+            await this.addMesh(name, await response.text(), scale);
         } catch (error) {
             console.error(`${url} could not be loaded`, error);
         }
@@ -108,25 +110,41 @@ export class ThreePreview {
         this.camera.updateProjectionMatrix();
     }
 
-    addMesh(name, text, scale = 1) {
-        if (this.geometries[name]) this.geometries[name].dispose();
-        this.geometries[name] = parseGeometry(text).scale(scale, scale, scale);
-        this.mesh_files[name] = { text, scale };
+    addMesh(name, data, scale = 1) {
+        const result = this.readMesh(name, data, scale);
+        this.loading_meshes.push(result.catch(() => {})); // for getMesh
+        return result;
+    }
+
+    async readMesh(name, data, scale) {
+        const request = this.mesh_requests[name] = (this.mesh_requests[name] || 0) + 1;
+        // what reads a .glb is only loaded if there is one
+        const parse = typeof data === 'string' ? parseGeometry : (await import('./meshes/glb.js')).parseGeometry;
+        const geometry = (await parse(data)).scale(scale, scale, scale);
+        if (request !== this.mesh_requests[name]) return geometry.dispose(); // there is another one since then
+        this.geometries[name]?.dispose();
+        this.geometries[name] = geometry;
+        this.mesh_files[name] = { data, scale };
+        return { has_uvs: !!geometry.attributes.uv };
     }
 
     get three_version() {
         return `0.${THREE.REVISION}.0`;
     }
 
-    // The mesh of a view, for Export: the modules that make it, [{path, text}], and the content of its .obj if it has one
+    // The mesh of a view, for Export: the modules that make it, [{path, text}], and its file, {path, data, type}, if it has one
     async getMesh(view) {
         const mesh = meshes[view.mesh];
-        const modules = [{ path: 'geometry.js', text: await readModule(mesh ? mesh.file : 'obj.js') }];
-        if (view.mesh === 'pool') modules.push({ path: 'pool.js', text: await readModule('pool.js') });
-        if (mesh) return { modules, file: null };
+        if (mesh) {
+            const modules = [{ path: 'geometry.js', text: await readModule(mesh.file) }];
+            if (view.mesh === 'pool') modules.push({ path: 'pool.js', text: await readModule('pool.js') });
+            return { modules, file: null };
+        }
         await Promise.all(this.loading_meshes);
         if (!this.mesh_files[view.mesh]) throw new Error('The mesh could not be loaded');
-        return { modules, file: this.mesh_files[view.mesh].text };
+        const { data } = this.mesh_files[view.mesh];
+        const [type, mime] = typeof data === 'string' ? ['obj', 'text/plain'] : ['glb', 'model/gltf-binary'];
+        return { modules: [{ path: 'geometry.js', text: await readModule(`${type}.js`) }], file: { path: `mesh.${type}`, data, type: mime } };
     }
 
     /**
@@ -138,7 +156,7 @@ export class ThreePreview {
      *   imports       more lines, for what `environment` uses
      *   tone_mapping  its name in THREE, if it has one
      *   environment   lines that use `environment_urls` in `scene`, or null without it
-     *   mesh_url      expression with the address of the .obj, or null
+     *   mesh_url      expression with the address of the file of the mesh, or null
      */
     writeStageModule({ shader, view, three, renderer, lights, environment, mesh_url, imports = [], tone_mapping }) {
         const { scale } = this.mesh_files[view.mesh] || {};
@@ -338,6 +356,22 @@ ${indent(environment)}
         this.setCamera(view.camera || (is_pool ? [0, 2, 2.6] : [0, 0.5, 2]));
         this.pool.visible = is_pool;
         this.grid.visible = view.show_grid && !is_pool;
+    }
+
+    // As when it was just created, to use it with another graph and its images. The meshes that were loaded are still there
+    async reset() {
+        this.key = undefined;
+        this.setMaterial(null);
+        await this.material_result;
+        for (const name of this.getTextureNames()) this.setTexture(name, null);
+        this.setEnvironment(null);
+        this.geometries.drop_mesh?.dispose();
+        delete this.geometries.drop_mesh;
+        delete this.mesh_files.drop_mesh;
+        this.controls.reset(); // where it was created
+        this.camera_start = undefined;
+        this.time = 0;
+        this.canvas.remove();
     }
 
     dispose() {

@@ -19,6 +19,7 @@ import { usePhone } from './phone/usePhone.js';
 import { About } from './popups/About.jsx';
 import { AgentSetup } from './popups/AgentSetup.jsx';
 import { Alert, Confirm } from './popups/dialogs.jsx';
+import { Download } from './popups/Download.jsx';
 import { Export } from './popups/Export.jsx';
 import { GraphPicker, ImagePicker } from './popups/pickers.jsx';
 import { Share } from './popups/Share.jsx';
@@ -73,11 +74,8 @@ export function App({ editor, agent }) {
         file_input.current.click();
     }
 
-    // without `accept`, because some phones do not know what an .obj is and would not let it be chosen
-    const pickMesh = () => pickFile((file) => {
-        if (/\.obj$/i.test(file.name)) editor.dropMesh(file);
-        else setPopup({ type: 'alert', message: 'The mesh has to be an .obj file' });
-    }, '');
+    // without `accept`, because some phones do not know what these files are and would not let them be chosen
+    const pickMesh = () => pickFile((file) => editor.addModel(file), '');
 
     // what is not in the link is said before it is copied
     async function share() {
@@ -122,6 +120,7 @@ export function App({ editor, agent }) {
             onFile={() => pickFile((file) => editor.setMaterialFromFile(node, file))} onClosed={closePopup} />,
         image: ({ kind, onPick }) => <ImagePicker kind={kind} onPick={onPick} onClosed={closePopup} />,
         clear: () => <Confirm message="Are you sure you want to delete the graph?" onYes={() => editor.clear()} onClosed={closePopup} />,
+        download: () => <Download onClosed={closePopup} />,
         export: () => <Export onClosed={closePopup} />,
         agent: () => <AgentSetup onClosed={closePopup} />,
         about: () => <About onClosed={closePopup} />,
@@ -131,6 +130,7 @@ export function App({ editor, agent }) {
 
     const actions = {
         onLoad: () => setPopup({ type: 'graph' }),
+        onDownload: () => setPopup({ type: 'download' }),
         onExport: () => setPopup({ type: 'export' }),
         onShare: share,
         onAgent: () => setPopup({ type: 'agent' }),
@@ -142,7 +142,7 @@ export function App({ editor, agent }) {
     return <EditorContext value={editor}>
         {phone ? <PhoneFrame layout={phone} actions={actions} /> : <DesktopFrame layout={desktop} actions={actions} />}
 
-        <Panel {...layout.panels.preview} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.dropMesh(event.dataTransfer.files[0]); }}>
+        <Panel {...layout.panels.preview} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.addModel(event.dataTransfer.files[0]); }}>
             {phone ? <Menu id="phone_mesh" icon="fa-cube" title="Mesh and scene" className="mesh-menu"><PreviewButtons onOpen={pickMesh} /></Menu> : <PreviewButtons onOpen={pickMesh} />}
             <Credits />
             <MaterialError />
@@ -159,6 +159,8 @@ export function App({ editor, agent }) {
                     The graph of your last visit is saved</Notice>}
                 {editor.missing_images.length > 0 && <Notice id="missing_images" onClose={() => editor.forgetMissing()}>
                     The link does not have some images: {editor.missing_images.join(', ')}</Notice>}
+                {editor.has_no_uvs && <Notice id="no_uvs" onClose={() => editor.forgetUvs()}>
+                    Your model has no texture coordinates: use Triplanar for the images</Notice>}
                 {agent.actions.length > 0 && !is_agent_seen && layout.side_tab !== 'Agent' && <Notice id="agent_started" onClose={() => setAgentSeen(true)}
                     action={{ label: 'See what it does', onClick: () => { setAgentSeen(true); layout.show('Agent'); } }}>
                     An AI agent is using the editor</Notice>}

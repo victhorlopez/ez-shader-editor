@@ -34,5 +34,7 @@
     { "name": "Velvet", "kind": "material", "category": "Fabric", "tags": ["cloth", "soft", "procedural"] },
     { "name": "Plastic", "kind": "material", "category": "Paint & plastic", "tags": ["toy", "procedural"] },
     { "name": "Marble", "kind": "material", "category": "Stone & ground", "tags": ["veins", "polished", "procedural"] },
-    { "name": "Wood", "kind": "material", "category": "Organic", "tags": ["tree", "rings", "brown", "procedural"] }
+    { "name": "Wood", "kind": "material", "category": "Organic", "tags": ["tree", "rings", "brown", "procedural"] },
+    { "name": "Brick_wall", "kind": "material", "category": "Stone & ground", "tags": ["bricks", "wall", "mortar", "procedural"] },
+    { "name": "Hex_panels", "kind": "material", "category": "Stylized", "tags": ["hexagons", "honeycomb", "science fiction", "animated", "procedural"] }
 ]

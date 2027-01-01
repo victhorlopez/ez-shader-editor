@@ -79,6 +79,10 @@ class ThreeNodesRenderer extends ThreePreview {
         if (this.getShader()?.samplers.some((sampler) => this.getName(sampler.name) === name)) this.resetMaterial();
     }
 
+    getTextureNames() {
+        return Object.keys(this.sources);
+    }
+
     getShader() {
         return this.next ? this.next.shader : this.shader;
     }
@@ -126,6 +130,12 @@ class ThreeNodesRenderer extends ThreePreview {
             delete this.hdrs[url];
             return null;
         });
+    }
+
+    async reset() {
+        await super.reset();
+        for (const loading of Object.values(this.hdrs)) (await loading)?.dispose();
+        this.hdrs = {};
     }
 
     updateEnvironment() {

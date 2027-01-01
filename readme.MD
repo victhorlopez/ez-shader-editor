@@ -63,9 +63,17 @@ Each call of `edit_graph` is one step for Undo. If one of its changes is not val
  * `src/ui/agents.js` has the steps to connect each agent, that the AI Agent button shows.
  * What each node is for is in `src/litegraph/node_help.js` of ez-node-shaderlib. A new node has to be there. It is also seen in Node Details.
 
+Your own model
+-----
+The arrow over the preview opens a `.glb` or an `.obj`, up to 50 MB, and they can also be dropped there. A `.glb` is joined in only one mesh, in the pose that it has without animations, centered and as big as the other meshes. Only its shape is used, not its materials. It has to be without compression (Draco or Meshopt), and with everything inside of the file.
+
+The exported scene has the file of the model. Download asks if it has to be inside of the graph. Undo, the links and the graph that is kept in the browser do not have it.
+
 Patterns
 -----
 The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the texture coordinates if there is nothing connected, or a solid pattern with a position, and they only move with a `Time` connected. `HeightToNormal` makes the normal of Output from any height. `Stylized_water` is an example with the three.
+
+`Noise` has three types: Smooth, Ridged, with bright lines like veins, and Turbulence, round like smoke. `Bricks`, `Checker`, `Dots` and `Hexagons` repeat in the texture coordinates, and give a mask and a random number for each cell. `Softness` makes their edges round, for `HeightToNormal`. `Shape` is only one circle, box, ring or polygon: with the `coordinate` of `Bricks` it is in each brick. `Brick_wall` and `Hex_panels` are examples.
 
 `Triplanar`, in `texture`, puts an image on the mesh from its three axes, so it needs no texture coordinates. It also does it with normal maps. `NormalBlend`, in `math`, joins two normals and keeps the details of both. `Mossy_bricks` is an example: the moss is where the bricks look up, and `RotateUV` turns its image.
 
@@ -135,7 +143,7 @@ Sharing a graph
 The Share button copies a link with the whole graph inside. Opening it, or pasting it in the Load window, opens the graph. It is the JSON of the graph, compressed and in base64, after the `#` of the address: no server keeps it, and its `format` says if this editor can open it. `src/editor/share.js` has how.
 
  * Images: only the ones that come with the editor, those of `list.txt`. Share says which ones are not in the link before copying it, and who opens it sees them as a plain texture. The addresses inside a link are never used.
- * A mesh that was dropped is not in the link either, it opens with Lee.
+ * Your model is not in the link either, it opens with Lee.
 
 Looking at the values
 -----
@@ -260,6 +268,8 @@ The tests drive the real editor in Chrome, which must be installed:
     npm test
 
 Everything is tested with each renderer, and the node materials with and without WebGPU. To use only one: `npx playwright test --project=nodes`.
+
+Each worker has only one page, where the editor starts again for each test, because loading it is most of the time. If a test changes something of the page that is not of the editor, like a prototype of the browser, set `shared.must_load = true`: see `SharedPage` in `tests/editor.mjs`.
 `tests/materials.spec.mjs` uses the exported materials in a scene without the editor.
 They check that every graph in `graphs` still generates the same shader, that every node in the palette compiles, and that building a graph by hand works.
 If you change the generated code on purpose, run `npx playwright test --update-snapshots` and review the changes in `tests/snapshots`.

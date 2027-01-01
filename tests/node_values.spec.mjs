@@ -23,6 +23,13 @@ const values = [
     ['rotate', 'coordinates/RotateUV', [[1, 0.5]], { angle: 90 }, [0.5, 0, 0]],
     ['rotate with an input', 'coordinates/RotateUV', [[1, 0.5], -90], { angle: 0 }, [0.5, 1, 0]],
     ['rotate around a corner', 'coordinates/RotateUV', [[0, 0.5]], { angle: 90, center_x: 0, center_y: 0 }, [0.5, 0, 0]],
+    // in the middle of a brick, in a joint, and in the joint of the next row, that is moved
+    ...[[[0.125, 0.0625], 1], [[0, 0.0625], 0], [[0.125, 0.1875], 0], [[0, 0.1875], 1]].map(([uv, result]) => [`bricks in ${uv}`, 'procedural/Bricks', [uv], {}, [result, result, result]]),
+    ...[[[0.05, 0.05], 1], [[0.15, 0.05], 0], [[0.15, 0.15], 1], [[-0.05, 0.05], 0]].map(([uv, result]) => [`checker in ${uv}`, 'procedural/Checker', [uv], {}, [result, result, result]]),
+    ...[[[0.0625, 0.0625], 1], [[0.01, 0.01], 0]].map(([uv, result]) => [`dots in ${uv}`, 'procedural/Dots', [uv], {}, [result, result, result]]),
+    ...[[[0.0625, 0.10825], 1], [[0, 0.10825], 0], [[0.125, 0.2165], 1]].map(([uv, result]) => [`hexagons in ${uv}`, 'procedural/Hexagons', [uv], {}, [result, result, result]]),
+    ...[['Circle', [0.8, 0.5], 1], ['Circle', [0.8, 0.8], 0], ['Box', [0.75, 0.5], 1], ['Box', [0.5, 0.75], 0], ['Ring', [0.5, 0.5], 0], ['Ring', [0.85, 0.5], 1],
+        ['Polygon', [0.5, 0.82], 1], ['Polygon', [0.5, 0.2], 0]].map(([shape, uv, result]) => [`${shape} in ${uv}`, 'procedural/Shape', [uv], { shape, sides: 3 }, [result, result, result]]),
     ['twirl', 'coordinates/Twirl', [[1, 0.5]], { angle: 180 }, [0.5, 0, 0]],
 ];
 
@@ -140,6 +147,8 @@ test('the new nodes compile in both shaders, and with the nodes that read the ne
     await editor.open('empty_graph.json');
     // [type, its output, properties]
     const nodes = [['coordinates/ScreenPosition', 0], ['coordinates/FrontFacing', 0], ['math/NormalBlend', 0], ['coordinates/RotateUV', 0], ['coordinates/Twirl', 0],
+        ['procedural/Bricks', 0], ['procedural/Bricks', 1], ['procedural/Checker', 0], ['procedural/Dots', 0], ['procedural/Hexagons', 0], ['procedural/Hexagons', 2],
+        ...['Circle', 'Box', 'Ring', 'Polygon'].map((shape) => ['procedural/Shape', 1, { shape }]), ...['Ridged', 'Turbulence'].map((Type) => ['procedural/Noise', 0, { Type }]),
         ...['Object', 'World'].flatMap((space) => ['Color', 'Normal map'].map((texture_type) => ['texture/Triplanar', 1, { space, texture_type }]))];
     for (const [type, slot, properties] of nodes) {
         for (const use of ['fragment', 'vertex', 'next pixel', 'normal']) {

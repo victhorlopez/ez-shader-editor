@@ -221,5 +221,5 @@ test('a graph and a mesh are opened from files', async ({ editor, page }) => {
     await choose(page.locator('#open_mesh'), { name: 'mine.obj', mimeType: 'text/plain', buffer: Buffer.from(mesh) });
     await expect.poll(() => page.evaluate(() => vik.app.view.mesh)).toBe('drop_mesh');
     await choose(page.locator('#open_mesh'), { name: 'mine.fbx', mimeType: 'text/plain', buffer: Buffer.from('') });
-    await expect(page.getByText('The mesh has to be an .obj file')).toBeVisible();
+    await expect(page.getByText('Only .glb and .obj')).toBeVisible();
 });

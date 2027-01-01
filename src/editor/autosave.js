@@ -6,9 +6,14 @@ export class Autosave {
     #getContent;
     #timer = null;
 
-    constructor(getContent) {
+    constructor(getContent, signal) {
         this.#getContent = getContent;
-        window.addEventListener('pagehide', () => { if (this.#timer) this.#save(); });
+        window.addEventListener('pagehide', () => this.finish(), { signal });
+    }
+
+    // Saves now what is waiting
+    finish() {
+        if (this.#timer) this.#save();
     }
 
     // null if there is none

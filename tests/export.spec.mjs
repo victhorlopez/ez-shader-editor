@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import { test, expect, exportFile } from './editor.mjs';
+import { addModel, createGlb, square } from './glb.mjs';
 
 test.beforeEach(({ renderer }) => test.skip(renderer === 'ez'));
 
@@ -24,11 +25,12 @@ function unzip(data) {
     return files;
 }
 
-const types = { html: 'text/html', js: 'text/javascript', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', obj: 'text/plain', hdr: 'application/octet-stream' };
+const types = { html: 'text/html', js: 'text/javascript', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', obj: 'text/plain', glb: 'model/gltf-binary', hdr: 'application/octet-stream' };
 const cdn = /^https:\/\/cdn\.jsdelivr\.net\/npm\/three@0\.\d+\.0\//;
 
-// Opens the files as a page of their own, with three.js from node_modules. Returns a picture of it
-async function run(context, files, size) {
+// Opens the files as a page of their own, with three.js from node_modules. Returns a picture of it: the first one that is like
+// `expected`, or the last one if none is. The first frames can still be compiling
+async function run(context, files, size, expected = null) {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -43,8 +45,14 @@ async function run(context, files, size) {
     await page.setViewportSize(size);
     await page.goto('http://127.0.0.1:4999/index.html');
     await expect.poll(() => errors.length || page.locator('canvas').count()).toBeTruthy();
-    await page.waitForTimeout(2500); // the first frames can still be compiling
-    const image = await page.screenshot();
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(async () => { for (let i = 0; i < 60; ++i) await new Promise(requestAnimationFrame); });
+    let image = await page.screenshot();
+    for (const end = Date.now() + 10000; expected && !errors.length && Date.now() < end;) {
+        if (await compare(page, [expected.image, image]) < expected.limit) break;
+        await page.waitForTimeout(100);
+        image = await page.screenshot();
+    }
     expect(errors).toEqual([]);
     await page.close();
     return image;
@@ -108,7 +116,7 @@ for (const graph of ['lee.json', 'reflection.json', 'instancing_grid.json', 'mos
         const preview = await takePreview(page);
         const files = unzip((await exportFile(page, all)).data);
         expect(Object.keys(files)).toEqual(expect.arrayContaining(['index.html', 'main.js', 'textures.js']));
-        const scene = await run(context, files, preview.size);
+        const scene = await run(context, files, preview.size, { image: preview.image, limit: 2 });
         await test.info().attach('preview', { body: preview.image, contentType: 'image/png' });
         await test.info().attach('scene', { body: scene, contentType: 'image/png' });
         expect(await compare(page, [preview.image, scene])).toBeLessThan(2);
@@ -134,7 +142,7 @@ for (const single of [false, true]) {
         const { data } = await exportFile(page, { ...all, single });
         const files = single ? { 'index.html': data } : unzip(data);
         if (!single) expect(Object.keys(files)).toContain('textures/studio.hdr');
-        const image = await run(context, files, preview.size);
+        const image = await run(context, files, preview.size, { image: preview.image, limit: 6 });
         expect(await compare(page, [preview.image, image])).toBeLessThan(6);
     });
 }
@@ -147,7 +155,7 @@ test('the raw shader exports the normal image of the .hdr', async ({ editor, pag
     const files = unzip((await exportFile(page, all)).data);
     expect(Object.keys(files)).toContain('textures/studio/px.jpg');
     expect(String(files['stage.js'])).not.toMatch(/HDRLoader|tone_mapping/);
-    expect(await compare(page, [preview.image, await run(context, files, preview.size)])).toBeLessThan(6);
+    expect(await compare(page, [preview.image, await run(context, files, preview.size, { image: preview.image, limit: 6 })])).toBeLessThan(6);
 });
 
 test('a scene can be only one file', async ({ editor, page, context }) => {
@@ -156,7 +164,7 @@ test('a scene can be only one file', async ({ editor, page, context }) => {
     const preview = await takePreview(page);
     const { name, data } = await exportFile(page, { ...all, single: true });
     expect(name).toBe('index.html');
-    expect(await compare(page, [preview.image, await run(context, { 'index.html': data }, preview.size)])).toBeLessThan(6);
+    expect(await compare(page, [preview.image, await run(context, { 'index.html': data }, preview.size, { image: preview.image, limit: 6 })])).toBeLessThan(6);
 });
 
 test('an animated scene moves', async ({ editor, page, context }) => {
@@ -239,6 +247,24 @@ async function buildProject(files, name) {
         .map((file) => [file.replace(/\\/g, '/'), fs.readFileSync(path.join(dist, file))]));
 }
 
+for (const single of [false, true]) {
+    test(`the scene of a .glb looks like the preview${single ? ', in one file' : ''}`, async ({ editor, page, context }) => {
+        await editor.open('checkers.json');
+        await stopTime(page);
+        // it is not symmetric, so it would be seen if it is turned around
+        await addModel(page, createGlb({ nodes: [{ mesh: 0 }, { mesh: 0, translation: [3, 1, 0], scale: [0.5, 2, 1] }], meshes: [square] }));
+        await editor.expectCompiled();
+        const preview = await takePreview(page);
+        const { data } = await exportFile(page, { ...all, single });
+        const files = single ? { 'index.html': data } : unzip(data);
+        if (!single) expect(Object.keys(files)).toEqual(expect.arrayContaining(['mesh.glb', 'geometry.js']));
+        const scene = await run(context, files, preview.size);
+        fs.writeFileSync(test.info().outputPath('preview.png'), preview.image);
+        fs.writeFileSync(test.info().outputPath('scene.png'), scene);
+        expect(await compare(page, [preview.image, scene])).toBeLessThan(2);
+    });
+}
+
 for (const graph of ['lee.json', 'instancing_grid.json', 'stylized_water.json']) {
     test(`the React component of ${graph} looks like the preview`, async ({ editor, page, context }) => {
         await editor.open(graph);
@@ -247,7 +273,7 @@ for (const graph of ['lee.json', 'instancing_grid.json', 'stylized_water.json'])
         const preview = await takePreview(page);
         const files = unzip((await exportFile(page, { ...all, format: 'react', vite: true })).data);
         expect(Object.keys(files)).toEqual(expect.arrayContaining(['GraphMaterial.jsx', 'App.jsx', 'main.jsx', 'package.json', 'vite.config.js']));
-        const scene = await run(context, await buildProject(files, 'react'), preview.size);
+        const scene = await run(context, await buildProject(files, 'react'), preview.size, { image: preview.image, limit: 2 });
         fs.writeFileSync(test.info().outputPath('preview.png'), preview.image);
         fs.writeFileSync(test.info().outputPath('scene.png'), scene);
         expect(await compare(page, [preview.image, scene])).toBeLessThan(2);
@@ -260,7 +286,7 @@ test('the React project has the light and the tone mapping', async ({ editor, pa
     await setLight(page);
     const preview = await takePreview(page);
     const files = unzip((await exportFile(page, { ...all, format: 'react', vite: true })).data);
-    const image = await run(context, await buildProject(files, `hdr-${test.info().project.name}`), preview.size);
+    const image = await run(context, await buildProject(files, `hdr-${test.info().project.name}`), preview.size, { image: preview.image, limit: 6 });
     expect(await compare(page, [preview.image, image])).toBeLessThan(6);
 });
 
