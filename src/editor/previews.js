@@ -1,16 +1,20 @@
 /**
  * The images inside the nodes. The renderer of the preview draws them, a few on each frame, and they are copied to a canvas for
- * each node. Only what changes is made again: a node has another shader if its code or its images are others.
+ * each node. Only what changes is made again: a node has another shader if its code or its images are others. The numbers of the
+ * nodes are not in the code, see createLive in the targets of ez-node-shaderlib.
  */
+import { createLive } from './renderers.js';
+
 const SIDE = 128; // of each image, in pixels of the page
-const WAIT = 150; // milliseconds without changes before making new shaders
-const MAX_NEW = 2; // shaders that are made in one frame
+const WAIT = 30; // milliseconds from a change to the new images: more changes can come together
+const MAX_NEW = 2; // shaders that are made at the same time
 const ANIMATION_STEP = 1000 / 15;
 const MIN_SCALE = 0.2; // of the graph, smaller than this nothing is seen
 
 export class Previews {
     enabled = true;
-    #items = new Map(); // by id of the node
+    #items = new Map(); // by id of the node. `shader` is the last one, and `material` was made with the code of `material_shader`
+    #making = 0;
     #renderer = null;
     #update_at = 0; // when the code has to be read again, 0 if nothing changed
     #last_animation = 0;
@@ -39,7 +43,7 @@ export class Previews {
 
     // Something may have changed
     update() {
-        this.#update_at = performance.now() + (this.#items.size ? WAIT : 0);
+        this.#update_at ||= performance.now() + (this.#items.size ? WAIT : 0);
     }
 
     getImage(node) {
@@ -59,15 +63,35 @@ export class Previews {
             this.#items.delete(id);
         }
         for (const node of this.graph._nodes) {
-            const shader = shaders[node.id];
-            if (!shader) continue;
+            if (!shaders[node.id]) continue;
+            const shader = createLive(this.graph.shader_target, shaders[node.id]);
             const images = shader.samplers.map(({ uniform, name, color }) => [uniform, name, color, this.textures.getState(name)]);
             const key = JSON.stringify([shader.shape, shader.material_code || shader.vertex_code + shader.fragment_code, images]);
             const item = this.#items.get(node.id) || { material: null, image: null };
-            item.is_new ||= item.key !== key;
             Object.assign(item, { key, shader });
+            if (item.material_key === key) item.material_shader = shader;
             this.#items.set(node.id, item);
         }
+    }
+
+    // The previous image stays until it is ready
+    async #make(item) {
+        const { key, shader } = item;
+        const renderer = this.#renderer;
+        item.making = true;
+        ++this.#making;
+        const material = await renderer.createPreview(shader);
+        --this.#making;
+        item.making = false;
+        if (renderer !== this.#renderer || ![...this.#items.values()].includes(item)) { // not needed anymore
+            if (material && !renderer.is_disposed) renderer.disposePreview(material);
+            return;
+        }
+        this.#dispose(item);
+        // the numbers can be others now
+        Object.assign(item, { material, material_key: key, material_shader: item.key === key ? item.shader : shader, values: null });
+        if (!material) item.image = null;
+        item.is_made = true;
     }
 
     // Called on each frame, before the preview is drawn: the images use its canvas. Returns if there is something new to see.
@@ -82,30 +106,25 @@ export class Previews {
 
         const is_step = now - this.#last_animation >= ANIMATION_STEP;
         if (is_step) this.#last_animation = now;
-        let made = 0;
         let drawn = false;
         for (const node of graph_canvas.visible_nodes) {
             const item = this.#items.get(node.id);
             if (!item || node.flags.collapsed) continue;
-            if (item.is_new) {
-                if (made === MAX_NEW) continue;
-                ++made;
-                this.#dispose(item);
-                item.material = this.#renderer.createPreview(item.shader);
-                item.is_new = false;
-                item.values = null;
-                if (!item.material) item.image = null;
+            if (item.material_key !== item.key && !item.making && this.#making < MAX_NEW) this.#make(item);
+            if (item.is_made) {
+                item.is_made = false;
                 drawn = true;
             }
             if (!item.material) continue;
+            const shader = item.material_shader;
             // the globals are uniforms, they change without another shader
-            let values = JSON.stringify(Object.values(item.shader.globals).map((global) => EZShaderLib.getGlobalValue(global)));
-            if (item.shader.shape === 'scene' || item.shader.shape === 'screen') {
+            let values = JSON.stringify([shader.values, Object.values(shader.globals).map((global) => EZShaderLib.getGlobalValue(global))]);
+            if (shader.shape === 'scene' || shader.shape === 'screen') {
                 if (item.values && !is_step) continue; // the camera can move in every frame, and these are slower
                 values += this.#renderer.getSceneState();
             }
-            if (item.values === values && !(item.shader.is_animated && is_step)) continue;
-            const source = this.#renderer.drawPreview(item.material, item.shader, SIDE);
+            if (item.values === values && !(shader.is_animated && is_step)) continue;
+            const source = this.#renderer.drawPreview(item.material, shader, SIDE);
             if (!source) continue; // there is no place for it now
             item.values = values;
             this.#copy(item, source);

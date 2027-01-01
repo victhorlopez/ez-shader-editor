@@ -75,6 +75,11 @@ export function getFaces(image) {
     });
 }
 
+// What needs another material when it changes. The numbers of the nodes are not here, they are in shader.values.
+function getKey(shader) {
+    return JSON.stringify([shader.material_code || [shader.vertex_code, shader.fragment_code], shader.instances, shader.samplers]);
+}
+
 export class ThreePreview {
     // plain_material is used when there is no graph, or it has errors
     constructor(renderer, plain_material) {
@@ -97,10 +102,7 @@ export class ThreePreview {
 
         this.scene = new THREE.Scene();
         this.plain_material = plain_material;
-        this.main = new THREE.Mesh(this.geometries.box, this.plain_material);
-        this.main.position.set(0, 0.5, 0);
-        this.main.frustumCulled = false; // the vertices can be moved by the shader
-        this.main.renderOrder = 2;
+        this.main = this.createMesh(this.geometries.box, this.plain_material, 1);
         this.scene.add(this.main);
 
         this.grid = new THREE.LineSegments(new THREE.GridHelper(50, 49).geometry, new THREE.LineBasicMaterial({ color: 0xffffff }));
@@ -148,16 +150,88 @@ export class ThreePreview {
         this.geometries[name] = parseMesh(text);
     }
 
+    // If it is the same material with other numbers, they only have to be given to it
+    setMaterial(shader) {
+        const key = shader && getKey(shader);
+        if (key && key === this.key) {
+            if (this.next) this.next.shader = shader;
+            else if (this.shader) this.shader = shader;
+        } else {
+            this.key = key;
+            this.next = { shader };
+            this.material_result = this.changeMaterial(this.next);
+        }
+        return this.material_result;
+    }
+
+    // Something that is not in the shader changed, like an image
+    resetMaterial() {
+        this.key = null;
+        this.setMaterial(this.next ? this.next.shader : this.shader);
+    }
+
+    // The previous material is seen until the new one is ready. They are compiled one by one, and only the last one that was asked for.
+    async changeMaterial(request) {
+        while (this.compiling) await this.compiling;
+        if (request !== this.next) return this.material_result;
+        let material = null;
+        let mesh = null;
+        let error = 'There is no shader';
+        if (request.shader) {
+            try {
+                material = this.createMaterial(request.shader);
+                mesh = this.createMesh(this.main.geometry, material, request.shader.instances);
+                Object.assign(material, this.settings);
+                this.compiling = this.compileMesh(mesh, this.camera, this.scene);
+                error = await this.compiling;
+            } catch (err) {
+                error = err.message || String(err);
+            } finally {
+                this.compiling = null;
+            }
+        }
+        if (error || request !== this.next || this.is_disposed) {
+            material?.dispose();
+            if (mesh?.isInstancedMesh) mesh.dispose();
+            material = null;
+            if (this.is_disposed) return null;
+            if (request !== this.next) return this.material_result;
+            mesh = this.createMesh(this.main.geometry, this.plain_material, 1);
+        }
+        this.next = null;
+        this.shader = material ? request.shader : null;
+        const previous = this.main;
+        this.scene.remove(previous);
+        if (previous.isInstancedMesh) previous.dispose();
+        if (previous.material !== this.plain_material) previous.material.dispose();
+        this.main = mesh;
+        this.scene.add(mesh);
+        return error;
+    }
+
     // The copies are in the same place, the shader moves them with their number
-    setInstances(count) {
-        if (count === (this.main.count || 1)) return;
-        const { geometry, material, position, frustumCulled, renderOrder } = this.main;
-        this.scene.remove(this.main);
-        if (this.main.isInstancedMesh) this.main.dispose();
-        this.main = count > 1 ? new THREE.InstancedMesh(geometry, material, count) : new THREE.Mesh(geometry, material);
-        this.main.position.copy(position);
-        Object.assign(this.main, { frustumCulled, renderOrder });
-        this.scene.add(this.main);
+    createMesh(geometry, material, count) {
+        const mesh = count > 1 ? new THREE.InstancedMesh(geometry, material, count) : new THREE.Mesh(geometry, material);
+        mesh.position.set(0, 0.5, 0);
+        mesh.frustumCulled = false; // the vertices can be moved by the shader
+        mesh.renderOrder = 2;
+        return mesh;
+    }
+
+    // null if it has errors, the graph has the same ones
+    async createPreview(shader) {
+        let material = null;
+        try {
+            material = this.createMaterial(shader);
+            const is_scene = shader.shape === 'scene' || shader.shape === 'screen';
+            const mesh = this.createMesh(shader.shape === 'sphere' ? this.geometries.sphere : shader.shape === 'scene' ? this.main.geometry : this.node_plane, material, 1);
+            const error = await this.compileMesh(mesh, is_scene ? this.camera : this.node_cameras[shader.shape], is_scene ? this.scene : this.node_scene);
+            if (!error) return material;
+        } catch {
+            // the same as with an error
+        }
+        material?.dispose();
+        return null;
     }
 
     // Only when it has to be another one, the person can move it after that
@@ -201,11 +275,11 @@ export class ThreePreview {
 
     updateView(view, target) {
         const geometry = this.geometries[view.mesh];
-        this.main.visible = !!geometry;
+        this.main.visible = !!geometry && !(this.next && !this.shader); // the first material is not ready
         if (geometry) this.main.geometry = geometry;
-        for (const [name, value] of Object.entries(target.getMaterialSettings(view.flags))) {
-            this.main.material[name] = typeof value === 'string' ? THREE[value] : value;
-        }
+        this.settings = Object.fromEntries(Object.entries(target.getMaterialSettings(view.flags))
+            .map(([name, value]) => [name, typeof value === 'string' ? THREE[value] : value]));
+        Object.assign(this.main.material, this.settings);
         const is_pool = view.mesh === 'pool';
         // the water is horizontal, it has to be seen from above
         this.setCamera(view.camera || (is_pool ? [0, 2, 2.6] : [0, 0.5, 2]));
@@ -214,6 +288,7 @@ export class ThreePreview {
     }
 
     dispose() {
+        this.is_disposed = true;
         this.controls.dispose();
         this.canvas.remove();
         this.renderer.dispose();

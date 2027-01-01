@@ -14,14 +14,17 @@
  *                                   A cubemap image is a horizontal cross, or its six faces in a column.
  *   setEnvironment(name)            the cubemap of the skybox, that shaders know as "cube_default"
  *   setMaterial(shader)             shader is the output of a graph for the target of the renderer. Returns null, or
- *                                   the errors if it does not compile, and then a plain material is used instead
+ *                                   the errors if it does not compile, and then a plain material is used instead. It can
+ *                                   also return a promise of that, and the previous material is seen until it is ready
  *                                   shader.instances is how many copies of the mesh have to be drawn
+ *                                   If the target has createLive, shader comes from it: with the same code and other `values`
+ *                                   nothing has to be compiled
  *   render(view)                    view is {mesh, flags, camera, show_grid, show_skybox}. camera is where it starts, or null
  *   dispose()
  *
  * These are optional, for the images inside the nodes. Without them there are none:
  *
- *   createPreview(shader)                   the material for a shader of graph.generatePreviews, or null if it has errors
+ *   createPreview(shader)                   promise of the material for a shader of graph.generatePreviews, or of null if it has errors
  *   drawPreview(material, shader, side)     draws it in the canvas of the preview, before render. Returns where it is, as
  *                                           {canvas, x, y, side, size} in pixels of the canvas, or null if there is no place. `size`
  *                                           is the one of the copy, if it is not the same
@@ -55,3 +58,8 @@ export const renderers = {
         load: load('ez.js'),
     },
 };
+
+// The shader as the preview uses it: with the numbers of the nodes as uniforms, if the target can do it
+export function createLive(target, shader) {
+    return target.createLive ? target.createLive(shader) : shader;
+}

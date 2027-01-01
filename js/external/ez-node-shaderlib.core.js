@@ -86,6 +86,15 @@ EZShaderLib.toLinear = function(color)
     });
 };
 
+// Replaces the numbers that people choose, that are the ones written with three decimals or more: the rest are part of the code.
+// `replace` gets each one and returns what to write in its place.
+EZShaderLib.replaceValues = function(code, replace)
+{
+    return code.replace(/([(,=+\-*\/<>]\s*)(-?\d+\.\d{3,})(?![\w.])/g, function(text, before, number){
+        return before + replace(Number(number));
+    });
+};
+
 // The code is indexed by this hash and written in its order, so changing it changes the generated shaders
 function hashString(s)
 {
@@ -1854,6 +1863,10 @@ EZShaderLib.glsl_helpers = {
  *   exportFile(shader, flags)      returns {name, content}, what is given to the user
  *   createPreview(code)            a shader that only shows a ShaderCode, a vec3, without light
  *
+ *   createLive(shader)             only for the targets that can do it: a copy of a shader for an editor, with the numbers of the nodes
+ *                                  as uniforms. They are in `values`, so a change of a number gives the same code with other values.
+ *                                  What is exported does not have them
+ *
  *   label                          name shown to people
  *   has_branches                   if `branch` writes the codes. If not, they have to be written before
  *   cubes_in_vertex                if cubemaps can be read in the vertex shader
@@ -2064,6 +2077,22 @@ EZShaderLib.targets.three = Object.assign({}, EZShaderLib.glsl, {
 
     sample2D: function(id, uv) { return "texture(" + id + ", " + uv + ")"; },
     sampleCube: function(id, dir) { return "texture(" + id + ", " + dir + ")"; },
+
+    // The uniform u_values has four of the `values` in each vector, the number of uniforms is limited
+    createLive: function(shader)
+    {
+        var values = [];
+        var codes = [shader.vertex_code, shader.fragment_code].map(function(code){
+            var start = code.indexOf("void main() {");
+            return [code.slice(0, start), EZShaderLib.replaceValues(code.slice(start), function(value){
+                var i = values.push(value) - 1;
+                return "u_values[" + Math.floor(i / 4) + "]." + "xyzw".charAt(i % 4);
+            })];
+        }).map(function(parts){
+            return parts.join(values.length ? "uniform vec4 u_values[" + Math.ceil(values.length / 4) + "];\n" : "");
+        });
+        return Object.assign({}, shader, {vertex_code: codes[0], fragment_code: codes[1], values: values});
+    },
 
     // Properties of the material for the rendering flags of the editor. The strings are names of constants of THREE.
     getMaterialSettings: function(flags)
@@ -2504,6 +2533,32 @@ EZShaderLib.targets["three-nodes"] = {
     color: function(rgba)
     {
         return "vec4(" + EZShaderLib.toLinear(rgba).map(function(value){ return value.toFixed(5); }).join(",") + ")";
+    },
+
+    // The material has the uniforms in live_values, in the order of `values`
+    createLive: function(shader)
+    {
+        var values = [];
+        var is_material = false; // before it there are only the functions of HELPERS
+        var lines = shader.material_code.split("\n").map(function(line){
+            is_material = is_material || /^const material = /.test(line);
+            if(!is_material || !/^\s*(const \w+|normal) = /.test(line))
+                return line;
+            if(/ = uniform\(/.test(line)) // it gets its value from the globals
+                return line.replace(/([(,]\s*)-?\d+(\.\d+)?(e-?\d+)?(?=[,)])/g, "$10");
+            return EZShaderLib.replaceValues(line, function(value){ return "live_" + (values.push(value) - 1); });
+        });
+        if(!values.length)
+            return Object.assign({}, shader, {material_code: lines.join("\n"), values: values});
+        var names = values.map(function(value, i){ return "live_" + i; });
+        lines.splice(lines.findIndex(function(line){ return /^const material = /.test(line); }) + 1, 0,
+            "const [" + names.join(", ") + "] = Array.from({ length: " + names.length + " }, () => uniform(0));",
+            "material.live_values = [" + names.join(", ") + "];");
+        return Object.assign({}, shader, {
+            material_code: lines.join("\n"),
+            imports: shader.imports.indexOf("uniform") == -1 ? shader.imports.concat("uniform") : shader.imports,
+            values: values
+        });
     },
 
     createPreview: function(code) { return this.createShader("basic", {albedo: code}); },

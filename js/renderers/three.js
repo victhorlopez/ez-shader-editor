@@ -117,40 +117,25 @@ class ThreeRenderer extends ThreePreview {
         this.environment = name;
     }
 
-    setMaterial(shader) {
-        const previous = this.main.material;
-        const material = shader && this.compile(shader);
-        this.shader = material ? shader : null;
-        this.setInstances(material ? shader.instances : 1);
-        this.main.material = material || this.plain_material;
-        if (previous !== this.plain_material) previous.dispose();
-        return material ? null : this.shader_error || 'There is no shader';
-    }
-
-    compile(shader) {
+    createMaterial(shader) {
         // Every uniform needs an initial value, updateUniforms sets the real one. The camera is given by three.js.
         const uniforms = {};
         for (const [name, type] of Object.entries(EZShaderLib.getUniforms(shader))) {
             if (type in sizes && name !== target.eye) uniforms[name] = { value: sizes[type] ? new Array(sizes[type]).fill(0) : 0 };
         }
         for (const [name, value] of Object.entries(EZShaderLib.getUniformValues(shader))) uniforms[name] = { value };
+        if (shader.values?.length) uniforms.u_values = { value: [] };
         for (const { uniform, name, cube } of shader.samplers) uniforms[uniform] = { value: this.getTexture(name, cube) };
 
-        const material = createMaterial(shader.vertex_code, shader.fragment_code, uniforms, {});
-        this.shader_error = null;
-        // three.js checks a program the first time that it is used
-        const mesh = new THREE.Mesh(this.geometries.box, material);
-        this.renderer.compile(mesh, this.camera, this.scene);
-        this.renderer.properties.get(material).currentProgram.getUniforms();
-        if (!this.shader_error) return material;
-        material.dispose();
-        return null;
+        return createMaterial(shader.vertex_code, shader.fragment_code, uniforms, {});
     }
 
-    createPreview(shader) {
-        const material = this.compile(shader);
+    async compileMesh(mesh, camera, scene) {
+        await this.renderer.compileAsync(mesh, camera, scene);
+        // three.js checks a program the first time that it is used
         this.shader_error = null;
-        return material;
+        this.renderer.properties.get(mesh.material).currentProgram?.getUniforms();
+        return this.shader_error;
     }
 
     drawPreview(material, shader, side) {
@@ -165,6 +150,7 @@ class ThreeRenderer extends ThreePreview {
     setUniforms({ uniforms }, shader, dt) {
         if (uniforms.u_time) uniforms.u_time.value = this.time;
         if (uniforms.u_frame_time) uniforms.u_frame_time.value = dt;
+        if (uniforms.u_values) uniforms.u_values.value = [...shader.values, 0, 0, 0].slice(0, Math.ceil(shader.values.length / 4) * 4);
         for (const global of Object.values(shader.globals)) {
             if (uniforms[global.name]) uniforms[global.name].value = EZShaderLib.getGlobalValue(global);
         }

@@ -55,7 +55,10 @@ class Editor {
 
     // three.js builds a node material when it is drawn, and then writes the errors in the console.
     async expectCompiled() {
-        await this.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await this.page.evaluate(async () => {
+            await vik.app.ready;
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
         const shader = await this.shader();
         expect(shader.compiled, `shader should compile\n${this.errors.join('\n')}\n${shader.fragment}`).toBe(true);
         return shader;

@@ -2,7 +2,7 @@ import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphMaterial, LGraphTexture
 import { loadGraph, loadList, paths } from './assets.js';
 import { known, readChoice, saveChoice } from './preferences.js';
 import { describeNode } from './properties.js';
-import { renderers } from './renderers.js';
+import { createLive, renderers } from './renderers.js';
 import { Previews } from './previews.js';
 import { Textures } from './textures.js';
 
@@ -55,6 +55,8 @@ export class Editor {
     #handlers = {};
     #version = 0;
     #renderer = null; // see renderers.js
+    #material_request = null; // the one that the renderer is compiling
+    ready = Promise.resolve(); // when the last material is seen, or material_error says why not
     #renderer_id = null;
     #renderer_request = 0;
     #pixel_ratio = window.devicePixelRatio;
@@ -264,6 +266,11 @@ export class Editor {
 
     // ---- Shader
 
+    // if the preview still has the previous material
+    get is_compiling() {
+        return !!this.#material_request;
+    }
+
     compile(force, draw) {
         if (this.#renderer && (this.live_update || force)) {
             let error = null;
@@ -276,15 +283,20 @@ export class Editor {
 
             const shader = this.graph.shader_output;
             if (shader) this.#addSceneGlobals(shader);
-            this.material_error = this.#renderer.setMaterial(shader);
-            if (error) {
-                this.material_error = error;
-                console.error(error);
-            }
-            if (shader && this.material_error) {
-                console.log(shader.material_code || `vertex:\n${shader.vertex_code}\nfragment:\n${shader.fragment_code}`);
-                console.error(this.material_error);
-            }
+            const result = this.#renderer.setMaterial(shader && createLive(this.graph.shader_target, shader));
+            const request = this.#material_request = {};
+            const finish = (material_error) => {
+                if (request !== this.#material_request) return; // there is another one after it
+                this.#material_request = null;
+                this.material_error = error || material_error;
+                if (error) console.error(error);
+                if (shader && this.material_error) {
+                    console.log(shader.material_code || `vertex:\n${shader.vertex_code}\nfragment:\n${shader.fragment_code}`);
+                    console.error(this.material_error);
+                }
+            };
+            if (result instanceof Promise) this.ready = result.then(finish);
+            else finish(result);
             if (shader) this.code = describeCode(shader, this.graph.shader_target.label);
             this.previews.update();
             if (draw) this.draw();

@@ -147,6 +147,21 @@ test('SceneDepth shows the depth of the scene, seen by its camera', async ({ edi
     }
 });
 
+test('the depth is seen in a graph that was just opened', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three-nodes', 'the raw shader can not read the scene');
+    // without editor.open, that compiles again
+    await page.goto(`/?renderer=three-nodes${editor.backend ? `&backend=${editor.backend}` : ''}&graph=stylized_water.json`);
+    // how many different greys the image has: it is empty without the mesh
+    const count = () => page.evaluate(() => {
+        const node = vik.app.graph?.findNodesByType('coordinates/SceneDepth')[0];
+        const image = node && vik.app.previews.getImage(node);
+        if (!image) return 0;
+        const { data } = image.getContext('2d').getImageData(0, 0, image.width, image.height);
+        return new Set(data.filter((value, i) => i % 4 === 0)).size;
+    });
+    await expect.poll(count).toBeGreaterThan(20);
+});
+
 test('SceneDepth is only far in the raw shader, and has no image', async ({ editor, page, renderer }) => {
     test.skip(renderer !== 'three');
     await editor.open('empty_graph.json');

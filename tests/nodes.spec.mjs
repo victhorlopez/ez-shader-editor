@@ -36,6 +36,7 @@ async function tryNode({ type, slot = 0, sources = {}, rejectedFirst = false }) 
     if (!used) return 'the output connects to nothing';
 
     vik.app.compile(true, true);
+    await vik.app.ready;
     if (vik.app.material_error !== null) return `the shader does not compile: ${vik.app.material_error}`;
     // node materials are built when they are drawn
     if (testGraph.shader_output.material_code) await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -130,19 +131,24 @@ test('nodes compile with inputs left unconnected', async ({ editor, page }) => {
 
 test('a texture without image can feed any node', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    const failures = await page.evaluate(() => ['math/Mul', 'math/Dot', 'math/Pow', 'math/Mix', 'math/Clamp', 'math/SmoothStep', 'math/Sin', 'coordinates/VecToComps', 'coordinates/VecToVec'].filter((type) => {
-        testGraph.clear();
-        const [output, node, texture] = ['core/Output', type, 'texture/TextureSample'].map((type) => {
-            const node = LiteGraph.createNode(type);
-            testGraph.add(node);
-            return node;
-        });
-        texture.connect(1, node, 0);
-        node.connect(0, output, 0);
-        if (output.inputs[0].link == null) node.connect(0, output, 5);
-        vik.app.compile(true, true);
-        return vik.app.material_error !== null;
-    }));
+    const failures = await page.evaluate(async () => {
+        const failures = [];
+        for (const type of ['math/Mul', 'math/Dot', 'math/Pow', 'math/Mix', 'math/Clamp', 'math/SmoothStep', 'math/Sin', 'coordinates/VecToComps', 'coordinates/VecToVec']) {
+            testGraph.clear();
+            const [output, node, texture] = ['core/Output', type, 'texture/TextureSample'].map((type) => {
+                const node = LiteGraph.createNode(type);
+                testGraph.add(node);
+                return node;
+            });
+            texture.connect(1, node, 0);
+            node.connect(0, output, 0);
+            if (output.inputs[0].link == null) node.connect(0, output, 5);
+            vik.app.compile(true, true);
+            await vik.app.ready;
+            if (vik.app.material_error !== null) failures.push(type);
+        }
+        return failures;
+    });
     expect(failures).toEqual([]);
 });
 
@@ -172,7 +178,7 @@ test('CompsToVec fills the gaps with 0', async ({ editor, page }) => {
 for (const type of ['math/Clamp', 'math/SmoothStep', 'math/Mix', 'math/If', 'math/Mul', 'math/Sin', 'coordinates/CompsToVec']) {
     test(`${type} can be connected to Output first`, async ({ editor, page }) => {
         await editor.open('empty_graph.json');
-        const failures = await page.evaluate((type) => {
+        const failures = await page.evaluate(async (type) => {
             const failures = [];
             const create = (type) => {
                 const node = LiteGraph.createNode(type);
@@ -184,20 +190,21 @@ for (const type of ['math/Clamp', 'math/SmoothStep', 'math/Mix', 'math/If', 'mat
                     testGraph.clear();
                     const output = create('core/Output');
                     const node = create(type);
-                    const check = (step) => {
+                    const check = async (step) => {
                         vik.app.compile(true, true);
+                        await vik.app.ready;
                         if (vik.app.material_error !== null) failures.push(`${name}, ${source}, ${step}`);
                     };
                     node.connect(0, output, slot);
-                    check('nothing connected');
-                    node.inputs.forEach((input, index) => {
+                    await check('nothing connected');
+                    for (const index of node.inputs.keys()) {
                         create(source).connect(0, node, index);
-                        check(`input ${index} connected`);
-                    });
-                    node.inputs.forEach((input, index) => {
-                        if (input.link != null) node.disconnectInput(index);
-                        check(`input ${index} unplugged`);
-                    });
+                        await check(`input ${index} connected`);
+                    }
+                    for (const index of node.inputs.keys()) {
+                        if (node.inputs[index].link != null) node.disconnectInput(index);
+                        await check(`input ${index} unplugged`);
+                    }
                 }
             }
             return failures;

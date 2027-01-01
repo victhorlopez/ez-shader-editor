@@ -37,9 +37,9 @@ class ThreeNodesRenderer extends ThreePreview {
         // As strong as in the other renderers: the light of three.js is divided by PI, and it is linear. So the shadows of the
         // raw shader, that are 0.2 on the screen, need much less than 0.2 here.
         this.light = new THREE.DirectionalLight(0xffffff, Math.PI);
-        this.light.target = this.main;
+        this.light.target.position.copy(this.main.position);
         this.ambient = new THREE.AmbientLight(0xffffff, EZShaderLib.toLinear([0.2])[0] * Math.PI);
-        this.scene.add(this.light, this.ambient);
+        this.scene.add(this.light, this.light.target, this.ambient);
 
         // for the images of the nodes that read the depth of the scene
         this.depth_material = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide });
@@ -60,7 +60,11 @@ class ThreeNodesRenderer extends ThreePreview {
         if (source instanceof ArrayBuffer) console.warn(`${name}: .dds images only work with ez-render`);
         else if (source) this.sources[name] = { image: source, cube: !!cube };
         if (name === this.environment) this.updateEnvironment();
-        if (this.shader?.samplers.some((sampler) => this.getName(sampler.name) === name)) this.setMaterial(this.shader);
+        if (this.getShader()?.samplers.some((sampler) => this.getName(sampler.name) === name)) this.resetMaterial();
+    }
+
+    getShader() {
+        return this.next ? this.next.shader : this.shader;
     }
 
     getName(name) {
@@ -86,7 +90,7 @@ class ThreeNodesRenderer extends ThreePreview {
     setEnvironment(name) {
         this.environment = name;
         this.updateEnvironment();
-        if (this.shader?.samplers.some((sampler) => sampler.name === 'cube_default')) this.setMaterial(this.shader);
+        if (this.getShader()?.samplers.some((sampler) => sampler.name === 'cube_default')) this.resetMaterial();
     }
 
     updateEnvironment() {
@@ -99,12 +103,10 @@ class ThreeNodesRenderer extends ThreePreview {
         return target.createMaterial(shader, THREE, TSL, textures);
     }
 
-    createPreview(shader) {
-        try {
-            return this.createMaterial(shader);
-        } catch {
-            return null; // the graph has the same error
-        }
+    // The errors of WebGPU are written in the console
+    async compileMesh(mesh, camera, scene) {
+        await this.renderer.compileAsync(mesh, camera, scene);
+        return null;
     }
 
     drawPreview(material, shader, side) {
@@ -116,7 +118,7 @@ class ThreeNodesRenderer extends ThreePreview {
     // What has to be drawn again when it changes: the camera and the meshes
     getSceneState() {
         const { width, height } = this.canvas;
-        return [width, height, this.main.geometry.uuid, this.grid.visible, this.pool.visible, ...this.camera.matrixWorld.elements].join();
+        return [width, height, this.main.geometry.uuid, this.main.visible, this.grid.visible, this.pool.visible, ...this.camera.matrixWorld.elements].join();
     }
 
     // The value with the depth of the real scene, seen by its camera. Everything else is drawn without color, only for its depth.
@@ -160,25 +162,8 @@ class ThreeNodesRenderer extends ThreePreview {
             size: Math.min(square, Math.round(side * this.renderer.getPixelRatio())) };
     }
 
-    setMaterial(shader) {
-        let material = null;
-        let error = 'There is no shader';
-        if (shader) {
-            try {
-                material = this.createMaterial(shader);
-            } catch (err) {
-                error = err.message || String(err);
-            }
-        }
-        const previous = this.main.material;
-        this.shader = material ? shader : null;
-        this.setInstances(material ? shader.instances : 1);
-        this.main.material = material || this.plain_material;
-        if (previous !== this.plain_material) previous.dispose();
-        return material ? null : error;
-    }
-
-    updateGlobals(material, { globals }) {
+    updateGlobals(material, { globals, values }) {
+        material.live_values?.forEach((uniform, i) => { uniform.value = values[i]; });
         const uniforms = material.uniforms || {};
         for (const global of Object.values(globals)) {
             const uniform = uniforms[global.name];

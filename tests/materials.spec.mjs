@@ -158,7 +158,7 @@ test('the inputs of Output depend on the material', async ({ editor, page }) => 
 
 test('a graph can not run its own code', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    const result = await page.evaluate(() => {
+    const result = await page.evaluate(async () => {
         window.hacked = false;
         const output = testGraph.findNodesByType('core/Output')[0];
         const errors = [];
@@ -168,6 +168,7 @@ test('a graph can not run its own code', async ({ editor, page }) => {
             node.properties.value = { toFixed: () => value };
             node.connect(0, output, 5);
             vik.app.compile(true, true);
+            await vik.app.ready;
             errors.push(vik.app.material_error);
             testGraph.remove(node);
         }
