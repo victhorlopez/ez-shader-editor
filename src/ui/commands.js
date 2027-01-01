@@ -42,13 +42,7 @@ const list = [
             event.currentTarget.href = url;
         },
     },
-    {
-        id: 'export_code', label: 'Export', icon: 'fa-file-code-o',
-        run({ editor, popups }) {
-            if (editor.can_export) popups.open('export');
-            else popups.open('alert', { message: 'A post-process can not be exported yet. Download saves its graph.' });
-        },
-    },
+    { id: 'export_code', label: 'Export', icon: 'fa-file-code-o', run: ({ popups }) => popups.open('export') },
     { id: 'share', label: 'Share', icon: 'fa-link', run: ({ share }) => share.start() },
     {
         id: 'use_agent', label: 'AI Agent', icon: 'fa-magic', title: 'Make a material with ChatGPT, Claude or another agent',

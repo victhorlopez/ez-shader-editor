@@ -111,7 +111,7 @@ export class Editor {
         this.compiler = new Compiler(graph, {
             getRenderer: () => this.preview.renderer,
             getSceneProperties,
-            getEffects: () => (this.has_postprocess ? this.effects.list.filter(({ is_on }) => is_on) : []),
+            getEffects: () => this.#getActiveEffects(),
             getSubject: () => this.effects.subject,
             onShader: (draw) => {
                 this.previews.update();
@@ -280,28 +280,28 @@ export class Editor {
         return hasPostProcess(this.graph.shader_target) && !!this.preview.renderer?.setPostProcess;
     }
 
+    // The post-processes that are drawn over the material
+    #getActiveEffects() {
+        return this.has_postprocess ? this.effects.list.filter(({ is_on }) => is_on) : [];
+    }
+
     // ---- Export
 
-    // A post-process can not be exported yet
-    get can_export() {
-        return this.document.kind === 'material';
+    getExportFormats() {
+        return this.files.getExportFormats({ kind: this.document.kind, effects: this.#getActiveEffects() });
     }
 
     // {name, url}, or null if there is no shader
     exportShader() {
-        const written = this.#writeShader();
+        const written = this.compiler.write(this.preview.view.flags);
         return written && this.files.saveShader(written);
     }
 
     // What Export gives. null if there is no shader
     async createExport(options) {
         await this.settle();
-        const written = this.#writeShader();
+        const written = this.compiler.writeAll(this.preview.view.flags);
         return written && this.files.createExport(written, this.textures, options);
-    }
-
-    #writeShader() {
-        return this.can_export ? this.compiler.write(this.preview.view.flags) : null;
     }
 
     // ---- Images of what is seen

@@ -34,6 +34,9 @@ export const readEffects = (content) => (content.postprocess || []).slice(0, MAX
 
 export const readSubject = ({ subject }) => (subject ? createCopy(String(subject.name || ''), String(subject.source || ''), subject.graph, 'material') : null);
 
+// What is under a post-process without a subject, as the renderer draws it without a shader
+export const plain_subject = { name: 'Material', source: '', graph: { material: 'lambert', nodes: [{ id: 1, type: 'core/Output', pos: [0, 0] }], links: [], last_node_id: 1, last_link_id: 0 } };
+
 // Shaders of the copies. They only change with the target, or with another copy
 export class CopyShaders {
     #shaders = new WeakMap(); // by copy: {target, shader}

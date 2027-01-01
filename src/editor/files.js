@@ -162,11 +162,12 @@ export class Files {
         return { name: file.name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(file.content)}` };
     }
 
-    // What can be exported with this renderer, see export/index.js
-    getExportFormats() {
-        return this.#preview.renderer ? describeFormats(this.#preview.renderer) : [];
+    // What can be exported with this renderer, see export/index.js. source is {kind, effects}
+    getExportFormats(source) {
+        return this.#preview.renderer ? describeFormats(this.#preview.renderer, source) : [];
     }
 
+    // `written` is what writeAll of the compiler returns
     createExport(written, textures, options) {
         const { renderer, view } = this.#preview;
         return createExport({ ...written, renderer, textures, view, content: this.#document.getContent() }, options);

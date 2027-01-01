@@ -1,3 +1,4 @@
+import { describeEffect } from './effects.js';
 import { describeMaterial } from './textures.js';
 
 // GraphMaterial.jsx: the material as a component of React Three Fiber
@@ -36,15 +37,64 @@ ${update.map((line) => `        ${line}\n`).join('')}    });
 `;
 }
 
-// App.jsx: the scene of the preview with the component
-export function writeApp({ shader, renderer, view }, { controls, has_environment }) {
+// GraphPostProcess.jsx: the post-process as a component of React Three Fiber
+export function writeEffectComponent({ shader, file }) {
+    const has_textures = shader.samplers.length > 0;
+    const { urls_name } = describeEffect({ file });
+    return `// Made with ez-shader-editor. The post-process for React Three Fiber 9, anywhere inside of the Canvas:
+//
+//   <Canvas gl={...}>
+//     <YourScene />
+//     <GraphPostProcess />
+//   </Canvas>
+//
+// It draws the scene, so there can be only one. To join it with other effects use ${file.create} of ${file.name} in your own pipeline.
+// It needs WebGPURenderer in the \`gl\` of the Canvas.
+// \`uniforms\` changes its values, like <GraphPostProcess uniforms={{ name: 2 }} />.
+${has_textures ? '// It waits for its images, so it has to be inside of a <Suspense>.\n' : ''}import { ${has_textures ? 'use, ' : ''}useEffect, useMemo } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { ${file.pipeline}${has_textures ? `, ${file.load}` : ''} } from './${file.name}';
+${has_textures ? `import { ${urls_name} } from './textures.js';
+
+let loading = null; // the images are loaded once
+` : ''}
+export function GraphPostProcess({ uniforms }) {
+    const gl = useThree((state) => state.gl);
+    const scene = useThree((state) => state.scene);
+    const camera = useThree((state) => state.camera);
+${has_textures ? `    const textures = use(loading ??= ${file.load}(${urls_name}));
+    const pipeline = useMemo(() => ${file.pipeline}(gl, scene, camera, { textures }), [gl, scene, camera, textures]);` : `    const pipeline = useMemo(() => ${file.pipeline}(gl, scene, camera), [gl, scene, camera]);`}
+    useEffect(() => () => {
+        pipeline.scenePass.dispose();
+        pipeline.dispose();
+    }, [pipeline]);
+    useEffect(() => {
+        for (const [name, value] of Object.entries(uniforms || {})) {
+            const uniform = pipeline.outputNode.uniforms?.[name];
+            if (!uniform) console.warn(\`The post-process does not have the uniform \${name}\`);
+            else if (Array.isArray(value) && uniform.value?.fromArray) uniform.value.fromArray(value);
+            else uniform.value = value;
+        }
+    }, [pipeline, uniforms]);
+    useFrame(() => pipeline.render(), 1); // with a priority, React Three Fiber does not draw the scene by itself
+    return null;
+}
+`;
+}
+
+/**
+ * App.jsx: the scene of the preview with the component
+ *
+ * @param {String} post how the post-processes are drawn: with the `component` of writeEffectComponent, with `pipeline`.js, or null if there are none
+ */
+export function writeApp({ shader, renderer, view }, { controls, has_environment, post }) {
     const has_tone_mapping = renderer.has_lighting && view.environment.tone_mapping !== 'None';
     const names = ['createRenderer', 'createSurroundings', 'loadGeometry', 'view', ...(has_environment ? ['addEnvironment'] : [])];
-    const hooks = ['useMemo', 'use', 'Suspense', ...(controls || has_environment ? ['useEffect'] : [])].sort();
+    const hooks = ['useMemo', 'use', 'Suspense', ...(controls || has_environment || post === 'pipeline' ? ['useEffect'] : []), ...(post === 'pipeline' ? ['useState'] : [])].sort();
     return `import { ${hooks.join(', ')} } from 'react';
-import { Canvas${controls || has_environment ? ', useThree' : ''} } from '@react-three/fiber';
+import { Canvas${post === 'pipeline' ? ', useFrame' : ''}${controls || has_environment || post === 'pipeline' ? ', useThree' : ''} } from '@react-three/fiber';
 ${controls ? "import { OrbitControls } from 'three/addons/controls/OrbitControls.js';\n" : ''}import { GraphMaterial } from './GraphMaterial.jsx';
-import { ${names.join(', ')} } from './stage.js';
+${{ component: "import { GraphPostProcess } from './GraphPostProcess.jsx';\n", pipeline: "import { createPipeline } from './pipeline.js';\n" }[post] || ''}import { ${names.join(', ')} } from './stage.js';
 
 const geometry_loading = loadGeometry();
 ${controls ? `
@@ -62,6 +112,33 @@ function Controls() {
 function Environment() {
     const scene = useThree(({ scene }) => scene);
     useEffect(() => { addEnvironment(scene); }, [scene]);
+    return null;
+}
+` : ''}${post === 'pipeline' ? `
+function PostProcess() {
+    const gl = useThree((state) => state.gl);
+    const scene = useThree((state) => state.scene);
+    const camera = useThree((state) => state.camera);
+    const [pipeline, setPipeline] = useState(null);
+    useEffect(() => {
+        let is_current = true;
+        let current = null;
+        const dispose = () => {
+            current?.scenePass.dispose();
+            current?.dispose();
+        };
+        createPipeline(gl, scene, camera).then((created) => {
+            current = created;
+            if (is_current) setPipeline(created);
+            else dispose();
+        });
+        return () => {
+            is_current = false;
+            setPipeline(null);
+            dispose();
+        };
+    }, [gl, scene, camera]);
+    useFrame(() => (pipeline ? pipeline.render() : gl.render(scene, camera)), 1); // with a priority, React Three Fiber does not draw by itself
     return null;
 }
 ` : ''}
@@ -83,7 +160,10 @@ export function App() {
 ${has_environment ? '        <Environment />\n' : ''}${controls ? '        <Controls />\n' : ''}        <Suspense fallback={null}>
             <Mesh />
         </Suspense>
-    </Canvas>;
+${{ component: `        <Suspense fallback={null}>
+            <GraphPostProcess />
+        </Suspense>
+`, pipeline: '        <PostProcess />\n' }[post] || ''}    </Canvas>;
 }
 `;
 }

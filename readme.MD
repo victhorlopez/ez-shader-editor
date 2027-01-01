@@ -50,7 +50,20 @@ A post-process changes the image of the whole scene, like an outline or a vignet
  * Properties chooses which material is seen under it.
  * A material has a list of them in Properties, and they are drawn in that order. They are copies, inside of the file of the material: the arrows in a circle get the last version of an example. The material itself, and what it exports, is the same with or without them.
 
-They only work with node materials, and they can not be exported yet.
+They only work with node materials. What Export gives for a post-process:
+
+ * **Post-process** is only `postprocess.js`, for your own scene. It does not need the materials of the editor. It needs `WebGPURenderer`.
+
+       import { createPostProcessPipeline } from './postprocess.js';
+
+       const pipeline = createPostProcessPipeline(renderer, scene, camera);
+       renderer.setAnimationLoop(() => pipeline.render()); // and not renderer.render(scene, camera)
+
+   If you already have a `RenderPipeline`, `createPostProcess(scenePass, camera, { color })` gives its node, where `color` is the image that it changes, like another effect. If the graph reads the distance, the pass needs `{ samples: 0 }`: the file says it.
+ * **React component** is `<GraphPostProcess />`, anywhere inside of the `<Canvas>`.
+ * **Scene** is the whole preview, with the material that is under it.
+
+A material alone never has its list of post-processes. Its scene and its `npm project` can have them, with the choice `Post-process`. A `.glb` can't.
 
 What kinds of graphs there are, and which nodes each one accepts, is in `src/litegraph/graph_kinds.js` of ez-node-shaderlib. `js/renderers/three-post.js` draws them.
 

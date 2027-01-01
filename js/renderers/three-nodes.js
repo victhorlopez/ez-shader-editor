@@ -246,6 +246,22 @@ class ThreeNodesRenderer extends ThreePreview {
         });
     }
 
+    writePipeline(effects) {
+        const samples = effects.some(({ shader }) => shader.reads_depth) ? ', { samples: 0 }' : '';
+        const loaded = effects.map(({ file, urls_name }) => (file.load ? `{ textures: await ${file.load}(${urls_name}), ` : '{ '));
+        const urls = effects.filter(({ file }) => file.load).map(({ urls_name }) => urls_name);
+        return `// The post-processes of the scene, in the order that they are drawn: each one changes the image that the one before it gives.
+import * as THREE from 'three/webgpu';
+import { pass } from 'three/tsl';
+${effects.map(({ file, path }) => `import { ${[file.create, file.load].filter(Boolean).join(', ')} } from './${path}';\n`).join('')}${urls.length ? `import { ${urls.join(', ')} } from './textures.js';\n` : ''}
+export async function createPipeline(renderer, scene, camera) {
+    const scenePass = pass(scene, camera${samples});
+    let color = scenePass;
+${effects.map(({ file }, i) => `    color = ${file.create}(scenePass, camera, ${loaded[i]}color });\n`).join('')}    return Object.assign(new THREE.RenderPipeline(renderer, color), { scenePass });
+}
+`;
+    }
+
     // three.js gives the time to the node materials
     writeUpdate() {
         return [];

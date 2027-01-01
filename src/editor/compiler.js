@@ -1,6 +1,6 @@
 // From the graph to the shader that the preview has. It also knows if that shader is right.
 import { EZShaderLib, LiteGraph } from './libraries.js';
-import { CopyShaders, getKind } from './postprocess.js';
+import { CopyShaders, getKind, plain_subject } from './postprocess.js';
 import { createLive } from './renderers.js';
 
 const node_target = EZShaderLib.targets['three-nodes'];
@@ -104,8 +104,13 @@ export class Compiler {
         }
     }
 
+    // [{name, shader}]
+    #getEffects(errors) {
+        return this.#options.getEffects().map((effect) => ({ name: effect.name, shader: this.#getCopyShader(effect, errors) })).filter(({ shader }) => shader);
+    }
+
     #getEffectShaders(errors) {
-        return this.#options.getEffects().map((effect) => this.#getCopyShader(effect, errors)).filter(Boolean);
+        return this.#getEffects(errors).map(({ shader }) => shader);
     }
 
     #addSceneGlobals(shader) {
@@ -131,6 +136,24 @@ export class Compiler {
             this.#addSceneGlobals(shader);
         }
         return { shader, file: shader_target.exportFile(shader, flags) };
+    }
+
+    // The same with what goes with it: {kind, shader, file, effects}, see export/formats.js. Throws an error if something of it can't be written
+    writeAll(flags) {
+        const written = this.write(flags);
+        if (!written) return null;
+        const { shader_target } = this.#graph;
+        const kind = getKind(this.#graph);
+        const errors = [];
+        const is_material = kind === 'material';
+        const effects = is_material ? this.#getEffects(errors) : [{ name: 'Graph', ...written }];
+        const subject = is_material ? null : this.#getCopyShader(this.#options.getSubject() || plain_subject, errors);
+        if (errors.length) throw new Error(errors.join('. '));
+        return {
+            kind,
+            ...(is_material ? written : { shader: subject, file: shader_target.exportFile(subject, flags) }),
+            effects: effects.map((effect) => ({ ...effect, exportFile: (options) => shader_target.exportFile(effect.shader, null, options) })),
+        };
     }
 
     // ---- The material of the graph, only the node materials have it
