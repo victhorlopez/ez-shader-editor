@@ -76,6 +76,8 @@ The buttons over the graph, and their keys:
 
 Ctrl+Z undoes and Ctrl+Shift+Z (or Ctrl+Y) does it again, up to 100 steps, also the properties, the light and opening another graph. `src/editor/history.js` looks at the whole graph after anything that could change it, so new features do not have to do anything for this.
 
+The Save button (Ctrl+S) keeps the graph in the browser with a name, and Load shows these graphs above the examples, where they can also be deleted. They are in the `localStorage` of the page, that has about 5 MB, and they are lost if the data of the browser is deleted: use Download to have a file. Your own model is not in them. `src/editor/saved.js` has how.
+
 The last graph that was changed is also kept in the browser. In the next visit a message offers to restore it.
 
 Each saved graph has its `format`, a whole number that is in `src/editor/format.js`:

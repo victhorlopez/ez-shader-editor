@@ -192,7 +192,7 @@ test('the menu has everything of the big screens', async ({ editor, page }) => {
     await open(editor, page);
     const more = page.locator('#phone_more');
     await more.tap();
-    await expect(page.locator('#top-buttons a')).toHaveCount(12);
+    await expect(page.locator('#top-buttons a')).toHaveCount(13);
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#download_code').tap()]);
     expect(download.suggestedFilename()).toMatch(/\.json$/);
     await expect(page.locator('.phone-menu')).toHaveCount(0);

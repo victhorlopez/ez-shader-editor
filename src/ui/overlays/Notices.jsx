@@ -30,6 +30,7 @@ const notices = [
         id: 'agent_started', is_shown: ({ agent, layout, closed }) => agent.actions.length > 0 && !closed.includes('agent_started') && layout.side_tab !== 'Agent',
         text: () => 'An AI agent is using the editor', action: { label: 'See what it does', run: ({ layout }) => layout.show('Agent') },
     },
+    { id: 'graph_saved', is_shown: ({ editor }) => editor.files.is_just_saved, text: ({ editor }) => `“${editor.files.saved_name}” is saved in this browser`, close: ({ editor }) => editor.files.forgetJustSaved() },
     { id: 'link_copied', is_shown: ({ share }) => share.is_copied, text: () => 'The link of the graph is copied', close: ({ share }) => share.forget() },
 ];
 
