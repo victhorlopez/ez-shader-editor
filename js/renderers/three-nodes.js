@@ -33,6 +33,7 @@ class ThreeNodesRenderer extends ThreePreview {
         this.textures = {}; // made from them when they are needed, a color and a number are not read in the same way
         this.environment = null;
         this.shader = null;
+        this.compiling_meshes = new Set(); // promises
 
         // As strong as in the other renderers: the light of three.js is divided by PI, and it is linear. So the shadows of the
         // raw shader, that are 0.2 on the screen, need much less than 0.2 here.
@@ -105,7 +106,21 @@ class ThreeNodesRenderer extends ThreePreview {
 
     // The errors of WebGPU are written in the console
     async compileMesh(mesh, camera, scene) {
-        await this.renderer.compileAsync(mesh, camera, scene);
+        // Two materials with the same code share the program. If another one is already compiling it, three.js does not wait for it,
+        // and it does not draw what is not ready: so the ones that started before have to end too.
+        const before = [...this.compiling_meshes];
+        // The skybox would be compiled too. If it changes before that ends three.js deletes its program, and waits for it forever.
+        const { background } = scene;
+        scene.background = null;
+        const compiling = this.renderer.compileAsync(mesh, camera, scene);
+        scene.background = background;
+        this.compiling_meshes.add(compiling);
+        try {
+            await compiling;
+        } finally {
+            this.compiling_meshes.delete(compiling);
+        }
+        await Promise.allSettled(before);
         return null;
     }
 

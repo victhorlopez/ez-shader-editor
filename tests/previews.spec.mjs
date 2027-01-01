@@ -234,3 +234,16 @@ for (const file of fs.readdirSync('graphs').filter((name) => name.endsWith('.jso
         expect(overlaps).toEqual([]);
     });
 }
+
+// three.js makes only one program for all of them, and they are compiled at the same time
+test('nodes with the same code have their own image', async ({ editor, page, renderer }) => {
+    await editor.open('empty_graph.json');
+    const names = ['one', 'two', 'three', 'four'];
+    const nodes = Object.fromEntries(names.flatMap((name, i) => [[name, ['constants/Number', { value: i / 4 }]], [`${name}_copy`, ['math/Max', { B: 0 }]]]));
+    const ids = await build(page, nodes, names.map((name) => [name, 0, `${name}_copy`, 0]));
+    await page.evaluate(() => vik.app.zoomToFit());
+    for (const [i, name] of names.entries()) {
+        const value = renderer === 'three' ? 255 * i / 4 : [0, 137, 188, 225][i];
+        await expectColor(page, ids[`${name}_copy`], [value, value, value]);
+    }
+});
