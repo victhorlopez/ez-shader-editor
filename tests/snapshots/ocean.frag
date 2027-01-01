@@ -10,6 +10,44 @@ uniform vec4 u_color;
 uniform vec3 u_light_dir;
 uniform vec4 u_light_color;
 uniform float u_alpha_threshold;
+vec4 waves(vec2 p, float time, float count, float direction, float spread, float sharpness, float pull, float detail, float variation) {
+      vec2 dp_dx = vec2(1.0, 0.0);
+      vec2 dp_dy = vec2(0.0, 1.0);
+      vec4 sum = vec4(0.0);
+      float total = 0.0;
+      float frequency = 1.0;
+      float weight = 1.0;
+      for (int i = 0; i < 32; i++) {
+            if (float(i) >= count) break;
+            float angle = direction + spread * (fract(float(i) * 0.618034 + 0.5) * 2.0 - 1.0);
+            vec2 dir = vec2(cos(angle), sin(angle));
+            vec2 side = vec2(cos(float(i) * 2.4), sin(float(i) * 2.4));
+            vec2 across = vec2(-side.y, side.x) * 0.23 * frequency;
+            side *= 0.17 * frequency;
+            vec2 place = vec2(dot(side, p), dot(across, p)) + float(i) * vec2(5.3, 3.7);
+            vec2 ps = sin(place);
+            vec2 pc = cos(place);
+            vec2 drift_x = vec2(dot(side, dp_dx), dot(across, dp_dx));
+            vec2 drift_y = vec2(dot(side, dp_dy), dot(across, dp_dy));
+            float size = 1.0 + 0.7 * variation * ps.x * ps.y;
+            float phase = dot(dir, p) * frequency - time * sqrt(frequency) + float(i) * 2.4 + 2.0 * variation * (pc.x + pc.y);
+            float s = sin(phase);
+            float c = cos(phase);
+            float shape = weight * size * exp(sharpness * (s - 1.0));
+            float bend = shape * (sharpness * c * c - s);
+            vec2 slope = frequency * vec2(dot(dir, dp_dx), dot(dir, dp_dy)) - 2.0 * variation * vec2(dot(ps, drift_x), dot(ps, drift_y));
+            vec2 growth = shape / size * 0.7 * variation * vec2(dot(pc * ps.yx, drift_x), dot(pc * ps.yx, drift_y));
+            sum += vec4(shape, sharpness * c * shape * slope + growth, -bend);
+            p -= dir * pull * c * shape;
+            dp_dx -= dir * pull * (bend * slope.x + c * growth.x);
+            dp_dy -= dir * pull * (bend * slope.y + c * growth.y);
+            total += weight;
+            frequency *= 1.18;
+            weight *= detail;
+      }
+      sum /= total;
+      return vec4(sum.xyz, clamp(sum.w, 0.0, 1.0));
+}
 uniform samplerCube u_cube_default_texture;
 vec3 noiseGradient(vec3 p) {
       p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -39,34 +77,6 @@ float fractalNoise(vec3 p, float octaves) {
       }
       return clamp(0.5 + 0.9 * sum / total, 0.0, 1.0);
 }
-vec4 waves(vec2 p, float time, float count, float direction, float spread, float sharpness, float pull, float detail) {
-      vec2 dp_dx = vec2(1.0, 0.0);
-      vec2 dp_dy = vec2(0.0, 1.0);
-      vec4 sum = vec4(0.0);
-      float total = 0.0;
-      float frequency = 1.0;
-      float weight = 1.0;
-      for (int i = 0; i < 32; i++) {
-            if (float(i) >= count) break;
-            float angle = direction + spread * (fract(float(i) * 0.618034 + 0.5) * 2.0 - 1.0);
-            vec2 dir = vec2(cos(angle), sin(angle));
-            float phase = dot(dir, p) * frequency - time * sqrt(frequency) + float(i) * 2.4;
-            float s = sin(phase);
-            float c = cos(phase);
-            float shape = weight * exp(sharpness * (s - 1.0));
-            float bend = shape * (sharpness * c * c - s);
-            vec2 slope = frequency * vec2(dot(dir, dp_dx), dot(dir, dp_dy));
-            sum += vec4(shape, sharpness * c * shape * slope, -bend);
-            p -= dir * pull * c * shape;
-            dp_dx -= dir * pull * bend * slope.x;
-            dp_dy -= dir * pull * bend * slope.y;
-            total += weight;
-            frequency *= 1.18;
-            weight *= detail;
-      }
-      sum /= total;
-      return vec4(sum.xyz, clamp(sum.w, 0.0, 1.0));
-}
 float ridgedNoise(vec3 p, float octaves) {
       float sum = 0.0;
       float total = 0.0;
@@ -95,7 +105,7 @@ void main() {
       float mul_Ripple_speed = u_time * float_Ripple_speed_inB;
       vec2 waves_Swell_1 = v_local_pos.xz * 4.18879;
       float waves_Swell_2 = u_time * 1.20000;
-      vec4 waves_Swell = waves(waves_Swell_1,waves_Swell_2,22.0,1.04720,1.57080,1.30000,0.45000,0.83000);
+      vec4 waves_Swell = waves(waves_Swell_1,waves_Swell_2,22.0,1.04720,1.57080,1.30000,0.45000,0.83000,1.00000);
       float float_Far_in1 = 60.000;
       float float_Far_in0 = 3.000;
       vec2 waves_normal_Swell_1 = waves_Swell.yz * -1.25664;

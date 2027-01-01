@@ -237,7 +237,7 @@ test('Waves is the same in every target', async ({ editor, page, renderer }) => 
     const measure = async (id) => {
         await page.locator('#renderer_select').selectOption(id);
         await expect.poll(() => page.evaluate(() => testGraph.shader_target.label && !!testGraph.shader_target.materials)).toBe(id === 'three-nodes');
-        return { height: await readWaves(editor, page, 'height'), crest: await readWaves(editor, page, 'crest'), normal: await readWaves(editor, page, 'normal') };
+        return { height: await readWaves(editor, page, 'height', { Variation: 1 }), crest: await readWaves(editor, page, 'crest', { Variation: 1 }), normal: await readWaves(editor, page, 'normal', { Variation: 1 }) };
     };
     const nodes = await measure('three-nodes');
     const raw = await measure('three');
@@ -250,7 +250,7 @@ test('Waves is the same in every target', async ({ editor, page, renderer }) => 
 test('the normal of Waves is the one of its height', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     // HeightToNormal goes from pixel to pixel, so it is only a good measure if the sharpest waves are not small
-    for (const properties of [{}, { Pull: 0 }, { Pull: 1, Sharpness: 2, Waves: 4 }, { Direction: 140, Spread: 1 }]) {
+    for (const properties of [{}, { Pull: 0 }, { Pull: 1, Sharpness: 2, Waves: 4 }, { Direction: 140, Spread: 1 }, { Variation: 1 }]) {
         const normal = await readWaves(editor, page, 'normal', properties);
         const bump = await readWaves(editor, page, 'bump', properties);
         expect(getRange(normal.filter((value, i) => i % 3 === 0))).toBeGreaterThan(0.1); // it is not flat
