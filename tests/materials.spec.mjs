@@ -239,7 +239,7 @@ test('Output only shows the inputs of the material', async ({ editor, page }) =>
         expect(names[0]).toBe(['standard', 'physical', 'subsurface'].includes(id) ? 'albedo' : 'color');
         counts[id] = names.length;
     }
-    expect(counts).toEqual({ standard: 10, physical: 19, subsurface: 25, phong: 10, lambert: 8, toon: 8, basic: 5 });
+    expect(counts).toEqual({ standard: 10, physical: 21, subsurface: 27, phong: 10, lambert: 8, toon: 8, basic: 5 });
 
     // a link is never hidden, and it works again when the material comes back
     await page.evaluate(() => {

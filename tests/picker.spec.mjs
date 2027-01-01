@@ -19,7 +19,7 @@ test('the features come from the graphs', () => {
     expect(get('Glass').features).toEqual(['transparent']);
     expect(get('Leaf').features).toEqual(['cutout']);
     expect(get('Lava_rock').features, 'the lava inside moves').toContain('animated');
-    expect(get('Material').features).toEqual(['displaced']);
+    expect(get('Material_physical').features).toEqual(['displaced', 'clearcoat']);
 });
 
 test('the examples are found by name, tag, feature and type', async ({ editor, page }) => {
@@ -27,7 +27,7 @@ test('the examples are found by name, tag, feature and type', async ({ editor, p
     const search = filters(page).getByRole('searchbox');
     await expect(search).toBeFocused();
     for (const [text, names] of [
-        ['mossy br', ['Mossy_bricks']],
+        ['lava ro', ['Lava_rock']],
         ['CAR', ['Car_paint', 'Carbon_fiber', 'Cartoon_water']],
         ['clearcoat flakes', ['Car_paint']],
         ['cutout', ['Leaf', 'Dissolve', 'Explosion', 'Fake_volume']],

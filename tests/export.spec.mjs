@@ -381,6 +381,35 @@ test.describe('the .glb', () => {
         });
     }
 
+    // a diagonal, so a direction that is turned around is another image
+    test('keeps the anisotropy and its angle', async ({ editor, page }) => {
+        await editor.open('gold.json');
+        await page.evaluate(() => {
+            testGraph.material = 'physical';
+            vik.app.preview.setMesh('sphere');
+            Object.assign(vik.app.preview.view, { show_skybox: false, show_environment: false, show_grid: false });
+            vik.app.document.scene_properties.light_dir_x = vik.app.document.scene_properties.light_dir_y = vik.app.document.scene_properties.light_dir_z = 1;
+            const output = testGraph.findNodesByType('core/Output')[0];
+            for (const [input, value] of [['anisotropy', 0.9], ['anisotropy angle', 45]]) {
+                const number = LiteGraph.createNode('constants/Number');
+                testGraph.add(number);
+                number.properties.value = value;
+                number.connect(0, output, output.findInputSlot(input));
+            }
+            vik.app.compiler.compile(true, true);
+        });
+        const { fragment } = await editor.expectCompiled();
+        expect(fragment).toContain('material.anisotropyNode = ');
+        const preview = await takePreview(page);
+        const { data } = await exportFile(page, { format: 'glb', size: '1024' });
+        const model = await openGlb(page, data, preview.size);
+        fs.writeFileSync(test.info().outputPath('preview.png'), preview.image);
+        fs.writeFileSync(test.info().outputPath('model.png'), Buffer.from(model.image, 'base64'));
+        expect(model.maps).toContain('anisotropyMap');
+        const difference = await compare(page, [preview.image, Buffer.from(model.image, 'base64')]);
+        expect(difference).toBeLessThan(1);
+    });
+
     test('says what it can not have', async ({ editor, page }) => {
         await editor.open('wobbly_ball.json');
         await page.locator('#export_code').click();
