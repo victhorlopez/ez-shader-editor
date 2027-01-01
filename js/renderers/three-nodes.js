@@ -434,8 +434,12 @@ ${maps_tones ? `    pipeline.outputColorTransform = false; // an effect has its 
         this.scene.environmentRotation.y = this.scene.backgroundRotation.y = rotation;
         // only here: the images of the nodes and the textures of the .glb are values
         this.renderer.toneMapping = this.tone_mapping = THREE[TONE_MAPPINGS[tone_mapping]] ?? THREE.NoToneMapping;
-        if (this.post.is_active && view.show_postprocess) this.post.render((effect, shader) => this.updateGlobals(effect, shader));
-        else this.renderer.render(this.scene, this.camera);
+        if (this.post.is_active && view.show_postprocess) {
+            // three.js draws the scene of a post-process once in each frame of the page. Without this, a second image in the same frame,
+            // like the one of a capture, has the previous camera, material and sky. It has no public way to say it.
+            this.renderer._nodes.nodeFrame.update();
+            this.post.render((effect, shader) => this.updateGlobals(effect, shader));
+        } else this.renderer.render(this.scene, this.camera);
         this.renderer.toneMapping = THREE.NoToneMapping;
     }
 }

@@ -369,6 +369,20 @@ test('SceneDistance shows what is near and far, and its value is still the dista
     expect(exact, 'all of it is farther than 1').toBe(1);
 });
 
+test('an image from another side, or just after a change, has the scene of that moment', async ({ editor, page }) => {
+    await editor.open('black_hole.json');
+    await page.evaluate(() => vik.app.settle());
+    const [front, top, clean, sky] = await page.evaluate(() => {
+        const look = (is_clean, from) => vik.app.preview.capture(64, is_clean, from).toDataURL();
+        vik.app.preview.view.show_skybox = true;
+        vik.app.preview.render(); // the three are in the same frame as this one
+        return [look(true, { position: [0, 0.5, 1.6], zoom: 1, mesh: 'sphere' }), look(true, { position: [0, 2, 0.1], zoom: 1, mesh: 'sphere' }), look(true), look(false)];
+    });
+    expect(top.length, 'there is something to see').toBeGreaterThan(2000);
+    expect(top === front, 'from above it is the same as from the front').toBe(false);
+    expect(sky === clean, 'the sky is in the image without it').toBe(false);
+});
+
 test('every node of its palette works', async ({ editor, page }) => {
     await editor.open('empty_postprocess.json');
     const types = await page.locator('#palette [draggable="true"]').evaluateAll((items) => items.map(({ id }) => id));
