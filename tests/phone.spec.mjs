@@ -153,6 +153,7 @@ test('a number changes with a finger to the sides, and a tap writes it', async (
     await addAndSelect(page, 'constants/Number', { value: 1 });
     await page.locator('#tab_Details').tap();
     const input = row(page, '#Details', 'value').locator('input').last();
+    await expect(input).toBeVisible();
     const from = center(await input.boundingBox());
     await fingers.drag([from], [{ x: from.x + 60, y: from.y }]);
     expect(await property(page, 'constants/Number', 'value')).toBeGreaterThan(1);

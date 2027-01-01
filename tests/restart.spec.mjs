@@ -19,7 +19,7 @@ function look(page) {
             pixels: [...context.getImageData(0, 0, 32, 32).data],
             state: {
                 content: vik.app.getContent(), view: vik.app.view, renderer: vik.app.renderer_id, live_update: vik.app.live_update,
-                previews: vik.app.show_previews, undo: [vik.app.history.can_undo, vik.app.history.can_redo], actions: vik.agent.actions.length,
+                previews: vik.app.show_previews, model: [vik.app.has_model, vik.app.shows_model, vik.app.model_size], undo: [vik.app.history.can_undo, vik.app.history.can_redo], actions: vik.agent.actions.length,
                 copies: vik.app.copies.length, saved: vik.app.saved_content, storage: { ...localStorage }, images: Object.keys(vik.app.textures.entries).sort(),
                 text: document.getElementById('layout').innerText, elements: names(document.getElementById('layout')),
             },
@@ -48,12 +48,13 @@ test('starting again is the same as loading the page', async ({ editor, page, sh
         vik.app.toggleEnvironment();
         vik.app.setLiveUpdate(false);
         if (vik.app.has_previews) vik.app.togglePreviews();
-        await vik.app.dropMesh(new File(['v 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 1\nvt 0 0\nf 1/1/1 2/1/1 3/1/1\n'], 'mine.obj'));
+        await vik.app.addModel(new File(['v 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 1\nvt 0 0\nf 1/1/1 2/1/1 3/1/1\n'], 'mine.obj'));
         vik.app.keepCopy(vik.app.getContent());
         vik.app.graph.add(LiteGraph.createNode('constants/Color'));
         vik.app.history.finish();
         await vik.agent.run('get_graph');
     });
+    expect(await page.evaluate(() => vik.app.shows_model)).toBe(true);
     await page.locator('#clean_graph').click(); // a popup is left open
     await shared.clean(page.viewportSize());
     expect(shared.must_load).toBe(false);

@@ -14,6 +14,7 @@ const code = (page) => page.evaluate(() => {
 function divideLinks(page, times = 1) {
     return page.evaluate((times) => {
         const canvas = testGraph.list_of_graphcanvas[0];
+        vik.app.live_update = false; // it is compiled once, at the end
         for (const id of Object.keys(testGraph.links)) {
             let link = testGraph.links[id];
             for (let i = 0; i < times; ++i) {
@@ -22,6 +23,7 @@ function divideLinks(page, times = 1) {
                 link = testGraph.links[node.outputs[0].links[0]];
             }
         }
+        vik.app.live_update = true;
         vik.app.compile(true, true);
         return testGraph.findNodesByType('tools/Reroute').length;
     }, times);

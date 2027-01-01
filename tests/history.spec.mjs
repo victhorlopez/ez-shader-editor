@@ -167,7 +167,11 @@ test('looking at a graph is not a step, in any of the examples', async ({ editor
             testGraph.list_of_graphcanvas[0].bringToFront(testGraph._nodes[0]);
             vik.app.compile(true, true);
         });
-        await settle(page);
+        await page.evaluate(async () => {
+            await vik.app.ready;
+            for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame);
+            vik.app.history.finish(); // looks now, without waiting for its timer
+        });
         expect(await steps(), graph).toBe(before);
         await expect(page.locator('#w2ui-popup'), `${graph} should open`).toHaveCount(0);
     }

@@ -109,15 +109,20 @@ class Editor {
         }
     }
 
+    address(graph) {
+        return `/?renderer=${this.renderer}${this.backend ? `&backend=${this.backend}` : ''}${graph ? `&graph=${graph}` : ''}`;
+    }
+
     async open(graph, timeout = 15000) {
-        await this.load(`/?renderer=${this.renderer}${this.backend ? `&backend=${this.backend}` : ''}${graph ? `&graph=${graph}` : ''}`);
+        await this.load(this.address(graph));
         // Loading is done when the first graph is open and the code tab is filled. Stop at once if the page crashed instead.
         await this.#wait(async () => !!window.vik?.app.started && await vik.app.started.then(() => true)
             && !!document.querySelector('#fragment_code, #material_code'), timeout);
         expect(this.errors.filter((error) => error.startsWith('page error'))).toEqual([]);
         await this.#wait(() => Object.values(vik.app.textures.entries).every(({ source }) => source), 15000, () => true);
-        await this.page.evaluate(async (is_empty) => {
-            await vik.app.settle();
+        const has_images = !this.errors.length; // without one of them, settle waits for it until its limit
+        await this.page.evaluate(async ([is_empty, has_images]) => {
+            await (has_images ? vik.app.settle() : vik.app.ready);
             for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame); // it is seen
             window.testGraph = vik.app.graph;
             window.test_names ||= new Set([...Object.keys(window), 'test_names', 'test_kept']);
@@ -127,7 +132,7 @@ class Editor {
             ds.scale = 1;
             ds.offset[0] = ds.offset[1] = 0;
             testGraph.list_of_graphcanvas[0].draw(true, true);
-        }, graph === 'empty_graph.json');
+        }, [graph === 'empty_graph.json', has_images]);
     }
 
     apply() {
@@ -242,8 +247,9 @@ export const test = base.extend({
     }, { scope: 'worker' }],
     page: async ({ shared, baseURL, viewport, deviceScaleFactor, hasTouch, isMobile }, use, testInfo) => {
         await use(await shared.get({ baseURL, viewport, deviceScaleFactor, hasTouch, isMobile }));
-        // after an error, also the ones that are expected, nothing is sure
-        if (testInfo.status !== 'passed') await shared.close();
+        // after an error nothing is sure
+        if (testInfo.status !== 'skipped' && testInfo.status !== testInfo.expectedStatus) await shared.close();
+        else if (hasTouch) await shared.close(); // the browser ignores the first tap if the last test ended with a swipe
         else await shared.clean(viewport);
     },
     context: async ({ page }, use) => use(page.context()),
@@ -251,10 +257,11 @@ export const test = base.extend({
         const editor = new Editor(page, renderer, backend, shared);
         await use(editor);
         if (editor.changes_renderer) shared.must_load = true; // the libraries of the other one are loaded
+        if (editor.errors.some((error) => error.startsWith('page error'))) shared.must_load = true;
         // Only ez-render can use litegl: with another renderer it must not even be loaded.
         if (renderer !== 'ez' && !editor.changes_renderer) {
             expect(await page.evaluate(() => [typeof GL, typeof EZ, typeof gl])).toEqual(['undefined', 'undefined', 'undefined']);
         }
-        expect(editor.errors, 'errors reported by the page').toEqual([]);
+        expect(editor.errors.filter((error) => !editor.expected_errors?.test(error)), 'errors reported by the page').toEqual([]);
     },
 });

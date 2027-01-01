@@ -159,7 +159,8 @@ test('the depth is seen in a graph that was just opened', async ({ editor, page,
         const { data } = image.getContext('2d').getImageData(0, 0, image.width, image.height);
         return new Set(data.filter((value, i) => i % 4 === 0)).size;
     });
-    await expect.poll(count, { timeout: 20000 }).toBeGreaterThan(20); // the water takes several seconds to compile
+    // the nodes are compiled one after another, with about 20 before it: without a cache it can be more than 5 seconds
+    await expect.poll(count, { timeout: 20000 }).toBeGreaterThan(20);
 });
 
 test('SceneDepth is only far in the raw shader, and has no image', async ({ editor, page, renderer }) => {
@@ -222,9 +223,11 @@ test('the preview of every palette node compiles', async ({ editor, page }) => {
 });
 
 for (const file of fs.readdirSync('graphs').filter((name) => name.endsWith('.json'))) {
-    test(`there is space for the previews: ${file}`, async ({ page, renderer, backend }) => {
-        await page.goto(`/?renderer=${renderer}${backend ? `&backend=${backend}` : ''}&graph=${file}`);
-        await page.waitForFunction(() => vik.app.graph._nodes.length);
+    test(`there is space for the previews: ${file}`, async ({ editor, page }) => {
+        await editor.load(editor.address(file)); // not all of them have a shader, that editor.open waits for
+        await page.waitForFunction(() => window.vik?.app.started);
+        await page.evaluate(() => vik.app.started);
+        editor.expected_errors = /^404: \/assets\/textures/; // some old examples lost their images
         const overlaps = await page.evaluate(() => {
             vik.app.draw();
             const boxes = vik.app.graph._nodes.map(({ id, pos, size }) => ({ id, left: pos[0], top: pos[1] - 30, right: pos[0] + size[0], bottom: pos[1] + size[1] }));

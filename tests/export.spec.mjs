@@ -46,7 +46,7 @@ async function run(context, files, size, expected = null) {
     await page.goto('http://127.0.0.1:4999/index.html');
     await expect.poll(() => errors.length || page.locator('canvas').count()).toBeTruthy();
     await page.waitForLoadState('networkidle');
-    await page.evaluate(async () => { for (let i = 0; i < 60; ++i) await new Promise(requestAnimationFrame); });
+    if (!expected) await page.evaluate(async () => { for (let i = 0; i < 60; ++i) await new Promise(requestAnimationFrame); });
     let image = await page.screenshot();
     for (const end = Date.now() + 10000; expected && !errors.length && Date.now() < end;) {
         if (await compare(page, [expected.image, image]) < expected.limit) break;
