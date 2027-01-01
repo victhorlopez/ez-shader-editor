@@ -8,14 +8,15 @@ import { MaterialError } from './overlays/MaterialError.jsx';
 import { Notice } from './overlays/Notice.jsx';
 import { PixelValue } from './overlays/PixelValue.jsx';
 import { useShortcuts } from './shortcuts.js';
+import { Agent } from './panels/Agent.jsx';
 import { Code } from './panels/Code.jsx';
 import { Details } from './panels/Details.jsx';
 import { Palette } from './panels/Palette.jsx';
 import { Credits, PreviewButtons } from './panels/Preview.jsx';
-import { Prompt } from './panels/Prompt.jsx';
 import { Properties } from './panels/Properties.jsx';
 import { TopBar } from './panels/TopBar.jsx';
 import { About } from './popups/About.jsx';
+import { AgentSetup } from './popups/AgentSetup.jsx';
 import { Alert, Confirm } from './popups/dialogs.jsx';
 import { Download } from './popups/Download.jsx';
 import { Export } from './popups/Export.jsx';
@@ -49,6 +50,7 @@ export function App({ editor, agent }) {
     const [popup, setPopup] = useState(null);
     const [is_finding, setFinding] = useState(false);
     const [is_copied, setCopied] = useState(false); // the link of the graph
+    const [is_agent_seen, setAgentSeen] = useState(false); // the notice that it started
     const [width, height] = useWindowSize();
     const graph = useRef(null);
     const preview = useRef(null);
@@ -92,6 +94,7 @@ export function App({ editor, agent }) {
     const closePopup = () => setPopup((current) => current === popup ? null : current);
 
     useSyncExternalStore(editor.subscribe, editor.getVersion);
+    useSyncExternalStore(agent.subscribe, agent.getVersion);
     useShortcuts({
         'ctrl+z': () => editor.history.undo(),
         'ctrl+shift+z': () => editor.history.redo(),
@@ -135,6 +138,7 @@ export function App({ editor, agent }) {
         clear: () => <Confirm message="Are you sure you want to delete the graph?" onYes={() => editor.clear()} onClosed={closePopup} />,
         download: () => <Download onClosed={closePopup} />,
         export: () => <Export onClosed={closePopup} />,
+        agent: () => <AgentSetup onClosed={closePopup} />,
         about: () => <About onClosed={closePopup} />,
         share: ({ link, is_left }) => <Share key={String(!!is_left)} link={link} is_left={is_left} onCopy={copyLink} onClosed={closePopup} />,
         alert: ({ message }) => <Alert message={message} onClosed={closePopup} />,
@@ -142,7 +146,7 @@ export function App({ editor, agent }) {
 
     return <EditorContext value={editor}>
         <TopBar is_full_screen={!!layout.full_screen} onFullScreen={() => setLayout(layouts.toggleFullScreen(layout))}
-            onLoad={() => setPopup({ type: 'graph' })} onDownload={() => setPopup({ type: 'download' })} onExport={() => setPopup({ type: 'export' })} onShare={share} onClear={() => setPopup({ type: 'clear' })} onAbout={() => setPopup({ type: 'about' })} />
+            onLoad={() => setPopup({ type: 'graph' })} onDownload={() => setPopup({ type: 'download' })} onExport={() => setPopup({ type: 'export' })} onShare={share} onAgent={() => setPopup({ type: 'agent' })} has_agent={agent.actions.length > 0} onClear={() => setPopup({ type: 'clear' })} onAbout={() => setPopup({ type: 'about' })} />
 
         <Panel {...getPanel('preview')} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.addModel(event.dataTransfer.files[0]); }}>
             <PreviewButtons />
@@ -163,13 +167,16 @@ export function App({ editor, agent }) {
                     The link does not have some images: {editor.missing_images.join(', ')}</Notice>}
                 {editor.has_no_uvs && <Notice id="no_uvs" onClose={() => editor.forgetUvs()}>
                     Your model has no texture coordinates: use Triplanar for the images</Notice>}
+                {agent.actions.length > 0 && !is_agent_seen && layout.groups.side.active !== 'Agent' && <Notice id="agent_started" onClose={() => setAgentSeen(true)}
+                    action={{ label: 'See what it does', onClick: () => { setAgentSeen(true); setLayout(layouts.show(layout, 'side', 'Agent')); } }}>
+                    An AI agent is using the editor</Notice>}
                 {is_copied && <Notice id="link_copied" onClose={() => setCopied(false)}>The link of the graph is copied</Notice>}
             </div>
         </Panel>
         <Panel {...getPanel('side')}>
             <Palette hidden={layout.groups.side.active !== 'Palette'} />
             <Properties hidden={layout.groups.side.active !== 'Properties'} onEnvironment={() => setPopup({ type: 'image', kind: 'cubemap', onPick: (file) => editor.setEnvironment(file) })} />
-            <Prompt agent={agent} hidden={layout.groups.side.active !== 'Prompt'} />
+            <Agent agent={agent} hidden={layout.groups.side.active !== 'Agent'} onSetup={() => setPopup({ type: 'agent' })} />
         </Panel>
 
         {Object.entries(areas.strips).map(([column, area]) => <Strip key={column} side={column} area={area} tabs={getMinimized(column)} />)}

@@ -26,7 +26,7 @@ export const initial = {
     groups: {
         preview: { column: 'left', tabs: ['Preview'], active: 'Preview', minimized: [], size: '50%' },
         details: { column: 'left', tabs: ['Details'], active: 'Details', minimized: [], size: '50%' },
-        side: { column: 'right', tabs: ['Palette', 'Properties', 'Prompt'], active: 'Palette', minimized: [], size: '50%' },
+        side: { column: 'right', tabs: ['Palette', 'Properties', 'Agent'], active: 'Palette', minimized: [], size: '50%' },
     },
 };
 
@@ -66,6 +66,9 @@ function restoreTab(layout, id, tab, resize = true) {
 export const minimize = (layout, id, tab) => edit(layout, (copy) => minimizeTab(copy, id, tab));
 export const restore = (layout, id, tab) => edit(layout, (copy) => restoreTab(copy, id, tab));
 export const activate = (layout, id, tab) => edit(layout, (copy) => { copy.groups[id].active = tab; });
+
+// A tab that can be minimized, or behind another one
+export const show = (layout, id, tab) => (layout.groups[id].minimized.includes(tab) ? restore : activate)(layout, id, tab);
 
 // Leaves only the preview and the properties, or goes back to how it was
 export const toggleFullScreen = (layout) => edit(layout, (copy) => {

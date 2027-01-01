@@ -50,10 +50,11 @@
 <h2>Make materials with ChatGPT or Claude</h2>
 <p>An AI agent can build the material in the graph that is open: it connects the nodes, looks at the preview and improves it. You see each step and can undo it. The editor does not have an AI of its own. It uses the one that you already have, so it needs no key.</p>
 <ul>
-    <li><b>ChatGPT:</b> open the editor in the browser of its desktop app, and ask for a material in the chat. The Prompt tab of the editor says which models can do it.</li>
-    <li><b>Claude Code:</b> run <code>claude mcp add chrome-devtools -- npx chrome-devtools-mcp@latest --categoryExperimentalWebmcp=true --chrome-arg=--enable-features=WebMCP</code>, and ask it to open the editor.</li>
+    <li><b>ChatGPT:</b> open the editor in the browser of its desktop app, and ask for a material in the chat. The ChatGPT website can't do it.</li>
+    <li><b>Claude Code:</b> run <code>claude mcp add --scope user shader-editor -- npx -y chrome-devtools-mcp@latest --categoryExperimentalWebmcp=true --chrome-arg=--enable-features=WebMCP</code>, start it again, and ask it to open the editor.</li>
+    <li><b>Codex CLI, Cursor and others:</b> the AI Agent button of the editor has the steps for each one.</li>
 </ul>
-<p>It works with <a href="https://developer.chrome.com/docs/ai/webmcp" target="_blank" rel="noreferrer">WebMCP</a>, which is still experimental. The Prompt tab also has ideas to copy.</p>
+<p>It works with <a href="https://developer.chrome.com/docs/ai/webmcp" target="_blank" rel="noreferrer">WebMCP</a>, which is still experimental. The Agent tab has ideas to copy, and shows what the agent does.</p>
 
 <h2>Examples</h2>
 <p>Each one opens in the editor, to see how it is made and change it.</p>

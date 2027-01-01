@@ -1,7 +1,7 @@
 import { useEditor } from '../useEditor.js';
 
 const box = `float-left box-border cursor-pointer border border-t-0 border-[#111] border-l-button bg-linear-to-b text-center font-bar text-[16px] font-bold leading-[normal]`;
-const item = `${box} w-[96px]`;
+const item = `${box} w-[96px] max-[1200px]:w-[84px] max-[1200px]:text-[14px]`; // all of them fit in 1040 pixels
 const idle = 'from-back to-panel text-text hover:from-[#3a3a3a] hover:to-[#4f4f4f] hover:text-bright';
 const pressed = 'from-[#3a3a3a] to-[#4f4f4f] text-bright';
 
@@ -37,7 +37,7 @@ function openHere(event, onOpen) {
     onOpen();
 }
 
-export function TopBar({ is_full_screen, onFullScreen, onLoad, onDownload, onExport, onShare, onClear, onAbout }) {
+export function TopBar({ is_full_screen, onFullScreen, onLoad, onDownload, onExport, onShare, onAgent, has_agent, onClear, onAbout }) {
     const editor = useEditor();
     const { live_update } = editor;
     return <div className="absolute inset-x-0 top-0 h-[44px] overflow-hidden rounded-[4px] bg-panel text-light">
@@ -51,6 +51,7 @@ export function TopBar({ is_full_screen, onFullScreen, onLoad, onDownload, onExp
             <Button id="export_code" icon="fa-file-code-o" onClick={onExport}>Export</Button>
             <Options id="renderer_select" title="Export as" value={editor.renderer_id} options={editor.getRenderers()} onChange={(id) => editor.chooseRenderer(id)} />
             <Button id="share" icon="fa-link" onClick={onShare}>Share</Button>
+            <Button id="use_agent" icon="fa-magic" active={has_agent} title="Make a material with ChatGPT, Claude or another agent" onClick={onAgent}>AI Agent</Button>
             <Button id="live_update" icon={`fa-refresh ${live_update ? 'fa-spin' : ''}`} active={live_update} onClick={() => editor.setLiveUpdate(!live_update)}>Live Update</Button>
             <Button id="apply" icon="fa-check-circle" onClick={() => editor.compile(true)}>Apply</Button>
             {editor.has_previews && <Button id="node_previews" icon={editor.show_previews ? 'fa-eye' : 'fa-eye-slash'} active={editor.show_previews} onClick={() => editor.togglePreviews()}>Previews</Button>}

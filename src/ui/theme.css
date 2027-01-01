@@ -71,6 +71,14 @@
     color: #aaa;
 }
 
+/* A finger needs more space */
+@media (pointer: coarse) {
+    .litegraph .litemenu-entry:not(.separator), .litegraph.litesearchbox .litegraph.lite-search-item {
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
+}
+
 @utility scroll-thin {
     &::-webkit-scrollbar {
         background: #3d3d3d;
