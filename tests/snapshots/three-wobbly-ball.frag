@@ -1,0 +1,34 @@
+precision highp float;
+out vec4 frag_color;
+in vec3 v_normal;
+in vec3 v_pos;
+in vec3 v_local_pos;
+uniform float u_time;
+uniform vec3 cameraPosition;
+uniform vec4 u_color;
+uniform vec3 u_light_dir;
+uniform vec4 u_light_color;
+uniform float u_alpha_threshold;
+uniform samplerCube u_cube_default_texture;
+void main() {
+      vec3 normal = normalize(v_normal);
+      vec3 view_dir = normalize(v_pos - cameraPosition);
+      vec3 light_dir = normalize(u_light_dir);
+      vec3 half_dir = normalize(view_dir + light_dir);
+      vec4 vec4_15 = vec4(0.247,0.722,0.647, 1.0);
+      float float_17 = 0.000;
+      float specular_intensity = float_17;
+      float gloss = 1.0;
+      vec3 diffuse_color = vec4_15.xyz;
+      float lambertian = max(dot(light_dir,normal), 0.0);
+      vec3 diffuse_light = lambertian * vec3(1.0);
+      float ambient_intensity = 0.2;
+      vec3 ambient_light =  vec3(1.0) * ambient_intensity;
+      vec3 reflect_dir = reflect(light_dir, normal);
+      float spec_angle = max(dot(reflect_dir, view_dir), 0.0);
+      float specular_light = pow(spec_angle, gloss) * specular_intensity;
+      vec3 specular_color = u_light_color.xyz * specular_light;
+      vec3 refraction_color = vec3(0.0);
+      vec3 emission = vec3(0.0);
+      frag_color = vec4( emission + refraction_color + specular_color + (ambient_light + diffuse_light) * diffuse_color, 1.0 );
+}

@@ -34,6 +34,8 @@ The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the text
 
 `SceneDepth`, in `coordinates`, is the distance from the surface to what is seen behind it: with it water can be clear at the shore and dark where it is deep. The material has to be drawn after the rest of the scene, and the exported one already is. It only works in node materials with `WebGPURenderer`: in the raw shader it is always far. The Pool button of the preview has something to see through the water.
 
+`VertexPositionLocal`, in `coordinates`, is the position in the space of the object, so a pattern made with it moves with the object. `VertexPositionWS` is the one in the world. `Wobbly_ball` uses the first one to move the vertices of a sphere.
+
 Renderers and targets
 -----
 Each option of "Export as" is a renderer, that draws the preview, with its target, that is how its code is written. [ez-render](https://github.com/victhorlopez/ez-render) is hidden, but `?renderer=ez` in the address still opens it.

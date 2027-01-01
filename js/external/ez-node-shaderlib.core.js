@@ -420,6 +420,9 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
         r += t.vertex_varying+" vec3 v_normal;\n";
 
     r += t.vertex_varying+" vec3 v_pos;\n";
+    var has_local_pos = albedo.vertex.isLineIncluded("v_local_pos");
+    if (has_local_pos)
+        r += t.vertex_varying+" vec3 v_local_pos;\n";
     if (albedo.vertex.isLineIncluded("u_time"))
         r += "uniform float u_time;\n";
     if (albedo.vertex.isLineIncluded("u_frame_time"))
@@ -447,10 +450,17 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
         r += "      float depth = pos4.z / pos4.w;\n";
     }
 
-    if (albedo.vertex.isLineIncluded("view_dir"))
-        r += "      vec3 view_dir = normalize(v_pos - "+t.eye+");\n" +
-             "      vec3 light_dir = normalize(u_light_dir);\n" +
-            "      vec3 half_dir = normalize(view_dir + light_dir);\n";
+    // The vertex offset can read the position, so it needs a value before the offset is added. It is written again after that.
+    // The includes are not enough to know it: some pieces ask for variables that they only read in the fragment shader.
+    var offset_body = offset.vertex.getBody();
+    var offset_code = Object.keys(offset_body).map(function(id){ return offset_body[id].str; }).concat(offset.getOutputVar() || "").join("\n");
+    var offset_uses_view_dir = /\bview_dir\b/.test(offset_code);
+    if (offset_uses_view_dir || /\bv_pos\b/.test(offset_code))
+        r += "      v_pos = ("+t.model+" * vec4(pos,1.0)).xyz;\n";
+    if (/\bv_local_pos\b/.test(offset_code))
+        r += "      v_local_pos = pos;\n";
+    if (offset_uses_view_dir)
+        r += "      vec3 view_dir = normalize(v_pos - "+t.eye+");\n";
 
     var body_hash = albedo.vertex.getBody();
     var sorted_map = sortMapByValue(body_hash);
@@ -465,6 +475,8 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
 
 
 
+    if (has_local_pos)
+        r += "      v_local_pos = pos;\n";
     //if (includes["v_pos"])
     r += "      v_pos = ("+t.model+" * vec4(pos,1.0)).xyz;\n";
     r += "      gl_Position = "+t.mvp+" * vec4(pos,1.0);\n"+
@@ -509,6 +521,8 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
         r += t.fragment_varying+" vec3 v_normal;\n";
     //if (includes["v_pos"])
         r += t.fragment_varying+" vec3 v_pos;\n";
+    if (albedo.fragment.isLineIncluded("v_local_pos"))
+        r += t.fragment_varying+" vec3 v_local_pos;\n";
     if (albedo.fragment.isLineIncluded("u_time"))
         r += "uniform float u_time;\n";
     if (albedo.fragment.isLineIncluded("u_frame_time"))
@@ -1123,6 +1137,22 @@ PVecToVec.prototype.getCode = function (params) {
     return new ShaderCode(vertex, fragment, out_var);
 }
 
+// The position in the space of the object, so it does not change when the object moves. As with v_pos, the vertex offset
+// reads the position before it is moved, and the fragment shader the final one.
+var PVertexPosLocal = {};
+
+PVertexPosLocal.id = "vertex_pos_local";
+PVertexPosLocal.includes = {v_local_pos:1};
+
+PVertexPosLocal.getCode = function (params) {
+    var order = params.hasOwnProperty("order") ? params.order : Number.MAX_VALUE;
+    var vertex = new CodePiece(order);
+    vertex.setIncludesFromMap(PVertexPosLocal.includes);
+    var fragment = new CodePiece(order);
+    fragment.setIncludesFromMap(PVertexPosLocal.includes);
+    return new ShaderCode(vertex, fragment, "v_local_pos");
+}
+
 var PVertexPosWS = {};
 
 PVertexPosWS.id = "cameratopixelws";
@@ -1405,7 +1435,7 @@ PProcedural.addNextPixel = function (code, derivative) {
     var body = piece.getBody();
     var rename = function(text){
         return text.replace(/(^|[^.\w])([A-Za-z_]\w*)/g, function(match, before, name){
-            if(name == "v_coord" || name == "v_pos")
+            if(name == "v_coord" || name == "v_pos" || name == "v_local_pos")
                 used[name] = true;
             else if(!renamed[name])
                 return match;
@@ -1425,7 +1455,7 @@ PProcedural.addNextPixel = function (code, derivative) {
         return null;
     var first = items.length ? items[0].order - 1 : piece.order - 1;
     Object.keys(used).forEach(function(name){
-        piece.setBody(target.declare(name == "v_pos" ? "vec3" : "vec2", name + suffix, target.operation("+", name, derivative + "(" + name + ")")), first);
+        piece.setBody(target.declare(name == "v_coord" ? "vec2" : "vec3", name + suffix, target.operation("+", name, derivative + "(" + name + ")")), first);
     });
     copies.forEach(function(copy){ piece.setBody(copy.str, copy.order); });
     return result;
@@ -2045,6 +2075,7 @@ var FRAGMENT_VARIABLES = [
     ["u_frame_time", [], ["const u_frame_time = deltaTime;"]],
     ["v_coord", [], ["const v_coord = uv();"]],
     ["v_pos", [], ["const v_pos = positionWorld;"]],
+    ["v_local_pos", [], ["const v_local_pos = positionLocal;"]],
     ["view_dir", ["v_pos"], ["const view_dir = normalize(sub(v_pos, cameraPosition));"]],
     ["depth", [], ["const depth = div(mul(cameraFar, sub(negate(positionView.z), cameraNear)), sub(cameraFar, cameraNear));"]],
     ["normal", [], ["let normal = negateOnBackSide(normalWorldGeometry);"]],
@@ -2065,6 +2096,7 @@ var VERTEX_VARIABLES = [
     ["u_frame_time", [], ["const u_frame_time = deltaTime;"]],
     ["v_coord", [], ["const v_coord = uv();"]],
     ["v_pos", [], ["const v_pos = mul(modelWorldMatrix, vec4(positionLocal, 1.0)).xyz;"]],
+    ["v_local_pos", [], ["const v_local_pos = positionLocal;"]],
     ["view_dir", ["v_pos"], ["const view_dir = normalize(sub(v_pos, cameraPosition));"]],
     ["depth", ["v_pos"], ["const depth = v_pos.z;"]],
     ["normal", [], ["const normal = transformDirection(normalLocal, modelWorldMatrix);"]],

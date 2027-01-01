@@ -282,7 +282,7 @@ test('Mix takes another type after unplugging', async ({ editor, page }) => {
 
 test('HeightToNormal has a slope for each pixel, with any height', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    for (const height of ['noise', 'panner and texture', 'if', 'depth']) {
+    for (const height of ['noise', 'panner and texture', 'if', 'depth', 'local position']) {
         await page.evaluate((height) => {
             testGraph.clear();
             const add = (type) => {
@@ -295,6 +295,10 @@ test('HeightToNormal has a slope for each pixel, with any height', async ({ edit
                 add('procedural/Noise').connect(0, bump, 0);
             } else if (height === 'depth') {
                 add('coordinates/SceneDepth').connect(0, bump, 0); // it can't be calculated for another pixel
+            } else if (height === 'local position') {
+                const split = add('coordinates/VecToComps');
+                add('coordinates/VertexPositionLocal').connect(0, split, 0);
+                split.connect(1, bump, 0);
             } else if (height === 'if') {
                 const node = add('math/If');
                 const noise = add('procedural/Noise');
@@ -311,6 +315,27 @@ test('HeightToNormal has a slope for each pixel, with any height', async ({ edit
         }, height);
         const { fragment } = await editor.expectCompiled();
         if (height === 'depth') expect(fragment).toMatch(/dFdx\(scene_depth_\d+\)/);
+        else if (height === 'local position') expect(fragment).toMatch(/v_local_pos_nx[^]*v_local_pos_ny|v_local_pos_ny[^]*v_local_pos_nx/);
         else expect(fragment, height).toMatch(/v_coord_nx[^]*v_coord_ny|v_coord_ny[^]*v_coord_nx/);
+    }
+});
+
+test('the vertex offset can use the position and the direction of the camera', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    for (const [type, variable] of [['VertexPositionLocal', 'v_local_pos'], ['VertexPositionWS', 'v_pos'], ['CameraToPixelWS', 'view_dir']]) {
+        await page.evaluate((type) => {
+            testGraph.clear();
+            const [output, split, node] = ['core/Output', 'coordinates/VecToComps', `coordinates/${type}`].map((type) => {
+                const node = LiteGraph.createNode(type);
+                testGraph.add(node);
+                return node;
+            });
+            node.connect(0, split, 0);
+            split.connect(1, output, 8);
+            if (output.inputs[8].link == null) throw new Error(`${type} is not connected`);
+            vik.app.compile(true, true);
+        }, type);
+        const { vertex } = await editor.expectCompiled();
+        expect(vertex, type).toMatch(new RegExp(`${variable} = [^]*(pos \\+=|positionNode =)[^;]*${variable}\\.y`));
     }
 });
