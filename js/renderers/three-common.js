@@ -1,65 +1,29 @@
 // What the previews made with three.js have in common: the camera, the meshes and the grid.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as sphere from './meshes/sphere.js';
+import * as box from './meshes/box.js';
+import * as plane from './meshes/plane.js';
+import * as water from './meshes/water.js';
+import * as blade from './meshes/blade.js';
+import { createPool } from './meshes/pool.js';
+import { parseGeometry } from './meshes/obj.js';
 
-// The same shapes and texture coordinates as ez-render
-function createSphere() {
-    return new THREE.SphereGeometry(0.5, 128, 128).rotateY(Math.PI);
-}
+// The ones made with code. Export gives the file of the one that is seen, so each one is a module that can be used alone.
+// They have the same shapes and texture coordinates as ez-render.
+const meshes = {
+    sphere: { file: 'sphere.js', ...sphere },
+    box: { file: 'box.js', ...box },
+    plane: { file: 'plane.js', ...plane },
+    floor: { file: 'water.js', ...water },
+    pool: { file: 'water.js', ...water },
+    grass: { file: 'blade.js', ...blade },
+};
 
-function createBox() {
-    const geometry = new THREE.BoxGeometry(1, 1, 1);
-    const { uv } = geometry.attributes;
-    for (let i = 12; i < 16; ++i) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i)); // the bottom is turned around
-    return geometry;
-}
-
-function createWater() {
-    return new THREE.PlaneGeometry(3, 3, 150, 150).rotateX(-Math.PI / 2);
-}
-
-// Thin at the top, with its base at the bottom of the other meshes
-function createBlade() {
-    const blade = new THREE.PlaneGeometry(0.05, 0.6, 1, 6).translate(0, -0.2, 0);
-    const { position, uv } = blade.attributes;
-    for (let i = 0; i < position.count; ++i) position.setX(i, position.getX(i) * (1 - 0.9 * uv.getY(i)));
-    return blade;
-}
-
-// What is under the water: sand that goes from the shore to the deep part, and some rocks
-function createPool() {
-    const pool = new THREE.Group();
-    const sand = new THREE.PlaneGeometry(3, 3, 60, 60).rotateX(-Math.PI / 2);
-    const { position } = sand.attributes;
-    const getHeight = (x, z) => 0.1 - 0.35 * (z + 1.5) + 0.05 * Math.sin(x * 4 + z * 2) + 0.03 * Math.sin(z * 9 - x * 5);
-    for (let i = 0; i < position.count; ++i) position.setY(i, getHeight(position.getX(i), position.getZ(i)));
-    sand.computeVertexNormals();
-    pool.add(new THREE.Mesh(sand, new THREE.MeshLambertMaterial({ color: 0xd9c08c, side: THREE.DoubleSide })));
-    const rocks = [[-0.9, -0.7, 0.24], [0.75, -0.3, 0.2], [-0.3, 0.1, 0.16], [0.35, 0.6, 0.26], [-0.95, 0.8, 0.3], [1.1, -1.1, 0.13]];
-    rocks.forEach(([x, z, size], i) => {
-        const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(size, 1), new THREE.MeshLambertMaterial({ color: [0x8a5a44, 0x6f7378, 0xa8443a][i % 3], flatShading: true }));
-        rock.position.set(x, getHeight(x, z) + size * 0.3, z);
-        rock.rotation.set(i, i * 2, 0);
-        pool.add(rock);
-    });
-    return pool;
-}
-
-function parseMesh(text) {
-    const geometries = [];
-    new OBJLoader().parse(text).traverse(({ isMesh, geometry }) => { if (isMesh) geometries.push(geometry); });
-    if (!geometries.length) throw new Error('The .obj does not have a mesh');
-    // only what all the parts have can be merged
-    const common = ['position', 'normal', 'uv'].filter((name) => geometries.every((geometry) => geometry.attributes[name]));
-    for (const geometry of geometries) {
-        geometry.clearGroups();
-        for (const name of Object.keys(geometry.attributes)) if (!common.includes(name)) geometry.deleteAttribute(name);
-    }
-    const geometry = geometries.length > 1 ? mergeGeometries(geometries) : geometries[0];
-    if (!geometry.attributes.normal) geometry.computeVertexNormals();
-    return geometry;
+async function readModule(file) {
+    const response = await fetch(new URL(`./meshes/${file}`, import.meta.url));
+    if (!response.ok) throw new Error(`${file} could not be loaded`);
+    return (await response.text()).replace(/\r\n/g, '\n');
 }
 
 // The six faces of a cubemap: +x, -x, +y, -y, +z, -z
@@ -95,10 +59,10 @@ export class ThreePreview {
         this.controls.enablePan = false;
         this.controls.update();
 
-        this.geometries = { sphere: createSphere(), box: createBox(), plane: new THREE.PlaneGeometry(1, 1, 100, 100),
-            floor: createWater(), pool: createWater(), grass: createBlade() };
-        for (const name of ['torus', 'lee']) this.loadMesh(name, `assets/meshes/${name}.obj`);
-        this.loadMesh('suzanne', 'assets/meshes/suzanne_low.obj', 0.5);
+        this.geometries = Object.fromEntries(Object.entries(meshes).map(([name, { createGeometry }]) => [name, createGeometry()]));
+        this.mesh_files = {}; // {text, scale} of the ones that come from an .obj
+        this.loading_meshes = ['torus', 'lee'].map((name) => this.loadMesh(name, `assets/meshes/${name}.obj`));
+        this.loading_meshes.push(this.loadMesh('suzanne', 'assets/meshes/suzanne_low.obj', 0.5));
 
         this.scene = new THREE.Scene();
         this.plain_material = plain_material;
@@ -131,8 +95,7 @@ export class ThreePreview {
         try {
             const response = await fetch(url);
             if (!response.ok) throw new Error(response.status);
-            this.addMesh(name, await response.text());
-            this.geometries[name].scale(scale, scale, scale);
+            this.addMesh(name, await response.text(), scale);
         } catch (error) {
             console.error(`${url} could not be loaded`, error);
         }
@@ -145,9 +108,74 @@ export class ThreePreview {
         this.camera.updateProjectionMatrix();
     }
 
-    addMesh(name, text) {
+    addMesh(name, text, scale = 1) {
         if (this.geometries[name]) this.geometries[name].dispose();
-        this.geometries[name] = parseMesh(text);
+        this.geometries[name] = parseGeometry(text).scale(scale, scale, scale);
+        this.mesh_files[name] = { text, scale };
+    }
+
+    get three_version() {
+        return `0.${THREE.REVISION}.0`;
+    }
+
+    // The mesh of a view, for Export: the modules that make it, [{path, text}], and the content of its .obj if it has one
+    async getMesh(view) {
+        const mesh = meshes[view.mesh];
+        const modules = [{ path: 'geometry.js', text: await readModule(mesh ? mesh.file : 'obj.js') }];
+        if (view.mesh === 'pool') modules.push({ path: 'pool.js', text: await readModule('pool.js') });
+        if (mesh) return { modules, file: null };
+        await Promise.all(this.loading_meshes);
+        if (!this.mesh_files[view.mesh]) throw new Error('The mesh could not be loaded');
+        return { modules, file: this.mesh_files[view.mesh].text };
+    }
+
+    /**
+     * Code of stage.js: what is around the material, that is different in each renderer.
+     *
+     *   three         name of the module of THREE
+     *   renderer      lines of createRenderer(options), that makes `renderer`
+     *   lights        lines that add the lights to `group`
+     *   environment   lines that use `environment_urls` in `scene`, or null without it
+     *   mesh_url      expression with the address of the .obj, or null
+     */
+    writeStageModule({ shader, view, three, renderer, lights, environment, mesh_url }) {
+        const { scale } = this.mesh_files[view.mesh] || {};
+        const indent = (lines) => lines.map((line) => line && `    ${line}`).join('\n');
+        const numbers = (values) => values.map((value) => Math.round(value * 10000) / 10000).join(', ');
+        const has_pool = view.mesh === 'pool';
+        return `// Made with ez-shader-editor: what its preview has around the material.
+import * as THREE from '${three}';
+import { createGeometry } from './geometry.js';
+${has_pool ? "import { createPool } from './pool.js';\n" : ''}${environment ? "import { environment_urls } from './textures.js';\n" : ''}
+export const view = {
+    camera: { position: [${numbers(this.camera.position.toArray())}], fov: 45, near: 0.1, far: 1000 },
+    mesh: [${numbers(this.main.position.toArray())}], // where it is, and what the camera looks at
+    instances: ${shader.instances > 1 ? shader.instances : 1}, // copies of the mesh, the shader moves each one with its number
+};
+
+// The one that the material needs
+export async function createRenderer(options) {
+${indent(renderer)}
+    renderer.setClearColor(0x333333);
+    return renderer;
+}
+
+export async function loadGeometry() {
+    return createGeometry(${mesh_url ? `${mesh_url}, ${scale}` : ''});
+}
+
+// The lights${has_pool ? ', and what is under the water' : ''}
+export function createSurroundings() {
+    const group = new THREE.Group();
+${indent([...lights, ...(has_pool ? ['const pool = createPool();', 'pool.position.set(...view.mesh);', 'group.add(pool);'] : [])])}
+    return group;
+}
+${environment ? `
+// The reflections and the background
+export async function addEnvironment(scene) {
+${indent(environment)}
+}
+` : ''}`;
     }
 
     // If it is the same material with other numbers, they only have to be given to it

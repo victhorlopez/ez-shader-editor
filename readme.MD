@@ -9,7 +9,21 @@ Many thanks to my tutor, Javier Agenjo (https://github.com/jagenjo) who advised 
 
 Using the materials in three.js
 -----
-The Export button gives a file for [three.js](https://threejs.org), of the kind chosen in "Export as", the arrow at the right of the button. The preview uses the same code.
+The Export button opens a window with the files for [three.js](https://threejs.org), to look at them, copy them or download them. If there are several they go in a `.zip`. The kind is the one of "Export as", the arrow at the right of the button, and the preview uses the same code.
+
+ * **Material** is only the material, to use it in your own scene. With `Images`, `textures.js` has their addresses: `createMaterial(await loadTextures(urls))`.
+ * **React component** is the material for [React Three Fiber](https://r3f.docs.pmnd.rs) 9: `<mesh><sphereGeometry /><GraphMaterial /></mesh>`. Node materials need `WebGPURenderer` in the `gl` of `<Canvas>`. With `npm project`, `App.jsx` and `stage.js` are an example of it.
+ * **Scene** is the whole preview, as a page that runs: three.js, the mesh, the lights, the camera as it is now, and the environment and the mouse controls if they are checked. It needs a local server, like `npx serve`. `npm project` makes it for Vite, without it three.js comes from a CDN.
+ * **3D model (.glb)** is the mesh with the material in images, for programs like Blender, Unity or Godot. Only with node materials. A `.glb` does not have shaders, so nothing moves, and what depends on the point of view is fixed. The window says what is not the same in each graph.
+
+`All in one file` puts the images inside of the code. A scene is then an `index.html` that opens with a double click. `Graph` adds the graph, to open it again in the editor.
+`Open in StackBlitz` runs a scene or a React component in another page. It sends the code, the images and the mesh to [StackBlitz](https://stackblitz.com), up to 8 MB.
+
+How it is made, in `src/editor/export`:
+
+ * `formats.js` has what can be exported, and its choices. `destinations.js` has where the files go. A new one is another entry there, the window finds it.
+ * `writers` has the code of each framework. What is different in each renderer is written by it, in `js/renderers`: `stage.js`, with the lights, the environment and the renderer, and the `.glb`, in `three-glb.js`.
+ * The meshes of `js/renderers/meshes` are the ones of the preview. The export has the same files.
 
 **Node material** is a normal material of three.js, so it works with the lights, shadows, fog and environment of your scene. The `material` property of the Output node chooses which one: Standard, Physical, Phong, Lambert, Toon or Basic. Node Details shows the properties of Output when no other node is selected. The Output node shows only the inputs that it uses. If something is connected to another one, it stays there dimmed.
 

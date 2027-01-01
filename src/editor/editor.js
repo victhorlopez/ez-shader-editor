@@ -2,6 +2,7 @@ import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphMaterial, LGraphTexture
 import { loadGraph, loadGraphFile, loadList, paths } from './assets.js';
 import { Autosave } from './autosave.js';
 import { Copies } from './copies.js';
+import { createExport, describeFormats } from './export/index.js';
 import { FORMAT, readContent, readValues } from './format.js';
 import { History } from './history.js';
 import { known, readChoice, saveChoice } from './preferences.js';
@@ -658,14 +659,31 @@ export class Editor {
 
     // null if there is no shader
     exportShader() {
+        const result = this.#writeShader();
+        return result && { name: result.file.name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(result.file.content)}` };
+    }
+
+    // What can be exported with this renderer, see export/index.js
+    getExportFormats() {
+        return this.#renderer ? describeFormats(this.#renderer) : [];
+    }
+
+    // What Export gives. null if there is no shader
+    async createExport(options) {
+        await this.settle();
+        const result = this.#writeShader();
+        if (!result) return null;
+        return createExport({ ...result, renderer: this.#renderer, textures: this.textures, view: this.view, content: this.getContent() }, options);
+    }
+
+    #writeShader() {
         let shader = this.graph.shader_output;
         if (!shader) return null;
         if (this.live_update) { // the globals can have other values since it was compiled
             shader = this.graph.generateShader(this.graph.shader_target);
             this.#addSceneGlobals(shader);
         }
-        const { name, content } = this.graph.shader_target.exportFile(shader, this.view.flags);
-        return { name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(content)}` };
+        return { shader, file: this.graph.shader_target.exportFile(shader, this.view.flags) };
     }
 
     // ---- Preview

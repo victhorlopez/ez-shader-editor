@@ -1,12 +1,11 @@
 // The renderer menu, and the code that is shown and exported for each renderer.
-import fs from 'node:fs';
-import { test, expect } from './editor.mjs';
+import { test, expect, exportFile } from './editor.mjs';
 
 const code = (page) => page.locator('#fragment_code, #material_code').textContent();
 
 async function exportShader(page) {
-    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export_code').click()]);
-    return { name: download.suggestedFilename(), content: fs.readFileSync(await download.path(), 'utf8') };
+    const { name, data } = await exportFile(page);
+    return { name, content: data.toString() };
 }
 
 const others = { ez: 'three', three: 'three-nodes', 'three-nodes': 'three' };
