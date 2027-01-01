@@ -5,11 +5,23 @@ import { Editor } from './editor/editor.js';
 import { App } from './ui/App.jsx';
 import './ui/theme.css';
 
-const editor = new Editor();
-const agent = new Agent(editor);
+function start(kept) {
+    const editor = new Editor(kept);
+    const agent = new Agent(editor);
+    const root = createRoot(document.getElementById('layout'));
 
-// For the tests and the console of the browser, nothing here uses it
-window.vik = { app: editor, agent, ui: { updateLeftPanel: (node) => editor.select(node) } };
+    // Everything of the editor is made again, but the libraries are already there: it is a lot faster than loading the page
+    const stop = (keeps_renderer) => {
+        const kept = editor.dispose(keeps_renderer);
+        root.unmount();
+        return kept;
+    };
 
-createRoot(document.getElementById('layout')).render(<App editor={editor} agent={agent} />);
-connect(agent);
+    // For the tests and the console of the browser, nothing here uses it
+    window.vik = { app: editor, agent, ui: { updateLeftPanel: (node) => editor.select(node) }, stop, start };
+
+    root.render(<App editor={editor} agent={agent} />);
+    connect(agent);
+}
+
+start();

@@ -122,7 +122,8 @@ test('a broken link in the address shows an error over the first graph', async (
     await expect.poll(() => page.evaluate(() => vik.app.graph._nodes.length)).toBeGreaterThan(1);
 });
 
-test('the addresses inside a link are never used', async ({ editor, page }) => {
+test('the addresses inside a link are never used', async ({ editor, page, shared }) => {
+    shared.must_load = true; // an image that another test used would not be asked for
     await editor.open('empty_graph.json');
     const asked = [];
     page.on('request', (request) => asked.push(request.url()));

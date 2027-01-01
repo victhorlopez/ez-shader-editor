@@ -3,13 +3,75 @@ import { test as base, expect } from '@playwright/test';
 
 export { expect };
 
-// Drives the editor page. The app keeps its graph private, so it is picked up from the
-// first graph run after loading, triggered with the Apply button.
+// Loading the page is most of the work of a test, so each worker has only one and the editor starts again inside it: everything of
+// the editor is new, and only the libraries and the meshes stay. The page is loaded again after anything that could change those,
+// see `must_load`.
+class SharedPage {
+    context = null;
+    page = null;
+    must_load = true;
+
+    constructor(browser) {
+        this.browser = browser;
+    }
+
+    async get(options) {
+        const key = JSON.stringify(options);
+        if (this.page && (this.key !== key || this.page.isClosed())) await this.close();
+        if (!this.page) {
+            this.key = key;
+            this.context = await this.browser.newContext(options);
+            this.page = await this.context.newPage();
+            this.must_load = true;
+            // it only works in the next load, and it can't be removed
+            const addInitScript = this.page.addInitScript.bind(this.page);
+            this.page.addInitScript = (...args) => {
+                this.must_load = this.must_close = true;
+                return addInitScript(...args);
+            };
+        }
+        return this.page;
+    }
+
+    // Leaves it without anything of the test
+    async clean(viewport) {
+        const { page, context } = this;
+        if (this.must_close || page.isClosed()) return this.close();
+        for (const other of context.pages()) if (other !== page) await other.close();
+        for (const event of ['pageerror', 'console', 'response', 'request', 'requestfailed', 'requestfinished', 'dialog', 'download', 'popup', 'crash']) page.removeAllListeners(event);
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+        await context.unrouteAll({ behavior: 'ignoreErrors' });
+        await context.clearPermissions();
+        if (JSON.stringify(page.viewportSize()) !== JSON.stringify(viewport)) await page.setViewportSize(viewport);
+        await page.mouse.move(0, 0);
+        const is_clean = await page.evaluate(async () => {
+            if (!window.vik?.start || !window.test_names) return false;
+            window.test_kept = await vik.stop(true);
+            localStorage.clear();
+            sessionStorage.clear();
+            history.replaceState(null, '', '/?between_tests'); // going to the same address with another # would not load it
+            for (const name of Object.keys(window)) if (!test_names.has(name)) delete window[name];
+            return true;
+        });
+        // what a page that is not the editor saved
+        if (!is_clean && page.url().startsWith('http')) await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+        this.must_load ||= !is_clean;
+    }
+
+    async close() {
+        await this.context?.close();
+        this.context = this.page = null;
+        this.must_close = false;
+    }
+}
+
+// Drives the editor page.
 class Editor {
-    constructor(page, renderer, backend) {
+    constructor(page, renderer, backend, shared) {
         this.page = page;
         this.renderer = renderer;
         this.backend = backend;
+        this.shared = shared;
         this.errors = [];
         page.on('pageerror', (error) => this.errors.push(`page error: ${error.message || error}`));
         page.on('console', (message) => {
@@ -23,29 +85,47 @@ class Editor {
         });
     }
 
+    // The same as loading the page with this address, if it is possible without doing it
+    async load(address) {
+        if (!this.shared.must_load && await this.page.evaluate(async (address) => {
+            if (!window.vik?.start) return false; // it is another page
+            const kept = window.test_kept || await vik.stop(true);
+            window.test_kept = null;
+            window.scrollTo(0, 0);
+            history.replaceState(null, '', address);
+            vik.start(kept);
+            return true;
+        }, address)) return;
+        await this.page.goto(address, { waitUntil: 'load' });
+        this.shared.must_load = false;
+    }
+
+    // Waits for something of the page, or stops at once if there is one of these errors
+    async #wait(condition, timeout, isError = (error) => error.startsWith('page error')) {
+        for (const end = Date.now() + timeout; !this.errors.some(isError);) {
+            if (await this.page.evaluate(condition)) return;
+            expect(Date.now(), `waiting for ${condition}\n${this.errors.join('\n')}`).toBeLessThan(end);
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+    }
+
     async open(graph, timeout = 15000) {
-        await this.page.route((url) => url.hostname !== '127.0.0.1', (route) => route.abort());
-        await this.page.goto(`/?renderer=${this.renderer}${this.backend ? `&backend=${this.backend}` : ''}${graph ? `&graph=${graph}` : ''}`, { waitUntil: 'load' });
-        // Loading is done when the code tab is filled. Stop at once if the page crashed instead.
-        await expect.poll(async () => this.errors.some((error) => error.startsWith('page error'))
-            || this.page.evaluate(() => !!document.querySelector('#fragment_code, #material_code')), { timeout }).toBe(true);
+        await this.load(`/?renderer=${this.renderer}${this.backend ? `&backend=${this.backend}` : ''}${graph ? `&graph=${graph}` : ''}`);
+        // Loading is done when the first graph is open and the code tab is filled. Stop at once if the page crashed instead.
+        await this.#wait(async () => !!window.vik?.app.started && await vik.app.started.then(() => true)
+            && !!document.querySelector('#fragment_code, #material_code'), timeout);
         expect(this.errors.filter((error) => error.startsWith('page error'))).toEqual([]);
-        await this.page.evaluate(() => {
-            const runStep = LGraph.prototype.runStep;
-            LGraph.prototype.runStep = function () {
-                window.testGraph = this;
-                return runStep.apply(this, arguments);
-            };
-        });
-        await this.apply();
-        await this.page.waitForLoadState('networkidle');
-        // The tests that build a graph by hand use places of the page, and it opens centered
-        if (graph === 'empty_graph.json') await this.page.evaluate(() => {
+        await this.#wait(() => Object.values(vik.app.textures.entries).every(({ source }) => source), 15000, () => true);
+        await this.page.evaluate((is_empty) => {
+            window.testGraph = vik.app.graph;
+            window.test_names ||= new Set([...Object.keys(window), 'test_names', 'test_kept']);
+            // The tests that build a graph by hand use places of the page, and it opens centered
+            if (!is_empty) return;
             const { ds } = testGraph.list_of_graphcanvas[0];
             ds.scale = 1;
             ds.offset[0] = ds.offset[1] = 0;
             testGraph.list_of_graphcanvas[0].draw(true, true);
-        });
+        }, graph === 'empty_graph.json');
     }
 
     apply() {
@@ -152,9 +232,22 @@ export async function exportFile(page, choices = {}) {
 export const test = base.extend({
     renderer: ['ez', { option: true }],
     backend: ['', { option: true }],
-    editor: async ({ page, renderer, backend }, use) => {
-        const editor = new Editor(page, renderer, backend);
+    shared: [async ({ browser }, use) => {
+        const shared = new SharedPage(browser);
+        await use(shared);
+        await shared.close();
+    }, { scope: 'worker' }],
+    page: async ({ shared, baseURL, viewport, deviceScaleFactor }, use, testInfo) => {
+        await use(await shared.get({ baseURL, viewport, deviceScaleFactor }));
+        // after an error, also the ones that are expected, nothing is sure
+        if (testInfo.status !== 'passed') await shared.close();
+        else await shared.clean(viewport);
+    },
+    context: async ({ page }, use) => use(page.context()),
+    editor: async ({ page, renderer, backend, shared }, use) => {
+        const editor = new Editor(page, renderer, backend, shared);
         await use(editor);
+        if (editor.changes_renderer) shared.must_load = true; // the libraries of the other one are loaded
         // Only ez-render can use litegl: with another renderer it must not even be loaded.
         if (renderer !== 'ez' && !editor.changes_renderer) {
             expect(await page.evaluate(() => [typeof GL, typeof EZ, typeof gl])).toEqual(['undefined', 'undefined', 'undefined']);

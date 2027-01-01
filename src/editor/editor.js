@@ -65,7 +65,8 @@ export class Editor {
         restore: (content, is_same) => this.#restore(content, is_same),
         onEdit: () => this.#autosave.schedule(),
     });
-    #autosave = new Autosave(() => this.getContent());
+    #end = new AbortController(); // of everything that it does by itself, see dispose
+    #autosave = new Autosave(() => this.getContent(), this.#end.signal);
     #copies = new Copies();
     #open_request = 0;
 
@@ -76,6 +77,7 @@ export class Editor {
     #material_request = null; // the one that the renderer is compiling
     ready = Promise.resolve(); // when the last material is seen, or material_error says why not
     #renderer_id = null;
+    #kept = null; // {id, renderer} of the editor that was here before
     #renderer_request = 0;
     #pixel_ratio = window.devicePixelRatio;
     #background = { show_grid: true, show_skybox: true }; // what the person chose, for the graphs that do not say it
@@ -83,7 +85,9 @@ export class Editor {
     #graph_canvas = null;
     #preview = null; // the element with the canvas of the renderer
 
-    constructor() {
+    // `kept` is what dispose(true) gives
+    constructor(kept = null) {
+        this.#kept = kept;
         this.graph = new ShaderGraph();
         this.graph.scene_properties = this.scene_properties;
         this.graph.onUpdateExecutionOrder = () => this.compile(false, true);
@@ -139,8 +143,39 @@ export class Editor {
 
     // ---- Start
 
+    started = null; // promise of the first graph, or of the error if it could not be drawn
+
     // The elements are where the canvases go. They only have to be there, with a size.
-    async start(graph_element, preview_element) {
+    start(graph_element, preview_element) {
+        this.started = this.#start(graph_element, preview_element);
+        return this.started;
+    }
+
+    // Stops everything, as when the page is closed. Another editor can be used in the same page after it. Its renderer can be given
+    // to that one, because it is slow to make: returns {id, renderer}, or null if it is not possible
+    async dispose(keeps_renderer = false) {
+        this.#autosave.finish();
+        this.#end.abort();
+        this.history.dispose();
+        ++this.#renderer_request;
+        ++this.#open_request;
+        this.#material_request = null; // nobody wants its errors
+        this.previews.setRenderer(null);
+        this.textures.renderer = null;
+        this.#graph_canvas?.stopRendering();
+        this.#graph_canvas?.unbindEvents();
+        const [id, renderer] = [this.#renderer_id, this.#renderer];
+        this.#renderer = null;
+        if (!keeps_renderer || !renderer?.reset) {
+            renderer?.dispose();
+            return null;
+        }
+        await renderer.reset();
+        return { id, renderer };
+    }
+
+    async #start(graph_element, preview_element) {
+        const { signal } = this.#end;
         this.#createGraphCanvas(graph_element);
         this.#preview = preview_element;
         this.textures.setEnvironment(default_environment, `${paths.cubemap}${default_environment}.jpg`);
@@ -153,12 +188,13 @@ export class Editor {
             if (this.live_update) this.compile();
             else this.draw();
             this.history.look();
-        });
+        }, { signal });
         // litegraph gives the node that was moved or resized
         this.graph.onAfterChange = (graph, node) => node && this.history.onResize();
         this.saved_content = this.#autosave.read();
 
         const render = () => {
+            if (signal.aborted) return;
             requestAnimationFrame(render);
             if (!this.#renderer) return;
             if (this.previews.draw(this.#graph_canvas)) this.#graph_canvas.setDirty(true);
@@ -169,10 +205,12 @@ export class Editor {
         const params = new URLSearchParams(document.location.search);
         await this.setRenderer(known(params.get('renderer'), renderers) || readChoice('export', renderers) || 'three-nodes');
         await lists; // the graph can use them
+        if (signal.aborted) return;
         // with a link that is broken there is also something to see
         if (!hasLink() || !await this.openLink(location.hash)) await this.openGraph(params.get('graph') || 'lee.json');
-        this.history.start();
-        window.addEventListener('hashchange', () => { if (hasLink()) this.openLink(location.hash); });
+        if (signal.aborted) return;
+        this.history.start(signal);
+        window.addEventListener('hashchange', () => { if (hasLink()) this.openLink(location.hash); }, { signal });
     }
 
     #createGraphCanvas(element) {
@@ -303,7 +341,10 @@ export class Editor {
         const request = ++this.#renderer_request;
         try {
             const engine = await renderers[id].load();
-            const renderer = await engine.create(...getSize(this.#preview));
+            const kept = this.#kept;
+            this.#kept = null;
+            if (kept && kept.id !== id) kept.renderer.dispose();
+            const renderer = kept?.id === id ? kept.renderer : await engine.create(...getSize(this.#preview));
             if (request !== this.#renderer_request) { // another one was chosen in the meantime
                 renderer.dispose();
                 return;

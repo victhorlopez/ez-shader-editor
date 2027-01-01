@@ -22,6 +22,7 @@
  *   render(view)                    view is {mesh, flags, camera, show_grid, show_skybox}. camera is where it starts, or null
  *   has_lighting                    optional, true if render also reads view.show_light and view.show_environment
  *   dispose()
+ *   reset()                         optional, promise of leaving it as it was created, to use it in another editor
  *
  * These are optional, for the images inside the nodes. Without them there are none:
  *

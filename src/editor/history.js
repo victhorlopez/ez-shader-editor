@@ -26,16 +26,22 @@ export class History {
         this.#options = options;
     }
 
-    start() {
+    // It looks at what the person does until the signal says to stop
+    start(signal) {
         const press = () => { this.#is_pressed = true; };
         const release = () => {
             this.#is_pressed = false;
             this.look();
         };
-        window.addEventListener('pointerdown', press, true);
-        for (const name of ['pointerup', 'pointercancel', 'dragend']) window.addEventListener(name, release, true);
-        window.addEventListener('blur', release);
-        for (const name of ['keyup', 'focusout', 'drop']) window.addEventListener(name, () => this.look(), true);
+        window.addEventListener('pointerdown', press, { capture: true, signal });
+        for (const name of ['pointerup', 'pointercancel', 'dragend']) window.addEventListener(name, release, { capture: true, signal });
+        window.addEventListener('blur', release, { signal });
+        for (const name of ['keyup', 'focusout', 'drop']) window.addEventListener(name, () => this.look(), { capture: true, signal });
+    }
+
+    dispose() {
+        clearTimeout(this.#timer);
+        this.#current = null;
     }
 
     // For the buttons. It is apart from the editor, because this changes a bit later than the graph

@@ -143,6 +143,10 @@ class ThreeRenderer extends ThreePreview {
         this.textures[name] = texture;
     }
 
+    getTextureNames() {
+        return Object.keys(this.textures);
+    }
+
     getTexture(name, cube) {
         const texture = this.textures[name === 'cube_default' ? this.environment : name];
         return texture && !!texture.isCubeTexture === !!cube ? texture : cube ? this.grey_cube : this.white;

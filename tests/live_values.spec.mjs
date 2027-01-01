@@ -5,6 +5,7 @@ test.beforeEach(({ renderer }) => test.skip(renderer === 'ez', 'it always compil
 
 // Counts the programs that are compiled from now on
 const countPrograms = (page) => page.evaluate(() => {
+    delete vik.start; // the page has to be loaded again after this, see SharedPage in editor.mjs
     window.programs = 0;
     for (const [type, name] of [[window.WebGL2RenderingContext, 'linkProgram'], [window.GPUDevice, 'createRenderPipeline'], [window.GPUDevice, 'createRenderPipelineAsync']]) {
         const original = type?.prototype[name];

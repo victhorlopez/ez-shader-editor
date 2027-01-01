@@ -70,6 +70,10 @@ class ThreeNodesRenderer extends ThreePreview {
         if (this.getShader()?.samplers.some((sampler) => this.getName(sampler.name) === name)) this.resetMaterial();
     }
 
+    getTextureNames() {
+        return Object.keys(this.sources);
+    }
+
     getShader() {
         return this.next ? this.next.shader : this.shader;
     }

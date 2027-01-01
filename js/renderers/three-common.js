@@ -58,6 +58,7 @@ export class ThreePreview {
         this.controls.target.set(0, 0.5, 0);
         this.controls.enablePan = false;
         this.controls.update();
+        this.controls.saveState(); // for reset
 
         this.geometries = Object.fromEntries(Object.entries(meshes).map(([name, { createGeometry }]) => [name, createGeometry()]));
         this.mesh_files = {}; // {text, scale} of the ones that come from an .obj
@@ -336,6 +337,22 @@ ${indent(environment)}
         this.setCamera(view.camera || (is_pool ? [0, 2, 2.6] : [0, 0.5, 2]));
         this.pool.visible = is_pool;
         this.grid.visible = view.show_grid && !is_pool;
+    }
+
+    // As when it was just created, to use it with another graph and its images. The meshes that were loaded are still there
+    async reset() {
+        this.key = undefined;
+        this.setMaterial(null);
+        await this.material_result;
+        for (const name of this.getTextureNames()) this.setTexture(name, null);
+        this.setEnvironment(null);
+        this.geometries.drop_mesh?.dispose();
+        delete this.geometries.drop_mesh;
+        delete this.mesh_files.drop_mesh;
+        this.controls.reset(); // where it was created
+        this.camera_start = undefined;
+        this.time = 0;
+        this.canvas.remove();
     }
 
     dispose() {
