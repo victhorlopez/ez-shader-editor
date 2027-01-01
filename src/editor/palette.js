@@ -5,6 +5,7 @@ export function getPalette() {
     return LiteGraph.getNodeTypesCategories().filter(Boolean).sort().map((name) => ({
         name,
         nodes: LiteGraph.getNodeTypesInCategory(name)
+            .filter(({ skip_list }) => name !== 'materials' || !skip_list) // the ones that the materials use inside
             .map(({ title }) => ({ id: `${name}/${title}`, title }))
             .sort((a, b) => (a.title < b.title ? -1 : a.title > b.title ? 1 : 0)),
     }));

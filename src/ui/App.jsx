@@ -41,11 +41,17 @@ export function App({ editor }) {
     const [width, height] = useWindowSize();
     const graph = useRef(null);
     const preview = useRef(null);
+    const material_file = useRef(null);
+    const material_node = useRef(null); // the one that is waiting for the file
 
     // The canvases are put by the editor in these two elements, so React never draws anything else inside
     useEffect(() => {
         editor.on('error', (message) => setPopup({ type: 'alert', message }));
         editor.on('pick', (request) => setPopup({ type: 'image', kind: request.kind, onPick: (file) => editor.setTexture(request, file) }));
+        editor.on('file', ({ node }) => {
+            material_node.current = node;
+            material_file.current.click();
+        });
         editor.start(graph.current, preview.current);
     }, []);
     useSize(graph, (width, height) => editor.resizeGraph(width, height));
@@ -101,6 +107,11 @@ export function App({ editor }) {
         {Object.entries(areas.strips).map(([column, area]) => <Strip key={column} side={column} area={area} tabs={getMinimized(column)} />)}
         {areas.splitters.map(({ id, horizontal, ...area }) => <Splitter key={id} area={area} horizontal={horizontal} limits={layouts.getLimits(layout, id, width, height)}
             onMove={(distance) => setLayout(layouts.moveSplitter(layout, id, distance, width, height))} />)}
+
+        <input ref={material_file} id="material_update" type="file" accept=".json" className="hidden" onChange={({ target }) => {
+            if (target.files[0]) editor.updateMaterialFromFile(material_node.current, target.files[0]);
+            target.value = '';
+        }} />
 
         {popup && popups[popup.type](popup)}
     </EditorContext>;

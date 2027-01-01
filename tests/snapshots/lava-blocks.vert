@@ -13,9 +13,9 @@ uniform mat4 u_viewprojection;
 uniform vec3 u_light_dir;
 uniform vec4 u_light_color;
 uniform float u_alpha_threshold;
-uniform float float_Inner_speed;
 uniform sampler2D u_ancientbrick_height_texture;
-uniform float float_Outer_speed;
+uniform float float_Lava_Outer_speed;
+uniform float float_Lava_Inner_speed;
 void main() {
       v_coord = a_coord;
       v_normal = (u_model * vec4(a_normal, 0.0)).xyz;

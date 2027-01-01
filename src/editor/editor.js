@@ -1,5 +1,5 @@
-import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphTexture, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
-import { loadList, paths } from './assets.js';
+import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphMaterial, LGraphTexture, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
+import { loadGraph, loadList, paths } from './assets.js';
 import { known, readChoice, saveChoice } from './preferences.js';
 import { describeNode } from './properties.js';
 import { renderers } from './renderers.js';
@@ -7,12 +7,16 @@ import { Textures } from './textures.js';
 
 const node_target = EZShaderLib.targets['three-nodes'];
 
+// What is dragged from the palette is the type of a node, or this and the name of an example
+export const MATERIAL_PREFIX = 'material:';
+
 /**
  * The graph, its shader and the preview. It does not know who is using it: whoever shows it calls its methods, and is told
  * with subscribe() that something changed. on() is for what needs an answer from the person:
  *
  *   error  a message to show
  *   pick   a node wants an image: {kind, properties}, to give to setTexture
+ *   file   a material came from a file, and it is going to be read again: {node}, to give to updateMaterialFromFile
  */
 export class Editor {
     // What the preview shows, renderers read it on each frame
@@ -73,6 +77,15 @@ export class Editor {
         });
         LiteGraph.extendNodeTypeProperties(LGraphCubemap, 'Cubemap', function () {
             editor.#handlers.pick?.({ kind: 'cubemap', properties: this });
+        });
+        Object.assign(LGraphMaterial.actions, {
+            pickImage: (kind, properties) => this.#handlers.pick?.({ kind, properties }),
+            update: (node) => this.updateMaterial(node),
+            turnIntoNodes: (node) => {
+                this.graph.turnIntoNodes(node);
+                this.#resetProperties(this.graph._nodes);
+                if (!this.live_update) this.draw();
+            },
         });
     }
 
@@ -136,6 +149,12 @@ export class Editor {
             !LiteGraph.registered_node_types[type].skip_list && type.toLowerCase().includes(text.toLowerCase()));
 
         graph_canvas.onNodeSelected = (node) => this.select(node);
+
+        graph_canvas.onDropText = (text, position) => {
+            if (!text.startsWith(MATERIAL_PREFIX)) return false;
+            this.addMaterial(text.slice(MATERIAL_PREFIX.length), position);
+            return true;
+        };
 
         graph_canvas.onDropFile = (data, filename) => {
             if (LGraphCanvas.getFileExtension(filename) !== 'json') return;
@@ -295,6 +314,68 @@ export class Editor {
         this.graph.loadFromURL(paths.graph + name, onPreConfigure, onComplete);
     }
 
+    // ---- Materials: other graphs, used as nodes of this one
+
+    // One of the examples. Without a position it goes in the middle of what is seen.
+    async addMaterial(name, position) {
+        await this.#tryMaterial(name, async () => {
+            const graph = this.graph;
+            const data = await loadGraph(name);
+            if (graph === this.graph) this.#addMaterialNode(name.replace(/_/g, ' '), data, name, position);
+        });
+    }
+
+    async addMaterialFromFile(file) {
+        await this.#tryMaterial(file.name, async () => this.#addMaterialNode(LiteGraph.removeExtension(file.name), JSON.parse(await file.text()), ''));
+    }
+
+    #addMaterialNode(name, data, source, position) {
+        const node = LiteGraph.createNode('materials/Material');
+        const key = this.graph.addMaterial(name, data, source);
+        node.pos = position || this.#getCenter();
+        node.properties.material = key;
+        node.title = key;
+        this.graph.add(node);
+        this.#graph_canvas.selectNodes([node]);
+        this.select(node);
+    }
+
+    // Reads the original again, for all the nodes that use it
+    async updateMaterial(node) {
+        const name = node.properties.material;
+        const source = this.graph.getMaterial(name)?.source || (await loadList('graph')).find((example) => example.replace(/_/g, ' ') === name);
+        if (!source) {
+            this.#handlers.file?.({ node });
+            return;
+        }
+        await this.#tryMaterial(name, async () => this.#replaceMaterial(node, await loadGraph(source)));
+    }
+
+    async updateMaterialFromFile(node, file) {
+        await this.#tryMaterial(file.name, async () => this.#replaceMaterial(node, JSON.parse(await file.text())));
+    }
+
+    #replaceMaterial(node, data) {
+        if (node.graph !== this.graph) return; // it was removed while loading
+        this.graph.updateMaterial(node.properties.material, data);
+        this.select(node);
+        this.draw();
+    }
+
+    async #tryMaterial(name, callback) {
+        try {
+            await callback();
+        } catch (error) {
+            console.warn(error);
+            this.#handlers.error?.(`${name} could not be used as a material: ${error.message || error}`);
+        }
+    }
+
+    #getCenter() {
+        const { canvas, ds } = this.#graph_canvas;
+        return [canvas.clientWidth / 2 / ds.scale - ds.offset[0] - 80, canvas.clientHeight / 2 / ds.scale - ds.offset[1] - 40];
+    }
+
     clear() {
         this.graph.clear();
         this.openGraph('empty_graph.json');
@@ -324,8 +405,12 @@ export class Editor {
 
     // null if there is no shader
     exportShader() {
-        const shader = this.graph.shader_output;
+        let shader = this.graph.shader_output;
         if (!shader) return null;
+        if (this.live_update) { // the globals can have other values since it was compiled
+            shader = this.graph.generateShader(this.graph.shader_target);
+            this.#addSceneGlobals(shader);
+        }
         const { name, content } = this.graph.shader_target.exportFile(shader, this.view.flags);
         return { name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(content)}` };
     }
@@ -373,7 +458,7 @@ export class Editor {
             if (value) this.#addGlobal(node);
             else this.#removeGlobal(node);
             this.compile(false, true);
-        } else if (node.properties.is_global !== true) {
+        } else if (node.properties.is_global !== true && !node.isLiveProperty?.(row.name)) {
             this.compile(false, true);
         } else {
             this.draw(); // the shader reads it, it is not in its code

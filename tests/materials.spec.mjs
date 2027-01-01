@@ -153,7 +153,7 @@ test('the inputs of Output depend on the material', async ({ editor, page }) => 
     expect(await used()).toContain('roughness');
     expect(await used()).not.toContain('gloss');
     await page.locator('#renderer_select').selectOption('three');
-    await expect.poll(used).toHaveLength(9);
+    await expect.poll(used).toHaveLength(10); // with `material`
 });
 
 test('a graph can not run its own code', async ({ editor, page }) => {
@@ -197,7 +197,7 @@ test('Output only shows the inputs of the material', async ({ editor, page }) =>
         expect(names[0]).toBe(id === 'standard' || id === 'physical' ? 'albedo' : 'color');
         counts[id] = names.length;
     }
-    expect(counts).toEqual({ standard: 9, physical: 18, phong: 9, lambert: 7, toon: 7, basic: 4 });
+    expect(counts).toEqual({ standard: 10, physical: 19, phong: 10, lambert: 8, toon: 8, basic: 5 });
 
     // a link is never hidden, and it works again when the material comes back
     await page.evaluate(() => {
@@ -206,7 +206,7 @@ test('Output only shows the inputs of the material', async ({ editor, page }) =>
         const output = testGraph.findNodesByType('core/Output')[0];
         node.connect(0, output, output.inputs.findIndex(({ name }) => name === 'roughness'));
     });
-    expect((await shown()).names).toEqual(['color', 'alpha', 'alpha clip', 'vertex offset', 'roughness']);
+    expect((await shown()).names).toEqual(['color', 'alpha', 'alpha clip', 'vertex offset', 'roughness', 'material']);
     expect((await editor.expectCompiled()).fragment).not.toContain('roughnessNode');
     await select('standard');
     expect((await editor.expectCompiled()).fragment).toContain('roughnessNode');

@@ -24,6 +24,16 @@ EZShaderLib.withTarget = function(target, callback)
     }
 };
 
+// The name of a variable written as another type, "float" or "vec3"
+EZShaderLib.convertType = function(name, from, to)
+{
+    if(from == to)
+        return name;
+    if(to == "float")
+        return name + ".x";
+    return from == "float" ? "vec3(" + name + ")" : from == "vec2" ? "vec3(" + name + ", 0.0)" : name + ".xyz";
+};
+
 // Types of texture
 EZShaderLib.COLOR_MAP = 0;
 EZShaderLib.NORMAL_MAP = 1;
@@ -1826,6 +1836,8 @@ EZShaderLib.glsl_helpers = {
  *   declaration                    regular expression that finds the name of the variables that are declared
  *   sceneDepth(name, is_vertex)    declares the distance to what is behind the surface, 1000 if the scene can't be read
  *   helper(name)                   code of a function that the ones above call, or nothing if the target adds it by itself
+ *   getInputDefault(name, material)   value of an input of Output that is not connected, when a material that has it is mixed
+ *                                  with one that does not. The same number for the three channels of a color
  *   exportFile(shader, flags)      returns {name, content}, what is given to the user
  *
  *   label                          name shown to people
@@ -1838,6 +1850,11 @@ EZShaderLib.glsl = {
     has_branches: true,
     cubes_in_vertex: false,
     declaration: /\b(?:float|vec[234])\s+([A-Za-z_]\w*)\s*[=;]/g,
+
+    getInputDefault: function(name)
+    {
+        return name == "refraction" ? 1.5 : name == "emission" || name == "vertex offset" ? 0 : 1;
+    },
 
     declare: function(type, name, value) { return type + " " + name + " = " + value + ";\n"; },
     uniform: function(type, name) { return "uniform " + type + " " + name + ";\n"; },
@@ -2143,6 +2160,10 @@ var FUNCTIONS = ["float", "vec2", "vec3", "vec4", "texture", "cubeTexture", "add
     "reflect", "mod", "min", "max", "step", "pow", "refract", "mix", "smoothstep", "clamp", "negate", "select", "greaterThan", "lessThan",
     "dFdx", "dFdy", "fwidth", "fractalNoise", "voronoi", "voronoi3", "sceneDistance"];
 
+// Values of the materials of three.js for the inputs that are not connected, the others are 1
+var DEFAULTS = {"emission": 0, "vertex offset": 0, "metalness": 0, "refraction": 1.5, "clearcoat": 0, "clearcoat roughness": 0, "sheen": 0,
+    "iridescence": 0, "transmission": 0, "thickness": 0, "gloss": 30};
+
 // Functions that are not in three.js, they are only written if they are used. The same as the ones of glsl_helpers.js, so the
 // patterns do not change with the target.
 var HELPERS = {
@@ -2368,6 +2389,13 @@ EZShaderLib.targets["three-nodes"] = {
     getMaterial: function(id)
     {
         return Object.prototype.hasOwnProperty.call(MATERIALS, id) ? MATERIALS[id] : MATERIALS[this.default_material];
+    },
+
+    getInputDefault: function(name, material_id)
+    {
+        if(name == "specular" && this.getMaterial(material_id) === MATERIALS.phong)
+            return 0.0056; // 0x111111 in linear
+        return DEFAULTS.hasOwnProperty(name) ? DEFAULTS[name] : 1;
     },
 
     declare: function(type, name, value)

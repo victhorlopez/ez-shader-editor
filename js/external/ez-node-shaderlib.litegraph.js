@@ -273,6 +273,8 @@ ShaderNode.prototype.compareNodeTypes = function(origin_node, output, slot)
     var input = this.inputs[slot];
     if(output.type && output.type == input.type)
         return true;
+    if(output.type == "Material" || input.type == "Material") // it is not a value
+        return false;
     if(!origin_node.is_shader_node) // there is no code to take from it
         return false;
 
@@ -520,6 +522,7 @@ ShaderGraph.prototype = Object.create(LGraph.prototype, {constructor: {value: Sh
 ShaderGraph.prototype.clear = function()
 {
     this.globals = {}; // for the global vars in shaders
+    this.materials = {}; // other graphs that are used in this one, see material_expansion.js
     this.shader_output = null;
     this.material = EZShaderLib.targets["three-nodes"].default_material; // configure replaces it if it is saved
     LGraph.prototype.clear.call(this);
@@ -528,6 +531,9 @@ ShaderGraph.prototype.clear = function()
 ShaderGraph.prototype.onSerialize = function(data)
 {
     data.material = this.material;
+    var materials = this.getUsedMaterials();
+    if(Object.keys(materials).length)
+        data.materials = materials;
 };
 
 ShaderGraph.prototype.updateExecutionOrder = function()
@@ -537,7 +543,8 @@ ShaderGraph.prototype.updateExecutionOrder = function()
     LGraph.prototype.updateExecutionOrder.call(this);
     this.getShaderNodes().forEach(function(node){ node.processNodePath(); });
     this.checkLinksIntegrity();
-    LiteGraph.dispatchEvent("contentChange", null, null);
+    if(!this.is_temporary)
+        LiteGraph.dispatchEvent("contentChange", null, null);
 };
 
 // in execution order. A graph can also have other nodes, like the ones of a type that is not registered.
@@ -671,6 +678,635 @@ ShaderGraph.prototype.generateShader = function(target)
     var output = this.findNodesByType("core/Output")[0];
     return output ? output.generateShader(target) : null;
 };
+
+/**
+ * Materials inside other graphs. The graph has a copy of each one in `materials`, as {name: {source, graph}}, and its Material
+ * nodes say which one they use. Before writing the shader, a temporary graph is made with the nodes of the materials in the
+ * place of the Material nodes, so neither the pieces nor the targets know that they exist.
+ *
+ * What a material gives is a bundle of channels: the connected inputs of its Output node, by name. In the temporary graph each
+ * channel is {from: [node id, slot], type, actual}. `actual` is the type of the slot, that may have to be converted to `type`.
+ */
+(function(){
+
+var MATERIAL = "materials/Material", MIX = "materials/MaterialMix", OUTPUT = "core/Output", UVS = "coordinates/TextureCoords";
+var MAX_NODES = 5000; // a small file can have materials inside of materials that are millions of nodes
+
+function has(object, name)
+{
+    return !!object && Object.prototype.hasOwnProperty.call(object, name);
+}
+
+// The links of saved graphs are arrays, or objects in the older ones. Those can also have links of nodes that were removed, so
+// the inputs say which ones are used.
+function readLinks(data)
+{
+    var links = {};
+    Object.keys(data.links || {}).forEach(function(key){
+        var link = data.links[key];
+        if(link)
+            links[Array.isArray(link) ? link[0] : link.id] = Array.isArray(link) ? [link[1], link[2]] : [link.origin_id, link.origin_slot];
+    });
+    var result = [];
+    data.nodes.forEach(function(info){
+        (info.inputs || []).forEach(function(input, slot){
+            if(input.link != null && has(links, input.link))
+                result.push({from: links[input.link], to: [info.id, slot]});
+        });
+    });
+    return result;
+}
+
+//*********************************************************************************
+// What can be seen of a material from outside
+//*********************************************************************************
+
+// The properties of the global nodes that can be changed, by type of node
+var VALUES = {
+    "constants/Number": ["value"],
+    "constants/Color": ["color"],
+    "constants/ConstVec2": ["v1", "v2"],
+    "constants/ConstVec3": ["v1", "v2", "v3"],
+    "constants/ConstVec4": ["v1", "v2", "v3", "v4"]
+};
+var AXES = {v1:" x", v2:" y", v3:" z", v4:" w"};
+var descriptions = new WeakMap(); // by the data of the graph, that is never changed
+
+/**
+ * @method describeMaterial
+ * @param {Object} data a saved graph
+ * @return {Object} channels: {name: {type, actual}}, and parameters: [{key, node, property, value, options, image}]. key is the name
+ *                  for the person, and image is "texture" or "cubemap" if it is one
+ */
+ShaderGraph.describeMaterial = function(data)
+{
+    if(descriptions.has(data))
+        return descriptions.get(data);
+    var graph = ShaderGraph.createTemporary(LiteGraph.cloneObject(data));
+    var output = graph.findNodesByType(OUTPUT)[0];
+    var description = {channels: output ? output.getChannels() : {}, parameters: getParameters(graph)};
+    descriptions.set(data, description);
+    return description;
+};
+
+function getParameters(graph)
+{
+    var parameters = [];
+    var used = {material:1, images:1, is_global:1, global_name:1};
+    function add(name, parameter)
+    {
+        var key = name;
+        for(var i = 2; key in used; ++i) // also the names that every object has
+            key = name + " " + i;
+        used[key] = 1;
+        parameters.push(Object.assign({key: key}, parameter));
+    }
+    graph.getShaderNodes().forEach(function(node){
+        if(!node.properties.is_global)
+            return;
+        var named = node.properties.global_name && node.properties.global_name != node.constructor.title;
+        var name = String(named ? node.properties.global_name : node.title + " " + node.id);
+        if(node.getTextureUniform){
+            add(name, {node: node.id, image: node.is_cube ? "cubemap" : "texture",
+                value: {name: node.properties.name, texture_url: node.properties.texture_url}});
+            return;
+        }
+        (VALUES[node.type] || []).forEach(function(property){
+            var options = Object.assign({}, node.options[property], property == "color" ? {is_color:1} : null);
+            add(name + (AXES[property] || ""), {node: node.id, property: property, value: node.properties[property], options: options});
+        });
+    });
+    return parameters;
+}
+
+// The value of a parameter in a Material node, or the one of the material if it is not valid: it can come from a file
+function getParameterValue(parameter, properties)
+{
+    if(parameter.image){
+        var image = has(properties.images, parameter.key) && properties.images[parameter.key];
+        return image && typeof image.name == "string" ? image : parameter.value;
+    }
+    var value = has(properties, parameter.key) ? properties[parameter.key] : parameter.value;
+    if(typeof parameter.value == "number")
+        return typeof value == "number" && isFinite(value) ? value : parameter.value;
+    return /^#[a-f\d]{6}$/i.test(value) ? value : parameter.value;
+}
+
+function setParameter(parameter, properties, target)
+{
+    var value = getParameterValue(parameter, properties);
+    if(parameter.image){
+        target.name = value.name;
+        target.texture_url = value.texture_url || "";
+    } else {
+        target[parameter.property] = value;
+    }
+}
+
+//*********************************************************************************
+// Expansion
+//*********************************************************************************
+
+/**
+ * @param {ShaderGraph} graph
+ * @param {Object} target one of EZShaderLib.targets, it knows the value of the inputs that are not connected
+ * @param {Number} only the id of the only Material node to expand [optional]
+ */
+function Expansion(graph, target, only)
+{
+    this.graph = graph;
+    this.target = target;
+    this.only = only;
+    this.nodes = [];
+    this.links = [];
+    this.groups = [];
+    this.parameters = []; // the ones that have to be read from a Material node each time
+    this.bottom = graph._nodes.reduce(function(bottom, node){ return Math.max(bottom, node.pos[1] + node.size[1]); }, 0);
+
+    // The names of some variables are an id and the position of an input, like float_120. With ids that are longer than the
+    // ones of the graph, and with the same length, they are never the same.
+    var last = graph._nodes.reduce(function(last, node){ return Math.max(last, Number(node.id) || 0); }, 0);
+    this.next_id = Math.pow(10, String(last).length + 1);
+}
+
+Expansion.prototype.add = function(info)
+{
+    if(this.nodes.length >= MAX_NODES)
+        throw new Error("The materials of this graph have too many nodes");
+    this.nodes.push(info);
+    return info;
+};
+
+Expansion.prototype.create = function(type, properties, pos)
+{
+    var info = LiteGraph.cloneObject(LiteGraph.createNode(type).serialize());
+    info.id = this.next_id++;
+    info.pos = [pos[0], pos[1]];
+    Object.assign(info.properties, properties);
+    return this.add(info);
+};
+
+Expansion.prototype.link = function(from, id, slot)
+{
+    if(from)
+        this.links.push({from: from, to: [id, slot]});
+};
+
+// The slot with the value of a channel in its type
+Expansion.prototype.convert = function(channel)
+{
+    if(channel.actual == channel.type)
+        return channel.from;
+    if(!channel.converted){
+        var source = this.nodes.filter(function(info){ return info.id == channel.from[0]; })[0];
+        var info = this.create("materials/Convert", {type: channel.type}, source ? [source.pos[0] + source.size[0] + 30, source.pos[1]] : [0, 0]);
+        info.outputs[0].type = channel.type;
+        info.outputs[0].types = {};
+        info.outputs[0].types[channel.type] = 1;
+        this.link(channel.from, info.id, 0);
+        channel.converted = [info.id, 0];
+    }
+    return channel.converted;
+};
+
+// What a material has in a channel that it does not use
+Expansion.prototype.getDefault = function(name, type, pos)
+{
+    if(name == "normal")
+        return [this.create("materials/MeshNormal", {}, pos).id, 0];
+    var value = this.target.getInputDefault(name, this.graph.material);
+    return [(type == "vec3" ? this.create("constants/ConstVec3", {v1: value, v2: value, v3: value}, pos)
+        : this.create("constants/Number", {value: value}, pos)).id, 0];
+};
+
+Expansion.prototype.mix = function(info, a, b, alpha)
+{
+    var that = this;
+    var channels = {};
+    Object.keys(Object.assign({}, a, b)).forEach(function(name, i){
+        var type = has(a, name) && a[name].type == "vec3" || has(b, name) && b[name].type == "vec3" ? "vec3" : "float";
+        var x = info.pos[0], y = info.pos[1] + i * 100;
+        var sides = [a, b].map(function(side, j){
+            var pos = [x - 200, y + j * 45];
+            if(!has(side, name))
+                return that.getDefault(name, type, pos);
+            var from = that.convert(side[name]);
+            if(type == "float" || side[name].type == "vec3")
+                return from;
+            // only the vertex offset can be of both types: a number moves the vertices along their normal
+            var mul = that.create("math/Mul", {}, pos);
+            that.link([that.create("coordinates/NormalLocal", {}, [x - 400, pos[1]]).id, 0], mul.id, 0);
+            that.link(from, mul.id, 1);
+            return [mul.id, 0];
+        });
+        var mix = that.create("math/Mix", {alpha: info.properties.alpha}, [x, y]);
+        that.link(sides[0], mix.id, 0);
+        that.link(sides[1], mix.id, 1);
+        that.link(alpha, mix.id, 2);
+        channels[name] = {from: [mix.id, 0], type: type, actual: type};
+    });
+    return channels;
+};
+
+/**
+ * Adds the nodes of a graph, and the ones of its materials
+ * @param {Object} data a saved graph
+ * @param {Object} inside how it is used, if it is a material: {uv, properties, title, pos}
+ * @return {Object} its channels, if it is a material
+ */
+Expansion.prototype.addGraph = function(data, inside)
+{
+    var that = this;
+    var ids = {}, infos = {}, incoming = {}, bundles = {};
+    var links = readLinks(data);
+    links.forEach(function(link){ (incoming[link.to[0]] = incoming[link.to[0]] || {})[link.to[1]] = link; });
+    data.nodes.forEach(function(info){ infos[info.id] = info; });
+
+    var expands_mixes = inside || this.only === undefined
+        || links.some(function(link){ return link.from[0] == that.only && link.from[1] == 0; });
+    function isExpanded(info)
+    {
+        if(info.type == MIX)
+            return expands_mixes;
+        return info.type == MATERIAL && (inside || that.only === undefined || info.id == that.only);
+    }
+
+    function getLink(id, slot)
+    {
+        return incoming[id] && incoming[id][slot];
+    }
+
+    // where a link comes from, in the new graph. null if there is nothing there
+    function getOrigin(link)
+    {
+        var info = link && infos[link.from[0]];
+        if(!info)
+            return null;
+        if(!isExpanded(info))
+            return ids[info.id] || null;
+        var output = info.outputs && info.outputs[link.from[1]];
+        var bundle = output ? getBundle(info) : null;
+        return has(bundle, output && output.name) ? that.convert(bundle[output.name]) : null;
+    }
+
+    function getSlot(link)
+    {
+        var origin = getOrigin(link);
+        return typeof origin == "number" ? [origin, link.from[1]] : origin;
+    }
+
+    function getBundle(info)
+    {
+        if(!info || info.type != MATERIAL && info.type != MIX)
+            return {};
+        if(!has(bundles, info.id)){
+            bundles[info.id] = {}; // if the links are a loop there is nothing at the end
+            bundles[info.id] = readBundle(info);
+        }
+        return bundles[info.id];
+    }
+
+    function getLinkedBundle(link)
+    {
+        return link ? getBundle(infos[link.from[0]]) : {};
+    }
+
+    function readBundle(info)
+    {
+        if(info.type == MIX)
+            return that.mix(info, getLinkedBundle(getLink(info.id, 0)), getLinkedBundle(getLink(info.id, 1)), getSlot(getLink(info.id, 2)));
+
+        var materials = inside ? data.materials : that.graph.materials;
+        var name = info.properties.material;
+        if(!has(materials, name))
+            throw new Error("The graph does not have the material " + name + ". Use Update in the menu of its node");
+        if(!isExpanded(info)){ // it stays as it is
+            var channels = {};
+            info.outputs.forEach(function(output, slot){
+                if(slot > 0)
+                    channels[output.name] = {from: [info.id, slot], type: output.type, actual: output.type};
+            });
+            return channels;
+        }
+        // the properties of the real node, to see the changes
+        var node = !inside && that.graph.getNodeById(info.id);
+        return that.addGraph(materials[name].graph, {
+            uv: getSlot(getLink(info.id, 0)) || inside && inside.uv,
+            properties: node ? node.properties : info.properties,
+            is_live: !!node,
+            title: info.title || name,
+            pos: info.pos
+        });
+    }
+
+    // nodes
+    var offset = inside ? this.placeGraph(data.nodes, inside) : [0, 0];
+    var added = [];
+    data.nodes.forEach(function(info){
+        if(isExpanded(info) || inside && info.type == OUTPUT)
+            return;
+        var pos = [Number(info.pos[0]) + offset[0], Number(info.pos[1]) + offset[1]];
+        if(inside && inside.uv && info.type == UVS){
+            ids[info.id] = that.addTiling(info, inside.uv, pos);
+            return;
+        }
+        var copy = LiteGraph.cloneObject(info);
+        copy.pos = pos;
+        if(inside)
+            copy.id = that.next_id++;
+        ids[info.id] = copy.id;
+        that.add(copy);
+        added.push({info: info, copy: copy});
+    });
+
+    if(inside)
+        ShaderGraph.describeMaterial(data).parameters.forEach(function(parameter){
+            var found = added.filter(function(item){ return item.info.id == parameter.node; })[0];
+            if(!found)
+                return;
+            setParameter(parameter, inside.properties, found.copy.properties);
+            if(!parameter.image){
+                // the names of the uniforms say which material they are of
+                var is_titled = found.copy.title && found.copy.title != LiteGraph.registered_node_types[found.copy.type].title;
+                found.copy.title = inside.title + " " + (is_titled ? found.copy.title : found.copy.properties.global_name || "");
+                if(inside.is_live)
+                    that.parameters.push({id: found.copy.id, parameter: parameter, properties: inside.properties});
+            }
+        });
+
+    // links
+    added.forEach(function(item){
+        var info = item.info, id = item.copy.id;
+        var type = LiteGraph.registered_node_types[info.type];
+        var uv_input = type && type.prototype.uv_input;
+        (info.inputs || []).forEach(function(input, slot){
+            var link = getLink(info.id, slot);
+            if(info.type == OUTPUT && input.name == "material" && link && infos[link.from[0]] && isExpanded(infos[link.from[0]])){
+                // it gives everything that is not connected by itself
+                var bundle = getLinkedBundle(link);
+                info.inputs.forEach(function(other, i){
+                    if(has(bundle, other.name) && !getLink(info.id, i))
+                        that.link(bundle[other.name].from, id, i);
+                });
+                return;
+            }
+            that.link(getSlot(link) || (inside && inside.uv && uv_input === slot ? inside.uv : null), id, slot);
+        });
+    });
+    if(!inside)
+        return null;
+
+    // channels
+    var output = data.nodes.filter(function(info){ return info.type == OUTPUT; })[0];
+    var described = ShaderGraph.describeMaterial(data).channels;
+    var channels = {};
+    (output && output.inputs || []).forEach(function(input, slot){
+        var link = getLink(output.id, slot);
+        if(input.name == "material"){
+            var bundle = getLinkedBundle(link);
+            for(var name in bundle)
+                if(!has(channels, name))
+                    channels[name] = bundle[name];
+            return;
+        }
+        var from = getSlot(link);
+        if(from && has(described, input.name))
+            channels[input.name] = {from: from, type: described[input.name].type, actual: described[input.name].actual};
+    });
+    return channels;
+};
+
+// The texture coordinates of a material, when something is connected to its UVs. Returns the slot that replaces them
+Expansion.prototype.addTiling = function(info, uv, pos)
+{
+    var u = Number(info.properties.UTiling), v = Number(info.properties.VTiling);
+    if(u == 1 && v == 1)
+        return uv;
+    var mul = this.create("math/Mul", {}, pos);
+    if(info.title)
+        mul.title = info.title;
+    this.link(uv, mul.id, 0);
+    this.link([this.create("constants/ConstVec2", {v1: u, v2: v}, [pos[0] - 170, pos[1] + 30]).id, 0], mul.id, 1);
+    return mul.id;
+};
+
+// Each material goes under everything else, in a group. Returns how much its nodes have to move.
+Expansion.prototype.placeGraph = function(nodes, inside)
+{
+    var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    nodes.forEach(function(info){
+        if(info.type == OUTPUT)
+            return;
+        left = Math.min(left, info.pos[0]);
+        top = Math.min(top, info.pos[1]);
+        right = Math.max(right, info.pos[0] + info.size[0]);
+        bottom = Math.max(bottom, info.pos[1] + info.size[1]);
+    });
+    if(!isFinite(left + top + right + bottom))
+        return [0, 0];
+    var x = inside.pos[0] - (right - left), y = this.bottom + 120;
+    this.bottom = y + bottom - top;
+    this.groups.push({title: inside.title, bounding: [x - 30, y - 60, right - left + 60, bottom - top + 90], color: "#555", font_size: 24});
+    return [x - left, y - top];
+};
+
+// The data to configure a graph
+Expansion.prototype.run = function()
+{
+    var data = this.graph.serialize();
+    this.addGraph(data, null);
+
+    var nodes = {};
+    this.nodes.forEach(function(info){
+        nodes[info.id] = info;
+        (info.inputs || []).forEach(function(input){ input.link = null; });
+        (info.outputs || []).forEach(function(output){ output.links = []; });
+    });
+    data.nodes = this.nodes;
+    data.links = [];
+    this.links.forEach(function(link, i){
+        var origin = nodes[link.from[0]], target = nodes[link.to[0]];
+        var output = origin && origin.outputs && origin.outputs[link.from[1]];
+        var input = target && target.inputs && target.inputs[link.to[1]];
+        if(!output || !input)
+            return;
+        input.link = i + 1;
+        output.links.push(i + 1);
+        data.links.push([i + 1, link.from[0], link.from[1], link.to[0], link.to[1], output.type]);
+    });
+    data.last_link_id = this.links.length;
+    data.last_node_id = this.nodes.reduce(function(last, info){ return Math.max(last, Number(info.id) || 0); }, 0);
+    data.groups = data.groups.concat(this.groups);
+    return data;
+};
+
+//*********************************************************************************
+// ShaderGraph
+//*********************************************************************************
+
+// A graph that is not shown to anyone, so it does not say that it changes
+ShaderGraph.createTemporary = function(data)
+{
+    var graph = new ShaderGraph();
+    graph.is_temporary = true;
+    graph.configure(data);
+    return graph;
+};
+
+/**
+ * The same graph with the nodes of its materials, to write the shader
+ * @method expandMaterials
+ * @param {Object} target one of EZShaderLib.targets
+ * @return {ShaderGraph} null if there is nothing to expand
+ */
+ShaderGraph.prototype.expandMaterials = function(target)
+{
+    if(!this._nodes.some(function(node){ return node.type == MATERIAL || node.type == MIX; }))
+        return null;
+    var expansion = new Expansion(this, target);
+    var graph = ShaderGraph.createTemporary(expansion.run());
+    graph.shader_target = this.shader_target;
+    graph.scene_properties = this.scene_properties;
+
+    // the globals of this graph are the same objects, and the ones of the materials are new
+    var that = this;
+    graph._nodes.forEach(function(node){
+        if(has(that.globals, node.id))
+            graph.globals[node.id] = that.globals[node.id];
+        else if(node.properties && node.properties.is_global && !that.getNodeById(node.id) && node.callbackIsGlobal)
+            node.callbackIsGlobal();
+        if(node.getTextureUniform)
+            node.onExecute(); // asks for its image
+    });
+    expansion.parameters.forEach(function(item){
+        var node = graph.getNodeById(item.id);
+        var global = graph.globals[item.id];
+        if(!node || !global)
+            return;
+        var getValue = global.getValue;
+        global.getValue = function(){
+            setParameter(item.parameter, item.properties, node.properties);
+            return getValue.call(this);
+        };
+    });
+    return graph;
+};
+
+/**
+ * Replaces a Material node by the nodes of the material. What it mixes with other materials is also turned into nodes.
+ * @method turnIntoNodes
+ * @param {LGraphNode} node
+ */
+ShaderGraph.prototype.turnIntoNodes = function(node)
+{
+    var data = new Expansion(this, this.shader_target || EZShaderLib.targets.webgl, node.id).run();
+    var views = (this.list_of_graphcanvas || []).map(function(canvas){
+        return {canvas: canvas, scale: canvas.ds.scale, offset: [canvas.ds.offset[0], canvas.ds.offset[1]]};
+    });
+    this.configure(data);
+    views.forEach(function(view){ // it goes to the origin when a graph is opened
+        view.canvas.ds.scale = view.scale;
+        view.canvas.ds.offset[0] = view.offset[0];
+        view.canvas.ds.offset[1] = view.offset[1];
+        view.canvas.setDirty(true, true);
+    });
+};
+
+// Only what is needed of a saved graph
+function cleanMaterial(data)
+{
+    if(!data || !Array.isArray(data.nodes) || !data.nodes.some(function(info){ return info && info.type == OUTPUT; }))
+        throw new Error("It is not a graph with an Output node");
+    data = LiteGraph.cloneObject(data);
+    data.nodes.forEach(function(info){
+        delete info.codes;
+        delete info.node_path;
+        delete info.shader_piece;
+    });
+    var result = {nodes: data.nodes, links: readLinks(data).map(function(link, i){ return [i + 1].concat(link.from, link.to, ""); })};
+    // the links have new ids
+    var nodes = {};
+    result.nodes.forEach(function(info){
+        nodes[info.id] = info;
+        (info.inputs || []).forEach(function(input){ input.link = null; });
+        (info.outputs || []).forEach(function(output){ output.links = []; });
+    });
+    result.links = result.links.filter(function(link){
+        var output = nodes[link[1]] && nodes[link[1]].outputs && nodes[link[1]].outputs[link[2]];
+        var input = nodes[link[3]] && nodes[link[3]].inputs && nodes[link[3]].inputs[link[4]];
+        if(!output || !input)
+            return false;
+        input.link = link[0];
+        output.links.push(link[0]);
+        return true;
+    });
+    if(data.materials)
+        result.materials = data.materials;
+    return result;
+}
+
+/**
+ * Saves a copy of another graph, to use it in Material nodes
+ * @method addMaterial
+ * @param {String} name
+ * @param {Object} data the saved graph
+ * @param {String} source where it comes from, to update it [optional]
+ * @return {String} the name that it has here, it is another one if there is a different material with the same
+ */
+ShaderGraph.prototype.addMaterial = function(name, data, source)
+{
+    var graph = cleanMaterial(data);
+    var content = JSON.stringify(graph);
+    var key = name;
+    for(var i = 2; key in this.materials && !(has(this.materials, key) && JSON.stringify(this.materials[key].graph) == content); ++i)
+        key = name + " " + i;
+    if(!has(this.materials, key))
+        this.materials[key] = {source: source || "", graph: graph};
+    return key;
+};
+
+/**
+ * Changes a material for a new version. The nodes keep their links and the values that were changed in them.
+ * @method updateMaterial
+ */
+ShaderGraph.prototype.updateMaterial = function(name, data)
+{
+    var graph = cleanMaterial(data);
+    var nodes = this.findNodesByType(MATERIAL).filter(function(node){ return node.properties.material == name; });
+    var previous = has(this.materials, name) ? ShaderGraph.describeMaterial(this.materials[name].graph).parameters : [];
+    nodes.forEach(function(node){
+        previous.forEach(function(parameter){
+            if(JSON.stringify(getParameterValue(parameter, node.properties)) != JSON.stringify(parameter.value))
+                return;
+            if(parameter.image)
+                delete node.properties.images[parameter.key];
+            else
+                delete node.properties[parameter.key];
+        });
+    });
+    this.materials[name] = {source: has(this.materials, name) ? this.materials[name].source : "", graph: graph};
+    nodes.forEach(function(node){ node.readMaterial(); });
+    this.updateExecutionOrder();
+};
+
+ShaderGraph.prototype.getMaterial = function(name)
+{
+    return has(this.materials, name) ? this.materials[name] : null;
+};
+
+// The ones that are used, to save them
+ShaderGraph.prototype.getUsedMaterials = function()
+{
+    var that = this;
+    var materials = {};
+    this.findNodesByType(MATERIAL).forEach(function(node){
+        if(has(that.materials, node.properties.material))
+            materials[node.properties.material] = that.materials[node.properties.material];
+    });
+    return materials;
+};
+
+})();
 
 /**
  * The canvas for a ShaderGraph
@@ -815,6 +1451,14 @@ ShaderGraphCanvas.prototype.processDrop = function(e)
         node.pos = [e.canvasX, e.canvasY];
         this.graph.add(node);
         return false;
+    }
+
+    if(type && this.onDropText){
+        this.adjustMouseEvent(e);
+        if(this.onDropText(type, [e.canvasX, e.canvasY])){
+            e.preventDefault();
+            return false;
+        }
     }
 
     var file = e.dataTransfer.files[0];
@@ -2015,16 +2659,16 @@ LGraphShader.skip_list = true; // every graph has one already
 LGraphShader.offset_types = {float:1, vec3:1};
 LGraphShader.MAX_INSTANCES = 10000;
 
-// Only for the materials of three.js. New ones have to be added at the end: the links of the graphs are saved by position.
+// Only for the materials of three.js, and `material`, that has the value of all the inputs that are not connected. New ones have to be added at the end: the links of the graphs are saved by position.
 LGraphShader.material_inputs = [["metalness","float"], ["roughness","float"], ["ao","float"], ["clearcoat","float"],
     ["clearcoat roughness","float"], ["sheen","vec3"], ["sheen roughness","float"], ["iridescence","float"],
-    ["transmission","float"], ["thickness","float"]];
+    ["transmission","float"], ["thickness","float"], ["material","Material"]];
 
 LGraphShader.prototype.addMaterialInputs = function()
 {
     for(var i = this.inputs.length - 9; i < LGraphShader.material_inputs.length; ++i){
         var input = LGraphShader.material_inputs[i];
-        this.addShaderInput(input[0], input[1], input[1] == "vec3" ? {vec3:1, vec4:1} : {float:1});
+        this.addShaderInput(input[0], input[1], {vec3:{vec3:1, vec4:1}, float:{float:1}, Material:{Material:1}}[input[1]]);
     }
 }
 
@@ -2042,6 +2686,8 @@ LGraphShader.prototype.onConfigure = function()
 // if the material of the graph does something with an input
 LGraphShader.prototype.isInputUsed = function(slot)
 {
+    if(this.inputs[slot].name == "material")
+        return true;
     var target = this.graph && this.graph.shader_target;
     if(!target || !target.materials)
         return slot < 9;
@@ -2138,18 +2784,35 @@ LGraphShader.prototype.convertCode = function(slot, code) {
         return code;
     }
     var is_vector = this.inputs[slot].type == "vec3";
-    var converted = name;
-    if(is_vector && type == "float")
-        converted = "vec3("+name+")";
-    else if(is_vector && type == "vec2")
-        converted = "vec3("+name+", 0.0)";
-    else if(!is_vector && type != "float")
-        converted = name+".x";
+    var converted = is_vector && type == "vec4" ? name : EZShaderLib.convertType(name, type, is_vector ? "vec3" : "float"); // the targets take the xyz
     if(converted == name)
         return code;
     code = code.clone();
     code.output_var = converted;
     return code;
+}
+
+/**
+ * What the graph gives when it is used as a material
+ * @method getChannels
+ * @return {Object} {type, actual} of each connected input, by name. actual is the type of what is connected
+ */
+LGraphShader.prototype.getChannels = function()
+{
+    var channels = {};
+    for(var i = 0; i < this.inputs.length; ++i){
+        var name = this.inputs[i].name;
+        var origin = this.getInputNode(i);
+        if(!origin)
+            continue;
+        if(name == "material"){
+            channels = Object.assign(origin.getChannels ? origin.getChannels() : {}, channels);
+            continue;
+        }
+        var actual = this.getConnectedType(i);
+        channels[name] = {type: name == "vertex offset" && actual == "vec3" ? "vec3" : this.inputs[i].type, actual: actual};
+    }
+    return channels;
 }
 
 /**
@@ -2161,6 +2824,10 @@ LGraphShader.prototype.convertCode = function(slot, code) {
  */
 LGraphShader.prototype.generateShader = function(target)
 {
+    var expanded = this.graph.expandMaterials(target);
+    if(expanded)
+        return expanded.findNodesByType("core/Output")[0].generateShader(target);
+
     var that = this;
     this.graph.updateVarNames();
     var shader = EZShaderLib.withTarget(target, function(){ return that.assembleShader(); });
@@ -2438,6 +3105,7 @@ LGraphTexture.prototype.toggleNormalMap = function () {
 
 
 LGraphTexture.prototype.is_cube = false;
+LGraphTexture.prototype.uv_input = 0; // the input that has the texture coordinates of the mesh if nothing is connected
 
 LGraphTexture.prototype.onDropFile = function(file)
 {
@@ -3421,6 +4089,8 @@ function LGraphPanner()
 LGraphPanner.title = "Panner";
 LGraphPanner.desc = "Moves the input";
 
+LGraphPanner.prototype.uv_input = 0;
+
 
 LGraphPanner.prototype.onExecute = function()
 {
@@ -3992,6 +4662,7 @@ function LGraphNoise()
 LGraphNoise.title = "Noise";
 LGraphNoise.desc = "Smooth random pattern, from 0 to 1. Time changes its shape";
 
+LGraphNoise.prototype.uv_input = 0;
 LGraphNoise.prototype.onConfigure = updatePatternInput;
 
 LGraphNoise.prototype.processInputCode = function(scope)
@@ -4028,6 +4699,7 @@ function LGraphVoronoi()
 LGraphVoronoi.title = "Voronoi";
 LGraphVoronoi.desc = "Cells: distance to their point, distance to their edge, and a random number for each one. Time moves them";
 
+LGraphVoronoi.prototype.uv_input = 0;
 LGraphVoronoi.prototype.onConfigure = updatePatternInput;
 
 LGraphVoronoi.prototype.processInputCode = function(scope)
@@ -4082,3 +4754,201 @@ LGraphHeightToNormal.prototype.processInputCode = function(scope)
 }
 
 LiteGraph.registerShaderNodeType("procedural/"+LGraphHeightToNormal.title, LGraphHeightToNormal);
+
+// The inputs of Output accept several types, but what a material gives has always the same one. It adds no lines to the code.
+function LGraphConvert()
+{
+    this.addShaderInput("value","", {float:1, vec2:1, vec3:1, vec4:1});
+    this.addShaderOutput("value","vec3", {vec3:1});
+    this.properties = { type:"vec3" };
+    this.options = { type:{hidden:1} };
+}
+
+LGraphConvert.title = "Convert";
+LGraphConvert.desc = "To the type of an input of Output";
+LGraphConvert.skip_list = true;
+
+LGraphConvert.prototype.processInputCode = function()
+{
+    var code = this.getInputCode(0);
+    if(!code){
+        this.codes[0] = EZShaderLib.EMPTY_CODE;
+        return;
+    }
+    this.codes[0] = code.clone();
+    this.codes[0].output_var = EZShaderLib.convertType(code.getOutputVar(), this.getConnectedType(0), this.properties.type);
+};
+
+LiteGraph.registerShaderNodeType("materials/"+LGraphConvert.title, LGraphConvert);
+
+// The normal before Output changes it. PixelNormalWS would be calculated only once, so after this it would never have the new one.
+function LGraphMeshNormal()
+{
+    this.addShaderOutput("normal","vec3", {vec3:1});
+}
+
+LGraphMeshNormal.title = "MeshNormal";
+LGraphMeshNormal.desc = "For the materials without a normal";
+LGraphMeshNormal.skip_list = true;
+
+LGraphMeshNormal.prototype.processInputCode = function()
+{
+    this.codes[0] = new ShaderCode(null, null, "normal");
+};
+
+LiteGraph.registerShaderNodeType("materials/"+LGraphMeshNormal.title, LGraphMeshNormal);
+
+/**
+ * Another graph, used as a node. Its copy is in graph.materials, see material_expansion.js. Its global nodes are properties here.
+ */
+function LGraphMaterial()
+{
+    this.addShaderInput("UVs","vec2", {vec2:1});
+    this.addShaderOutput("material","Material", {Material:1}); // everything that it has, for Output and MaterialMix
+    this.properties = { material:"", images:{} };
+    this.options = { material:{hidden:1}, images:{hidden:1} };
+    this.parameters = [];
+}
+
+LGraphMaterial.title = "Material";
+LGraphMaterial.desc = "Another graph, with its globals as properties";
+LGraphMaterial.skip_list = true; // it is nothing without a graph, see ShaderGraph.addMaterial
+
+LGraphMaterial.prototype.uv_input = 0;
+
+// What the page does for the nodes:
+//   pickImage(kind, image)   asks for an image, "texture" or "cubemap", and writes its name and its texture_url
+//   update(node)             reads the material again, and calls graph.updateMaterial
+//   turnIntoNodes(node)
+LGraphMaterial.actions = {
+    pickImage: function(kind, image){},
+    update: null,
+    turnIntoNodes: function(node){ node.graph.turnIntoNodes(node); }
+};
+
+LGraphMaterial.prototype.onConfigure = function()
+{
+    ShaderNode.prototype.onConfigure.call(this);
+    this.readMaterial();
+};
+
+LGraphMaterial.prototype.onAdded = function()
+{
+    this.readMaterial(); // a clone
+};
+
+LGraphMaterial.prototype.setMaterial = function(name)
+{
+    this.properties.material = name;
+    if(this.title == LGraphMaterial.title)
+        this.title = name;
+    this.readMaterial();
+};
+
+// Takes the outputs and the properties of its material
+LGraphMaterial.prototype.readMaterial = function()
+{
+    var material = this.graph && this.graph.getMaterial(this.properties.material);
+    if(!material)
+        return;
+    var that = this;
+    var description = ShaderGraph.describeMaterial(material.graph);
+
+    for(var i = this.outputs.length - 1; i > 0; --i)
+        if(!description.channels[this.outputs[i].name])
+            this.removeOutput(i);
+    Object.keys(description.channels).forEach(function(name){
+        var type = description.channels[name].type;
+        var types = {};
+        types[type] = 1;
+        var output = that.outputs[that.findOutputSlot(name)];
+        if(!output)
+            that.addShaderOutput(name, type, types);
+        else if(output.type != type)
+            Object.assign(output, {type: type, types: types});
+    });
+
+    this.parameters.forEach(function(parameter){ // of the previous version
+        if(description.parameters.some(function(other){ return other.key == parameter.key; }))
+            return;
+        delete that.properties[parameter.key];
+        delete that.options[parameter.key];
+    });
+    this.parameters = description.parameters;
+    var images = this.properties.images = this.properties.images || {};
+    this.parameters.forEach(function(parameter){
+        var key = parameter.key;
+        if(parameter.image){
+            images[key] = images[key] || Object.assign({}, parameter.value);
+            that.properties[key] = function(){ LGraphMaterial.actions.pickImage(parameter.image, images[key]); };
+        } else if(typeof that.properties[key] != typeof parameter.value){
+            that.properties[key] = parameter.value;
+        }
+        that.options[key] = Object.assign({}, parameter.options);
+    });
+    var size = this.computeSize();
+    this.size = [Math.max(this.size[0], size[0]), Math.max(this.size[1], size[1])];
+};
+
+// The ones that are uniforms can change without writing the shader again
+LGraphMaterial.prototype.isLiveProperty = function(name)
+{
+    return this.parameters.some(function(parameter){ return parameter.key == name && !parameter.image; });
+};
+
+LGraphMaterial.prototype.getChannels = function()
+{
+    var material = this.graph && this.graph.getMaterial(this.properties.material);
+    var channels = material ? ShaderGraph.describeMaterial(material.graph).channels : {};
+    var result = {};
+    for(var name in channels)
+        result[name] = {type: channels[name].type, actual: channels[name].type};
+    return result;
+};
+
+LGraphMaterial.prototype.getExtraMenuOptions = function()
+{
+    var that = this;
+    var actions = LGraphMaterial.actions;
+    return [
+        {content:"Update", disabled:!actions.update, callback:function(){ actions.update(that); }},
+        {content:"Turn into nodes", callback:function(){ actions.turnIntoNodes(that); }}
+    ];
+};
+
+LiteGraph.registerShaderNodeType("materials/"+LGraphMaterial.title, LGraphMaterial);
+window.LGraphMaterial = LGraphMaterial;
+
+// From one material to another. It has no code: it is a Mix for each channel, see material_expansion.js
+function LGraphMaterialMix()
+{
+    this.addShaderOutput("material","Material", {Material:1});
+    this.addShaderInput("A","Material", {Material:1});
+    this.addShaderInput("B","Material", {Material:1});
+    this.addShaderInput("alpha","float", {float:1});
+    this.properties = { alpha:0.5 };
+    this.options = { alpha:{min:0, max:1, step:0.01} };
+}
+
+LGraphMaterialMix.title = "MaterialMix";
+LGraphMaterialMix.desc = "Mix of two materials: only A if alpha is 0, and only B if it is 1";
+
+LGraphMaterialMix.prototype.getChannels = function()
+{
+    var channels = {};
+    for(var i = 0; i < 2; ++i){
+        var node = this.getInputNode(i);
+        var others = node && node.getChannels ? node.getChannels() : {};
+        for(var name in others)
+            if(!channels[name] || others[name].type == "vec3")
+                channels[name] = others[name];
+    }
+    return channels;
+};
+
+LGraphMaterialMix.prototype.onDrawBackground = function()
+{
+    this.inputs[2].label = "alpha" + (this.isInputConnected(2) ? "" : "="+this.properties.alpha.toFixed(3));
+};
+
+LiteGraph.registerShaderNodeType("materials/"+LGraphMaterialMix.title, LGraphMaterialMix);
