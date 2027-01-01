@@ -7,27 +7,26 @@
  */
 import { loadExamples, loadGraph, loadGraphFile } from '../editor/assets.js';
 import { describeType, getOutputName, getTypes, isValue } from '../editor/catalog.js';
-import { default_environment_properties, tone_mappings } from '../editor/environment.js';
 import { readContent } from '../editor/format.js';
 import { LiteGraph, ShaderGraph } from '../editor/libraries.js';
 import { getPalette } from '../editor/palette.js';
+import { meshes } from '../editor/scene.js';
 import { describeGroups } from './groups.js';
 import { describePreview, describeValue } from './look.js';
 import { ToolError, getNodeName, parseOutput } from './names.js';
 import { describeGraph, getWarnings } from './read.js';
-import { applyChanges, applyScene, findExample, isLinear, loadMaterials } from './write.js';
+import { applyScene, getScene, mesh_names, scene_input } from './scene.js';
+import { applyChanges, findExample, isLinear, loadMaterials } from './write.js';
 
-const MESHES = ['sphere', 'shaderball', 'box', 'plane', 'floor', 'pool', 'torus', 'lee', 'suzanne', 'grass'];
 const IMAGE_WIDTH = 512;
 
 // Where the preview is seen from: the meshes are at 0, 0.5, 0. The ones that are flat on the floor are only seen from above
 const VIEWS = { front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0], top: [0, 1, 0.001] };
-const FLAT = ['floor', 'pool'];
 
 function getPlace({ view = 'front', zoom = 1, mesh }, editor) {
     mesh ??= editor.view.mesh;
     const [x, y, z] = VIEWS[view];
-    const is_flat = FLAT.includes(mesh);
+    const is_flat = !!meshes.find(({ id }) => id === mesh)?.is_flat;
     const distance = is_flat ? 2.6 : 2;
     return { position: [x * distance, 0.5 + y * distance + (is_flat && !y ? 1.5 : 0), z * distance], zoom, mesh };
 }
@@ -57,24 +56,6 @@ function getState(editor) {
         compiles: !editor.material_error,
         ...(editor.material_error && { error: String(editor.material_error).slice(0, 2000) }),
         warnings: getWarnings(editor),
-    };
-}
-
-function getScene(editor) {
-    const { view, scene_properties: scene } = editor;
-    return {
-        mesh: view.mesh,
-        material: editor.materials ? editor.material_id : 'raw shader',
-        light_color: scene.color,
-        light_direction: [scene.light_dir_x, scene.light_dir_y, scene.light_dir_z],
-        environment: editor.textures.environment,
-        ...(editor.has_lighting && Object.fromEntries(Object.keys(default_environment_properties).map((name) => [name, scene[name]]))),
-        alpha_threshold: scene.alpha_threshold,
-        blending: view.flags.blending,
-        blending_mode: view.flags.blending_mode,
-        two_sided: view.flags.two_sided,
-        show_grid: view.show_grid,
-        show_skybox: view.show_skybox,
     };
 }
 
@@ -125,7 +106,7 @@ export const tools = [
         reads: true,
         async run(_, editor) {
             const names = (kind) => (editor.images[kind] || []).map((file) => file.replace(/\.[^.]*$/, ''));
-            return { textures: names('texture'), environments: names('cubemap'), meshes: MESHES, examples: await loadExamples() };
+            return { textures: names('texture'), environments: names('cubemap'), meshes: mesh_names, examples: await loadExamples() };
         },
     },
     {
@@ -184,25 +165,9 @@ export const tools = [
         name: 'set_scene',
         title: 'Change the scene',
         description: 'Changes the kind of material, the mesh of the preview, the light, the environment and how it is blended. Only what is given is changed.',
-        input: object({
-            material: { type: 'string', enum: ['standard', 'physical', 'subsurface', 'phong', 'lambert', 'toon', 'basic'], description: 'standard is the normal one, physical also has clearcoat, transmission, sheen and iridescence, and subsurface is physical with light that goes through it' },
-            mesh: { type: 'string', enum: MESHES, description: 'sphere is good for most materials, shaderball to see them in curves and edges, plane and box to see a pattern, pool for water' },
-            light_color: text('like "#ffffff"'),
-            light_direction: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'from the object to the light, each number from -1 to 1' },
-            environment: text('one of the environments of list_assets, it is what the material reflects. studio, sunset and overcast have a stronger and more real light, and studio is the best one for metals and glass'),
-            environment_intensity: { type: 'number', minimum: 0, maximum: 3, description: 'how strong the light and the reflections of the environment are, 1 is the normal. Only for node materials, like the next two' },
-            environment_rotation: { type: 'number', minimum: 0, maximum: 360, description: 'degrees, to move the reflections' },
-            tone_mapping: { type: 'string', enum: tone_mappings, description: 'None shows the exact colors, and what is brighter than white is cut. The others keep the detail of strong lights: Neutral changes the colors the least, and AgX is softer' },
-            alpha_threshold: { type: 'number', minimum: 0, maximum: 1, description: 'for the alpha clip of Output' },
-            blending: { type: 'boolean', description: 'true to see the alpha' },
-            blending_mode: { type: 'string', enum: ['alpha_blended', 'additive', 'substractive', 'multiplicative', 'screen'] },
-            two_sided: { type: 'boolean' },
-            flip_normals: { type: 'boolean' },
-            show_grid: { type: 'boolean' },
-            show_skybox: { type: 'boolean' },
-        }),
+        input: object(scene_input),
         async run(input, editor) {
-            editor.edit(() => applyScene(editor, input, MESHES));
+            editor.edit(() => applyScene(editor, input));
             await editor.settle();
             return { done: true, scene: getScene(editor), ...getState(editor) };
         },
@@ -230,7 +195,7 @@ export const tools = [
         input: object({
             view: { type: 'string', enum: Object.keys(VIEWS), description: 'the side to look at. The front if only the others are given' },
             zoom: { type: 'number', minimum: 1, maximum: 6, description: '1 is the whole mesh' },
-            mesh: { type: 'string', enum: MESHES, description: 'another mesh, only for this look' },
+            mesh: { type: 'string', enum: mesh_names, description: 'another mesh, only for this look' },
         }),
         reads: true,
         async run(input, editor) {

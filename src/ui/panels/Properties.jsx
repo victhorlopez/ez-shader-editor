@@ -1,18 +1,20 @@
 import { useState } from 'react';
-import { tone_mappings } from '../../editor/environment.js';
 import { describe } from '../../editor/properties.js';
+import { settings } from '../../editor/scene.js';
 import { Folder, RowList } from '../controls/Folder.jsx';
 import { PropertyRow } from '../controls/PropertyRow.jsx';
 import { ActionRow } from '../controls/Row.jsx';
 import { useEditor } from '../useEditor.js';
 
-const blending_modes = ['additive', 'substractive', 'multiplicative', 'alpha_blended', 'screen'];
-
-// The rows for some properties of an object: [[name, options]]
-function Settings({ object, rows }) {
+// The rows for the settings of a folder, see src/editor/scene.js
+function Settings({ group }) {
     const editor = useEditor();
-    return rows.map(([name, options]) => <Setting key={`${editor.settings_id} ${name}`} object={object} name={name} options={options}
-        onChange={(value) => editor.setSetting(object, name, value)} />);
+    const { scene_properties, view } = editor;
+    return settings.filter((setting) => setting.group === group && (!setting.needs_lighting || editor.has_lighting)).map((setting) => {
+        const object = setting.is_flag ? view.flags : scene_properties;
+        return <Setting key={`${editor.settings_id} ${setting.name}`} object={object} name={setting.name} options={setting}
+            onChange={(value) => editor.setSetting(object, setting.name, value)} />;
+    });
 }
 
 function Setting({ object, name, options, onChange }) {
@@ -51,8 +53,6 @@ function Effects({ onAdd, onUpdate }) {
 
 export function Properties({ hidden, onEnvironment, onEffect, onUpdateEffect, onSubject }) {
     const editor = useEditor();
-    const { scene_properties, view } = editor;
-    const direction = { min: -1, max: 1 };
     return <RowList id="Properties" className={hidden ? 'hidden' : ''}>
         <Folder title="Properties">
             {editor.globals.map(({ node, title, rows }) => <Folder key={node.id} title={title} nested>
@@ -64,17 +64,11 @@ export function Properties({ hidden, onEnvironment, onEffect, onUpdateEffect, on
         {editor.kind === 'material' ? <Effects onAdd={onEffect} onUpdate={onUpdateEffect} /> : <Folder title="Preview">
             <ActionRow id="choose_subject" name={`material: ${editor.subject?.name || 'none'}`} title="The material that is seen under the post-process" onClick={onSubject} />
         </Folder>}
-        <Folder title="Lighting">
-            <Settings object={scene_properties} rows={[['color', { color: true }], ['light_dir_x', direction], ['light_dir_y', direction], ['light_dir_z', direction]]} />
-        </Folder>
-        <Folder title="Material">
-            <Settings object={view.flags} rows={[['blending'], ['blending_mode', { choices: blending_modes }], ['flip_normals'], ['two_sided']]} />
-            <Settings object={scene_properties} rows={[['alpha_threshold', { min: 0, max: 1 }]]} />
-        </Folder>
+        <Folder title="Lighting"><Settings group="Lighting" /></Folder>
+        <Folder title="Material"><Settings group="Material" /></Folder>
         <Folder title="Environment">
             <ActionRow name="environment" onClick={onEnvironment} />
-            <Settings object={scene_properties} rows={[['environment_name']]} />
-            {editor.has_lighting && <Settings object={scene_properties} rows={[['environment_intensity', { min: 0, max: 3 }], ['environment_rotation', { min: 0, max: 360 }], ['tone_mapping', { choices: tone_mappings }]]} />}
+            <Settings group="Environment" />
         </Folder>
     </RowList>;
 }

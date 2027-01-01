@@ -2,14 +2,13 @@
 import { EZShaderLib, LiteGraph, ShaderGraph } from '../editor/libraries.js';
 import { loadExamples, loadGraph, paths } from '../editor/assets.js';
 import { getInputName, getRows, getSlotType, getTypes } from '../editor/catalog.js';
-import { tone_mappings } from '../editor/environment.js';
 import { readContent } from '../editor/format.js';
 import { getMembers, makeGroup, removeEmpty, removeGroup } from './groups.js';
 import { ToolError, checkNewName, getNodeName, getOutput, getOutputRef, needInput, needNode, parseInput, parseOutput } from './names.js';
 import { getSources } from './read.js';
 
 const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
-const withoutExtension = (file) => file.replace(/\.[^.]*$/, '');
+export const withoutExtension = (file) => file.replace(/\.[^.]*$/, '');
 
 export function readColor(value, name) {
     const hex = /^#?([\da-f]{3}|[\da-f]{6})$/i.exec(typeof value === 'string' ? value.trim() : '')?.[1].toLowerCase();
@@ -211,47 +210,6 @@ export function applyChanges(editor, changes, materials) {
         renamed.setTitle(name);
     });
     return count > 0 || taken.size > 0;
-}
-
-// ---- The scene
-
-const LIGHT = ['light_dir_x', 'light_dir_y', 'light_dir_z'];
-
-export function applyScene(editor, { mesh, material, light_color, light_direction, environment, environment_intensity, environment_rotation, tone_mapping, alpha_threshold, show_grid, show_skybox, ...flags }, meshes) {
-    const { scene_properties, view } = editor;
-    const choose = (value, choices, name) => readValue({ type: 'choice', choices }, value, name);
-    if (material !== undefined) {
-        if (!editor.materials) throw new ToolError('Only node materials have a kind, and the editor is showing a raw shader. The person can change it in "Export as"');
-        editor.graph.material = choose(material, editor.materials.map(({ id }) => id), 'material');
-    }
-    if (light_color !== undefined) scene_properties.color = readColor(light_color, 'light_color');
-    if (light_direction !== undefined) {
-        const is_valid = Array.isArray(light_direction) && light_direction.length === 3 && light_direction.every((value) => Number.isFinite(value) && Math.abs(value) <= 1) && light_direction.some(Boolean);
-        if (!is_valid) throw new ToolError('light_direction has to be three numbers from -1 to 1, like [1, 1, 1]. It goes from the object to the light');
-        LIGHT.forEach((name, i) => { scene_properties[name] = light_direction[i]; });
-    }
-    const look = { environment_intensity, environment_rotation, tone_mapping };
-    const looks = { environment_intensity: { type: 'number', min: 0, max: 3 }, environment_rotation: { type: 'number', min: 0, max: 360 }, tone_mapping: { type: 'choice', choices: tone_mappings } };
-    for (const [name, row] of Object.entries(looks)) {
-        if (look[name] === undefined) continue;
-        if (!editor.has_lighting) throw new ToolError(`${name} is only for node materials, and the editor is showing a raw shader. The person can change it in "Export as"`);
-        scene_properties[name] = readValue(row, look[name], name);
-    }
-    if (alpha_threshold !== undefined) scene_properties.alpha_threshold = readValue({ type: 'number', min: 0, max: 1 }, alpha_threshold, 'alpha_threshold');
-    for (const [name, value] of Object.entries(flags)) {
-        if (!Object.hasOwn(view.flags, name)) throw new ToolError(`set_scene has nothing called "${name}"`);
-        const row = name === 'blending_mode' ? { type: 'choice', choices: ['additive', 'substractive', 'multiplicative', 'alpha_blended', 'screen'] } : { type: 'boolean' };
-        view.flags[name] = readValue(row, value, name);
-    }
-    if (environment !== undefined) {
-        const file = (editor.images.cubemap || []).find((file) => withoutExtension(file) === environment);
-        if (!file) throw new ToolError(`environment has to be one of ${(editor.images.cubemap || []).map(withoutExtension).join(', ')}`);
-        editor.setEnvironment(file);
-    }
-    if (mesh !== undefined) editor.setMesh(choose(mesh, meshes, 'mesh'));
-    if (show_grid !== undefined && readValue({ type: 'boolean' }, show_grid, 'show_grid') !== view.show_grid) editor.toggleGrid();
-    if (show_skybox !== undefined && readValue({ type: 'boolean' }, show_skybox, 'show_skybox') !== view.show_skybox) editor.toggleSkybox();
-    editor.reloadSettings();
 }
 
 export const isLinear = (graph) => graph.shader_target === EZShaderLib.targets['three-nodes'];

@@ -6,6 +6,7 @@
  * looked for in the list. An address that somebody wrote in a snippet is never used.
  */
 import { paths } from './assets.js';
+import { default_mesh, model_mesh } from './scene.js';
 
 const MAX_TEXT = 1e6; // characters of a snippet. The ones of the examples have less than 10 000
 const MAX_CONTENT = 5e6; // bytes of its JSON: something small can be huge when it is not compressed
@@ -74,8 +75,8 @@ export async function pack(content, images) {
         missing.add(name);
         if (url) image.name = `${name}_2`; // an image of the person, that is not the one of the editor with the same name
     });
-    const has_mesh = content.mesh === 'drop_mesh';
-    if (has_mesh) content.mesh = 'lee';
+    const has_mesh = content.mesh === model_mesh;
+    if (has_mesh) content.mesh = default_mesh;
     return { snippet: await compress(JSON.stringify(content)), missing: [...missing], has_mesh };
 }
 
@@ -108,7 +109,7 @@ export async function unpack(text, images) {
         image.texture_url = url || '';
         if (name && url === null) missing.add(name);
     });
-    if (content.mesh === 'drop_mesh') content.mesh = 'lee';
+    if (content.mesh === model_mesh) content.mesh = default_mesh;
     return { content, missing: [...missing] };
 }
 

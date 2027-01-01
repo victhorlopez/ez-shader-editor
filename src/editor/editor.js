@@ -2,7 +2,6 @@ import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphMaterial, LGraphTexture
 import { getHdr, loadGraph, loadExamples, loadGraphFile, loadList, paths } from './assets.js';
 import { Autosave } from './autosave.js';
 import { Copies } from './copies.js';
-import { default_environment_properties, getEnvironment } from './environment.js';
 import { createExport, describeFormats } from './export/index.js';
 import { FORMAT, readContent, readValues } from './format.js';
 import { History } from './history.js';
@@ -11,6 +10,7 @@ import { known, readChoice, saveChoice } from './preferences.js';
 import { describeNode } from './properties.js';
 import { createLive, renderers } from './renderers.js';
 import { CopyShaders, createCopy, getKind, hasPostProcess, kinds, readEffects, readSubject } from './postprocess.js';
+import { default_environment_properties, default_flags, default_mesh, default_scene_properties, getEnvironment, model_mesh } from './scene.js';
 import { clearLink, createLink, hasLink, pack, unpack } from './share.js';
 import { Previews } from './previews.js';
 import { Textures } from './textures.js';
@@ -31,9 +31,9 @@ const node_target = EZShaderLib.targets['three-nodes'];
 export class Editor {
     // What the preview shows, renderers read it on each frame
     view = Object.defineProperty({
-        mesh: 'lee',
+        mesh: default_mesh,
         camera: null, // [x, y, z] of where it starts, for the graphs that have to be seen from another place
-        flags: { flip_normals: false, depth_test: true, depth_write: true, blending: false, blending_mode: 'additive', two_sided: false },
+        flags: { ...default_flags },
         show_grid: true,
         show_skybox: true,
         show_postprocess: true,
@@ -42,15 +42,7 @@ export class Editor {
     }, 'environment', { enumerable: true, get: () => getEnvironment(this.scene_properties) });
 
     // The light, for the graphs that do not have their own
-    default_scene_properties = {
-        color: '#ffffff',
-        light_dir_x: 1.0,
-        light_dir_y: 1.0,
-        light_dir_z: 1.0,
-        alpha_threshold: 0.5,
-        environment_name: 'default',
-        ...default_environment_properties,
-    };
+    default_scene_properties = { ...default_scene_properties };
 
     scene_properties = this.default_scene_properties;
     material_error = null; // what is wrong in the shader of the preview, if it does not compile
@@ -436,7 +428,7 @@ export class Editor {
             this.#renderer_id = id;
             this.#preview.append(renderer.canvas);
             this.resizePreview(...getSize(this.#preview)); // it can be another one since it was asked
-            if (this.#model) renderer.addMesh('drop_mesh', this.#model)
+            if (this.#model) renderer.addMesh(model_mesh, this.#model)
                 .catch((error) => this.#handlers.error?.(`${renderers[id].label} can not show your model: ${error.message || error}`));
             this.textures.setRenderer(renderer);
             this.previews.setRenderer(renderer);
@@ -714,7 +706,7 @@ export class Editor {
     #setView(content) {
         ++this.#model_request;
         this.view.mesh = typeof content.mesh === 'string' ? content.mesh : this.view.mesh;
-        if (this.view.mesh === 'drop_mesh' && !this.#model) this.view.mesh = 'lee'; // it was of another visit
+        if (this.view.mesh === model_mesh && !this.#model) this.view.mesh = default_mesh; // it was of another visit
         this.view.camera = readCamera(content);
         this.#readBackground(content);
     }
@@ -1009,14 +1001,14 @@ export class Editor {
             let renderer, result;
             do {
                 renderer = this.#renderer;
-                result = await renderer.addMesh('drop_mesh', model);
+                result = await renderer.addMesh(model_mesh, model);
             } while (renderer !== this.#renderer); // another one was chosen in the meantime
             if (request !== this.#model_request) { // and another graph or mesh
-                if (this.#model) await renderer.addMesh('drop_mesh', this.#model);
+                if (this.#model) await renderer.addMesh(model_mesh, this.#model);
                 return;
             }
             this.#model = model;
-            this.view.mesh = 'drop_mesh';
+            this.view.mesh = model_mesh;
             this.has_no_uvs = result?.has_uvs === false;
             this.#notify();
         } catch (error) {
@@ -1031,7 +1023,7 @@ export class Editor {
     }
 
     get shows_model() {
-        return this.has_model && this.view.mesh === 'drop_mesh';
+        return this.has_model && this.view.mesh === model_mesh;
     }
 
     get model_size() {
