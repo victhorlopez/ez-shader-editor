@@ -1,0 +1,147 @@
+/**
+ * Everything that can be done with a button or with the keyboard. To add something, write it here and put its id in one of the
+ * lists of below. A command is:
+ *
+ *   id         also of its button
+ *   label      for the buttons with a text
+ *   title      what is said when the mouse is over it
+ *   icon       of Font Awesome
+ *   keys       ['ctrl+z'], see shortcuts.js. With needs_graph they only work while the graph is seen
+ *   is_on      for the ones that stay pressed
+ *   is_disabled, is_hidden
+ *   href       of a link
+ *   run(context, event)
+ *
+ * All but `id`, `keys` and `run` can be a function of the context, that is what the commands can use:
+ *
+ *   editor, agent
+ *   popups  see usePopup
+ *   layout  see useDesktop
+ *   share   see useShare
+ *   find    {is_open, toggle(), open()}, to find nodes
+ */
+import { model_mesh } from '../editor/scene.js';
+
+const pickMesh = ({ editor, popups }) =>
+    popups.pickFile((file) => editor.addModel(file), ''); // some phones do not know what these files are and would not let them be chosen
+
+const list = [
+    // ---- The graph
+    { id: 'load_graph', label: 'Load', icon: 'fa-upload', run: ({ popups }) => popups.open('graph') },
+    {
+        id: 'download_code', label: 'Download', icon: 'fa-download',
+        // its link saves the file, that is written when it is clicked
+        run({ editor, popups }, event) {
+            if (editor.shows_model) {
+                event.preventDefault();
+                popups.open('download');
+                return;
+            }
+            const { name, url } = editor.saveGraph();
+            event.currentTarget.download = name;
+            event.currentTarget.href = url;
+        },
+    },
+    {
+        id: 'export_code', label: 'Export', icon: 'fa-file-code-o',
+        run({ editor, popups }) {
+            if (editor.can_export) popups.open('export');
+            else popups.open('alert', { message: 'A post-process can not be exported yet. Download saves its graph.' });
+        },
+    },
+    { id: 'share', label: 'Share', icon: 'fa-link', run: ({ share }) => share.start() },
+    {
+        id: 'use_agent', label: 'AI Agent', icon: 'fa-magic', title: 'Make a material with ChatGPT, Claude or another agent',
+        is_on: ({ agent }) => agent.actions.length > 0, run: ({ popups }) => popups.open('agent'),
+    },
+    {
+        id: 'live_update', label: 'Live Update', icon: ({ editor }) => `fa-refresh ${editor.live_update ? 'fa-spin' : ''}`,
+        is_on: ({ editor }) => editor.live_update, run: ({ editor }) => editor.setLiveUpdate(!editor.live_update),
+    },
+    { id: 'apply', label: 'Apply', icon: 'fa-check-circle', run: ({ editor }) => editor.compile(true) },
+    {
+        id: 'node_previews', label: 'Previews', icon: ({ editor }) => (editor.show_previews ? 'fa-eye' : 'fa-eye-slash'),
+        is_on: ({ editor }) => editor.show_previews, is_hidden: ({ editor }) => !editor.has_previews, run: ({ editor }) => editor.togglePreviews(),
+    },
+    { id: 'clean_graph', label: 'New', icon: 'fa-file-o', title: 'Start a new graph', run: ({ popups }) => popups.open('new') },
+    {
+        id: 'change_layout', label: ({ layout }) => (layout.is_full_screen ? 'Edit Graph' : 'Full Screen'), icon: 'fa-desktop',
+        run: ({ layout }) => layout.toggleFullScreen(),
+    },
+    {
+        id: 'about', label: 'About', icon: 'fa-info', href: 'about.html',
+        // the link is for search engines, and to open the page in another tab. A normal click opens the window
+        run({ popups }, event) {
+            if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+            event.preventDefault();
+            popups.open('about');
+        },
+    },
+    { id: 'contact', label: 'Contact', icon: 'fa-linkedin-square', href: 'https://www.linkedin.com/in/victhorlopez/' },
+
+    // ---- Its nodes
+    {
+        id: 'undo', title: 'Undo (Ctrl+Z)', icon: 'fa-undo', keys: ['ctrl+z'],
+        is_disabled: ({ editor }) => !editor.history.can_undo, run: ({ editor }) => editor.history.undo(),
+    },
+    {
+        id: 'redo', title: 'Redo (Ctrl+Shift+Z)', icon: 'fa-repeat', keys: ['ctrl+shift+z', 'ctrl+y'],
+        is_disabled: ({ editor }) => !editor.history.can_redo, run: ({ editor }) => editor.history.redo(),
+    },
+    { id: 'zoom_fit', title: 'See everything, or what is selected (F)', icon: 'fa-arrows-alt', keys: ['f'], needs_graph: true, run: ({ editor }) => editor.zoomToFit() },
+    { id: 'arrange', title: 'Reorganize the nodes', icon: 'fa-sitemap', run: ({ editor }) => editor.arrange() },
+    { id: 'find_node', title: 'Find a node (Ctrl+F)', icon: 'fa-search', run: ({ find }) => find.toggle() },
+    { id: 'find_again', keys: ['ctrl+f'], needs_graph: true, run: ({ find }) => find.open() }, // the code has the search of the browser
+
+    // what needs the keyboard without them
+    {
+        id: 'select_nodes', title: 'Select several nodes', icon: 'fa-check-square-o',
+        is_on: ({ editor }) => editor.is_selecting, run: ({ editor }) => editor.setSelecting(!editor.is_selecting),
+    },
+    { id: 'copy_nodes', title: 'Copy', icon: 'fa-files-o', is_disabled: ({ editor }) => !editor.selected_count, run: ({ editor }) => editor.copySelected() },
+    { id: 'paste_nodes', title: 'Paste', icon: 'fa-clipboard', run: ({ editor }) => editor.paste() },
+    { id: 'clone_nodes', title: 'Clone', icon: 'fa-plus-square-o', is_disabled: ({ editor }) => !editor.selected_count, run: ({ editor }) => editor.cloneSelected() },
+    { id: 'delete_nodes', title: 'Delete', icon: 'fa-trash-o', is_disabled: ({ editor }) => !editor.selected_count, run: ({ editor }) => editor.deleteSelected() },
+
+    // ---- The preview
+    { id: 'grid', title: 'Toggle Grid', icon: 'fa-th', run: ({ editor }) => editor.toggleGrid() },
+    { id: 'cubemap', title: 'Toggle Skybox', icon: 'fa-file-image-o', run: ({ editor }) => editor.toggleSkybox() },
+    {
+        id: 'light', title: 'Light, only for the preview', icon: 'fa-lightbulb-o',
+        is_on: ({ editor }) => editor.view.show_light, is_hidden: ({ editor }) => !editor.has_lighting, run: ({ editor }) => editor.toggleLight(),
+    },
+    {
+        id: 'environment', title: 'Environment, only for the preview', icon: 'fa-cloud',
+        is_on: ({ editor }) => editor.view.show_environment, is_hidden: ({ editor }) => !editor.has_lighting, run: ({ editor }) => editor.toggleEnvironment(),
+    },
+    {
+        id: 'postprocess', title: 'Post-process, only for the preview', icon: 'fa-adjust',
+        is_on: ({ editor }) => editor.view.show_postprocess,
+        is_hidden: ({ editor }) => !editor.has_postprocess || (editor.kind !== 'postprocess' && !editor.postprocess.length),
+        run: ({ editor }) => editor.togglePostProcess(),
+    },
+    { id: 'drop_mesh', title: 'Your model', icon: 'fa-folder-open', run: (context) => (context.editor.has_model ? context.editor.setMesh(model_mesh) : pickMesh(context)) },
+    { id: 'open_mesh', title: 'Open your model (.glb or .obj)', icon: 'fa-upload', run: pickMesh },
+];
+
+// Where the buttons are, in order
+export const top_bar = ['load_graph', 'download_code', 'export_code', 'share', 'use_agent', 'live_update', 'apply', 'node_previews', 'clean_graph',
+    'change_layout', 'about', 'contact'];
+export const graph_tools = ['undo', 'redo', 'zoom_fit', 'arrange', 'find_node'];
+export const touch_tools = ['select_nodes', 'copy_nodes', 'paste_nodes', 'clone_nodes', 'delete_nodes'];
+export const preview_tools = ['grid', 'cubemap', 'light', 'environment', 'postprocess', 'drop_mesh', 'open_mesh'];
+
+const commands = Object.fromEntries(list.map((command) => [command.id, command]));
+
+// The command as it is now: without functions, but run(event)
+export function getCommand(id, context) {
+    const { run, ...others } = commands[id];
+    const values = Object.entries(others).map(([name, value]) => [name, typeof value === 'function' ? value(context) : value]);
+    return { ...Object.fromEntries(values), run: run && ((event) => run(context, event)) };
+}
+
+// {keys: callback} of the ones that can be used now
+export function getShortcuts(context) {
+    return Object.fromEntries(list.filter(({ keys, needs_graph }) => keys && (!needs_graph || context.layout.is_graph_seen))
+        .flatMap(({ keys, run }) => keys.map((name) => [name, () => run(context)])));
+}

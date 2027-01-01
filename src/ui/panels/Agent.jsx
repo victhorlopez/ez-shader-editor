@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { getRequest, ideas } from '../agents.js';
 import { CopyButton } from '../controls/CopyButton.jsx';
 import { useEditor } from '../useEditor.js';
+import { usePopup } from '../popups/PopupProvider.jsx';
 
 // A browser with WebMCP does not say if there is an agent, it is only known when it does something
 function getState({ connection, actions }) {
@@ -28,16 +29,17 @@ function Action({ action }) {
 }
 
 // What the agent of the person does in the graph. How to connect it is in the popup AgentSetup
-export function Agent({ agent, hidden, onSetup }) {
+export function Agent({ agent, hidden }) {
     const editor = useEditor();
     useSyncExternalStore(agent.subscribe, agent.getVersion);
     useSyncExternalStore(editor.history.subscribe, editor.history.getVersion);
     const { actions } = agent;
+    const popups = usePopup();
     return <div id="Agent" className={`scroll-thin h-full overflow-auto px-[14px] pb-[14px] font-row text-[11px] leading-[1.5] text-text ${hidden ? 'hidden' : ''}`}>
         <Title>Make a material with your AI</Title>
         <p className="my-[6px]">ChatGPT, Claude Code and other agents can build the material in this graph. You ask in their chat, and see here what they do.</p>
         <p id="agent_state" className="my-[6px]">{getState(agent)}</p>
-        <button type="button" id="agent_connect" className="my-[4px] w-full cursor-pointer rounded-[3px] px-[8px] py-[7px] text-[12px]" onClick={onSetup}>How to connect your agent</button>
+        <button type="button" id="agent_connect" className="my-[4px] w-full cursor-pointer rounded-[3px] px-[8px] py-[7px] text-[12px]" onClick={() => popups.open('agent')}>How to connect your agent</button>
 
         {editor.copies.length > 0 && <>
             <Title>Graphs that the agent replaced</Title>

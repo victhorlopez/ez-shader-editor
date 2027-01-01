@@ -1,7 +1,7 @@
-import { useSyncExternalStore } from 'react';
 import { followMouse, onPress } from '../followMouse.js';
 import { Splitter } from '../layout/Splitter.jsx';
 import { TopBar } from '../panels/TopBar.jsx';
+import { useCommands } from '../useCommands.js';
 import { useEditor } from '../useEditor.js';
 import { Menu } from './Menu.jsx';
 
@@ -20,16 +20,15 @@ function Button({ icon, title, ...props }) {
 }
 
 // What is used all the time. The menu has the bar of the big screens, so nothing is missing here
-function Bar({ layout, actions }) {
-    const { history } = useEditor();
-    useSyncExternalStore(history.subscribe, history.getVersion);
+function Bar() {
+    const [load, undo, redo, share] = useCommands(['load_graph', 'undo', 'redo', 'share']);
     return <div id="phone_bar">
-        <Button id="phone_load" icon="fa-folder-open-o" title="Load" onClick={actions.onLoad} />
-        <Button id="phone_undo" icon="fa-undo" title="Undo" disabled={!history.can_undo} onClick={() => history.undo()} />
-        <Button id="phone_redo" icon="fa-repeat" title="Redo" disabled={!history.can_redo} onClick={() => history.redo()} />
-        <Button id="phone_share" icon="fa-link" title="Share" onClick={actions.onShare} />
+        <Button id="phone_load" icon="fa-folder-open-o" title="Load" onClick={load.run} />
+        <Button id="phone_undo" icon="fa-undo" title="Undo" disabled={undo.is_disabled} onClick={undo.run} />
+        <Button id="phone_redo" icon="fa-repeat" title="Redo" disabled={redo.is_disabled} onClick={redo.run} />
+        <Button id="phone_share" icon="fa-link" title="Share" onClick={share.run} />
         <Menu id="phone_more" icon="fa-ellipsis-h" title="More" closes_on_use>
-            <TopBar is_full_screen={layout.is_full_screen} onFullScreen={layout.toggleFullScreen} {...actions} />
+            <TopBar />
         </Menu>
     </div>;
 }
@@ -52,12 +51,12 @@ function SheetHeader({ layout }) {
 }
 
 // What goes around the panels in a phone
-export function PhoneFrame({ layout, actions }) {
+export function PhoneFrame({ layout }) {
     const editor = useEditor();
     const { areas, sheet } = layout;
     const names = { Details: editor.selected_count ? editor.details.node?.title : null };
     return <>
-        <Bar layout={layout} actions={actions} />
+        <Bar />
         {areas.grip && <Splitter area={areas.grip} horizontal={!areas.is_turned} limits={layout.grip_limits} onMove={layout.moveGrip} />}
         {areas.header && <SheetHeader layout={layout} />}
         <div id="phone_tabs" className={areas.is_turned ? 'is-turned' : ''} style={toStyle(areas.tabs)}>

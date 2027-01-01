@@ -5,6 +5,7 @@ import { Folder, RowList } from '../controls/Folder.jsx';
 import { PropertyRow } from '../controls/PropertyRow.jsx';
 import { ActionRow } from '../controls/Row.jsx';
 import { useEditor } from '../useEditor.js';
+import { usePopup } from '../popups/PopupProvider.jsx';
 
 // The rows for the settings of a folder, see src/editor/scene.js
 function Settings({ group }) {
@@ -41,18 +42,23 @@ function Effect({ effect, index, count, onUpdate }) {
 }
 
 // What the preview has over the material. It is not in the material that is exported
-function Effects({ onAdd, onUpdate }) {
+function Effects() {
     const editor = useEditor();
+    const popups = usePopup();
+    // the ones of a file have to be given again
+    const onUpdate = (effect) => (effect.source ? editor.updateEffect(effect) : popups.pickFile((file) => editor.updateEffect(effect, file)));
     const { postprocess } = editor;
     if (!editor.has_postprocess) return null;
     return <Folder title="Post-process">
         {postprocess.map((effect, i) => <Effect key={i} effect={effect} index={i} count={postprocess.length} onUpdate={onUpdate} />)}
-        <ActionRow id="add_postprocess" name="add post-process" title="Only for the preview: it is not in the material that is exported" onClick={onAdd} />
+        <ActionRow id="add_postprocess" name="add post-process" title="Only for the preview: it is not in the material that is exported" onClick={() => popups.open('effect')} />
     </Folder>;
 }
 
-export function Properties({ hidden, onEnvironment, onEffect, onUpdateEffect, onSubject }) {
+export function Properties({ hidden }) {
     const editor = useEditor();
+    const popups = usePopup();
+    const chooseEnvironment = () => popups.open('image', { kind: 'cubemap', onPick: (file) => editor.setEnvironment(file) });
     return <RowList id="Properties" className={hidden ? 'hidden' : ''}>
         <Folder title="Properties">
             {editor.globals.map(({ node, title, rows }) => <Folder key={node.id} title={title} nested>
@@ -61,13 +67,13 @@ export function Properties({ hidden, onEnvironment, onEffect, onUpdateEffect, on
                     onFinish={() => { if (row.reload) editor.reloadSettings(); }} />)}
             </Folder>)}
         </Folder>
-        {editor.kind === 'material' ? <Effects onAdd={onEffect} onUpdate={onUpdateEffect} /> : <Folder title="Preview">
-            <ActionRow id="choose_subject" name={`material: ${editor.subject?.name || 'none'}`} title="The material that is seen under the post-process" onClick={onSubject} />
+        {editor.kind === 'material' ? <Effects /> : <Folder title="Preview">
+            <ActionRow id="choose_subject" name={`material: ${editor.subject?.name || 'none'}`} title="The material that is seen under the post-process" onClick={() => popups.open('subject')} />
         </Folder>}
         <Folder title="Lighting"><Settings group="Lighting" /></Folder>
         <Folder title="Material"><Settings group="Material" /></Folder>
         <Folder title="Environment">
-            <ActionRow name="environment" onClick={onEnvironment} />
+            <ActionRow name="environment" onClick={chooseEnvironment} />
             <Settings group="Environment" />
         </Folder>
     </RowList>;
