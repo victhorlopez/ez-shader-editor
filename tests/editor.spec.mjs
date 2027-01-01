@@ -25,11 +25,11 @@ async function setProperty(editor, name, value) {
 
 test('opens the default graph and draws the preview', async ({ editor, page }) => {
     await editor.open();
-    expect(await editor.nodeTypes()).toHaveLength(5);
+    expect(await editor.nodeTypes()).toHaveLength(14);
     await editor.expectCompiled();
     await page.locator('#cubemap').click(); // hide the skybox, leaving a grey background
     const [red, green, blue] = await editor.previewColor();
-    expect(red > green && green > blue, `skin tone expected, got ${[red, green, blue]}`).toBe(true);
+    expect(red > Math.max(green, blue) * 1.2, `skin tone expected, got ${[red, green, blue]}`).toBe(true);
 });
 
 test('building a graph by hand changes the shader and the preview', async ({ editor }) => {

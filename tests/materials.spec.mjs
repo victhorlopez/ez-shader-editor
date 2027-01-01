@@ -76,6 +76,14 @@ async function useMaterial(page, content, renderer_type) {
         light.color.set(0xffffff);
         light.position.set(3, 0.5, 0.3);
         result.side = read(); await next();
+        light.position.set(0.3, 0, -3);
+        result.back = read(); await next();
+        const other = new THREE.DirectionalLight(0xffffff, 3);
+        other.position.set(-0.3, 0, -3);
+        scene.add(other);
+        read(); await next(); // one more light is another shader
+        result.two_lights = read(); await next();
+        scene.remove(other);
         light.position.set(0, 1, 3);
         blocker.visible = true;
         read(); await next();
@@ -95,7 +103,7 @@ function expectLit(result) {
     expect(sum(result.shadow), `shadow, ${text}`).toBeLessThan(sum(result.front) * 0.5);
 }
 
-const lit = { standard: 'Standard', physical: 'Physical', phong: 'Phong', lambert: 'Lambert', toon: 'Toon' };
+const lit = { standard: 'Standard', physical: 'Physical', subsurface: 'SSS', phong: 'Phong', lambert: 'Lambert', toon: 'Toon' };
 for (const [material, type] of Object.entries(lit)) {
     test(`${type} is lit by the scene`, async ({ editor, page, backend }) => {
         const content = await exportMaterial(editor, page, 'empty_graph.json', material);
@@ -105,6 +113,16 @@ for (const [material, type] of Object.entries(lit)) {
         expectLit(result);
     });
 }
+
+test('the light of each lamp goes through Subsurface', async ({ editor, page, backend }) => {
+    const physical = await useMaterial(page, await exportMaterial(editor, page, 'lee.json', 'physical'), backend);
+    const subsurface = await useMaterial(page, await exportMaterial(editor, page, 'lee.json'), backend);
+    const text = JSON.stringify({ subsurface, physical });
+    expect(subsurface.type).toBe('MeshSSSNodeMaterial');
+    expect(sum(subsurface.back), text).toBeGreaterThan(sum(physical.back) * 4); // not 0: the normals of Lee do not face the camera in all the plane
+    expect(subsurface.back[0], text).toBeGreaterThan(subsurface.back[2] * 1.5); // the color of the graph
+    expect(subsurface.two_lights[1], text).toBeGreaterThan(subsurface.back[1] * 1.2); // the red is already near the maximum
+});
 
 test('Basic does not need lights', async ({ editor, page, backend }) => {
     const content = await exportMaterial(editor, page, 'empty_graph.json', 'basic');
@@ -126,11 +144,13 @@ test('works in WebGLRenderer with WebGLNodesHandler', async ({ editor, page, bac
         const content = await exportMaterial(editor, page, graph, material);
         expectLit(await useMaterial(page, content, 'WebGLRenderer'));
     }
+    const subsurface = await useMaterial(page, await exportMaterial(editor, page, 'lee.json', 'subsurface'), 'WebGLRenderer');
+    expect(sum(subsurface.back), JSON.stringify(subsurface)).toBeGreaterThan(sum(subsurface.front)); // the light goes through
 });
 
 test('the material is saved with the graph', async ({ editor, page }) => {
     await editor.open('lee.json');
-    await expect(page.locator('#material_select')).toHaveValue('phong'); // saved before there were materials
+    await expect(page.locator('#material_select')).toHaveValue('subsurface');
     await page.locator('#material_select').selectOption('physical');
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#download_code').click()]);
     const saved = fs.readFileSync(await download.path(), 'utf8');
@@ -142,7 +162,8 @@ test('the material is saved with the graph', async ({ editor, page }) => {
 });
 
 test('the inputs of Output depend on the material', async ({ editor, page }) => {
-    await editor.open('lee.json'); // has only the 9 inputs of before
+    await editor.open('lee.json');
+    await page.locator('#material_select').selectOption('phong');
     const used = () => page.evaluate(() => {
         const output = testGraph.findNodesByType('core/Output')[0];
         return output.inputs.filter((input, i) => output.isInputUsed(i)).map((input) => input.name);
@@ -209,14 +230,14 @@ test('Output only shows the inputs of the material', async ({ editor, page }) =>
     });
     const select = (id) => page.locator('#material_select').selectOption(id);
     const counts = {};
-    for (const id of ['standard', 'physical', 'phong', 'lambert', 'toon', 'basic']) {
+    for (const id of ['standard', 'physical', 'subsurface', 'phong', 'lambert', 'toon', 'basic']) {
         await select(id);
         const { names, rows } = await shown();
         expect(rows).toBe(names.length); // each one in its own row
-        expect(names[0]).toBe(id === 'standard' || id === 'physical' ? 'albedo' : 'color');
+        expect(names[0]).toBe(['standard', 'physical', 'subsurface'].includes(id) ? 'albedo' : 'color');
         counts[id] = names.length;
     }
-    expect(counts).toEqual({ standard: 10, physical: 19, phong: 10, lambert: 8, toon: 8, basic: 5 });
+    expect(counts).toEqual({ standard: 10, physical: 19, subsurface: 25, phong: 10, lambert: 8, toon: 8, basic: 5 });
 
     // a link is never hidden, and it works again when the material comes back
     await page.evaluate(() => {
