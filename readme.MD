@@ -9,9 +9,9 @@ Many thanks to my tutor, Javier Agenjo (https://github.com/jagenjo) who advised 
 
 Using the materials in three.js
 -----
-The Export button gives a file for [three.js](https://threejs.org), of the kind chosen in the "Export as" menu. The preview uses the same code.
+The Export button gives a file for [three.js](https://threejs.org), of the kind chosen in "Export as", the arrow at the right of the button. The preview uses the same code.
 
-**Node material** is a normal material of three.js, so it works with the lights, shadows, fog and environment of your scene. The Material menu chooses which one: Standard, Physical, Phong, Lambert, Toon or Basic. The Output node shows only the inputs that it uses. If something is connected to another one, it stays there dimmed.
+**Node material** is a normal material of three.js, so it works with the lights, shadows, fog and environment of your scene. The `material` property of the Output node chooses which one: Standard, Physical, Phong, Lambert, Toon or Basic. Node Details shows the properties of Output when no other node is selected. The Output node shows only the inputs that it uses. If something is connected to another one, it stays there dimmed.
 
     import * as THREE from 'three/webgpu';
     import { createMaterial, loadTextures } from './material.three.js';

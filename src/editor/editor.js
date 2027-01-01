@@ -189,6 +189,11 @@ export class Editor {
             !LiteGraph.registered_node_types[type].skip_list && type.toLowerCase().includes(text.toLowerCase()));
 
         graph_canvas.onNodeSelected = (node) => this.select(node);
+        // also without a click on a node: with a rectangle, or when nothing is selected any more
+        graph_canvas.onSelectionChange = (selected) => {
+            const nodes = Object.values(selected);
+            if (!nodes.includes(this.details.node)) this.select(nodes.at(-1));
+        };
 
         graph_canvas.onDropFile = (data, filename) => {
             if (LGraphCanvas.getFileExtension(filename) !== 'json') return;
@@ -642,7 +647,7 @@ export class Editor {
 
     // Whose work the graph comes from, as it is written in its Output node
     get based_on() {
-        const value = this.graph.findNodesByType('core/Output')[0]?.properties.based_on;
+        const value = this.output?.properties.based_on;
         return typeof value === 'string' ? value.trim() : '';
     }
 
@@ -756,8 +761,13 @@ export class Editor {
 
     // ---- Properties
 
-    // Shows the properties of a node, or nothing without it
+    get output() {
+        return this.graph.findNodesByType('core/Output')[0] || null;
+    }
+
+    // Shows the properties of a node. Without it, the ones of Output: they are the ones of the whole material
     select(node) {
+        node ||= this.output;
         this.details = { id: this.details.id + 1, node, rows: node ? describeNode(node) : [] };
         this.#notify();
     }
