@@ -1,6 +1,7 @@
 // three.js with a node material, lit by the lights and the environment of the scene. See src/editor/renderers.js for what a renderer has to do.
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
+import { EZShaderLib } from 'ez-node-shaderlib';
 import { ThreePreview, getFaces } from './three-common.js';
 
 const target = EZShaderLib.targets['three-nodes'];

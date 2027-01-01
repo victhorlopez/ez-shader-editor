@@ -12,5 +12,6 @@ export default defineConfig({
         outDir: '.',
         emptyOutDir: false, // it is the folder of the project!
         lib: { entry: 'src/main.jsx', formats: ['es'], fileName: () => 'js/editor.bundle.js', cssFileName: 'css/editor' },
+        rollupOptions: { external: /^ez-node-shaderlib/ }, // index.html says where it is
     },
 });

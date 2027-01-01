@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { Agent } from './agent/agent.js';
 import { connect } from './agent/webmcp.js';
 import { Editor } from './editor/editor.js';
+import { EZShaderLib, LGraphMaterial, ShaderGraph } from './editor/libraries.js';
 import { App } from './ui/App.jsx';
 import './ui/theme.css';
 
@@ -18,7 +19,7 @@ function start(kept) {
     };
 
     // For the tests and the console of the browser, nothing here uses it
-    window.vik = { app: editor, agent, ui: { updateLeftPanel: (node) => editor.select(node) }, stop, start };
+    window.vik = { app: editor, agent, ui: { updateLeftPanel: (node) => editor.select(node) }, lib: { EZShaderLib, LGraphMaterial, ShaderGraph }, stop, start };
 
     root.render(<App editor={editor} agent={agent} />);
     connect(agent);
