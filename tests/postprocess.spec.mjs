@@ -18,6 +18,7 @@ async function look(page, name) {
         copy.height = source.height;
         const context = copy.getContext('2d', { willReadFrequently: true });
         await new Promise((resolve) => requestAnimationFrame(() => {
+            vik.app.preview.render(); // it can only be read just after it is drawn
             context.drawImage(source, 0, 0);
             resolve();
         }));
@@ -66,6 +67,7 @@ test('the image is the one of the scene, and not upside down', async ({ editor, 
     });
     await page.evaluate(() => vik.app.settle());
     const corner = (x, y) => page.evaluate(([x, y]) => new Promise((resolve) => requestAnimationFrame(() => {
+        vik.app.preview.render(); // it can only be read just after it is drawn
         const source = document.getElementById('preview_canvas');
         const copy = document.createElement('canvas');
         copy.width = copy.height = 1;
@@ -466,3 +468,19 @@ test('an agent gets the nodes of a post-process', async ({ editor, page }) => {
     expect((await run('edit_graph', { changes: [{ do: 'add', name: 'Edge', type: 'math/Fresnel' }] })).error).toContain('math/Fresnel');
 });
 
+test('the light of the scene is also the one of the grey material', async ({ editor, page }) => {
+    await editor.open('empty_postprocess.json');
+    // how bright the preview is with the light in front and behind
+    const [front, back] = await page.evaluate(async () => {
+        Object.assign(vik.app.preview.view, { show_grid: false, show_skybox: false });
+        const values = [];
+        for (const z of [1, -1]) {
+            Object.assign(vik.app.document.scene_properties, { light_dir_x: 0, light_dir_y: 0, light_dir_z: z });
+            for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame); // the scene is drawn once in each frame
+            const { data } = (await vik.app.capturePreview(64, true)).getContext('2d').getImageData(0, 0, 64, 32);
+            values.push(data.reduce((sum, value) => sum + value, 0) / data.length);
+        }
+        return values;
+    });
+    expect(front).toBeGreaterThan(back + 10);
+});

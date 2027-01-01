@@ -206,6 +206,7 @@ class Editor {
     // Average colour of the middle of the preview, read in the frame it was drawn.
     previewColor(size = 20) {
         return this.page.evaluate((size) => new Promise((resolve) => requestAnimationFrame(() => {
+            vik.app.preview.render(); // it can only be read just after it is drawn
             const source = document.getElementById('preview_canvas');
             const copy = document.createElement('canvas');
             copy.width = copy.height = 1;

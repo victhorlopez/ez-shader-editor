@@ -87,6 +87,7 @@ test('a material looks the same as its own graph', async ({ editor, page }) => {
         return data;
     };
     const picture = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+        vik.app.preview.render(); // it can only be read just after it is drawn
         const source = document.getElementById('preview_canvas');
         const copy = document.createElement('canvas');
         copy.width = copy.height = 64;

@@ -84,7 +84,10 @@ async function takePreview(page) {
         for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame); // until it is drawn without the grid
         const canvas = document.getElementById('preview_canvas');
         const size = { width: canvas.clientWidth, height: canvas.clientHeight };
-        return new Promise((resolve) => requestAnimationFrame(() => resolve({ size, data: canvas.toDataURL().split(',')[1] })));
+        return new Promise((resolve) => requestAnimationFrame(() => {
+            vik.app.preview.render(); // it can only be read just after it is drawn
+            resolve({ size, data: canvas.toDataURL().split(',')[1] });
+        }));
     });
     return { size: result.size, image: Buffer.from(result.data, 'base64') };
 }

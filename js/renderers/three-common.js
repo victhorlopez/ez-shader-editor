@@ -1,5 +1,6 @@
 // What the previews made with three.js have in common: the camera, the meshes and the grid.
 import * as THREE from 'three';
+import { EZShaderLib } from 'ez-node-shaderlib';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as sphere from './meshes/sphere.js';
 import * as box from './meshes/box.js';
@@ -44,7 +45,15 @@ function getKey(shader) {
     return JSON.stringify([shader.material_code || [shader.vertex_code, shader.fragment_code], shader.instances, shader.samplers]);
 }
 
+const NEEDS_TIME = /\b(u_time|u_frame_time)\b/;
+
+function isAnimated({ material_code, vertex_code, fragment_code }) {
+    return [material_code, vertex_code, fragment_code].some((code) => code && NEEDS_TIME.test(code));
+}
+
 export class ThreePreview {
+    version = 0; // changes with what getState can't see: the images, the meshes and the materials
+
     // plain_material is used when there is no graph, or it has errors
     constructor(renderer, plain_material) {
         this.renderer = renderer;
@@ -103,7 +112,22 @@ export class ThreePreview {
         }
     }
 
+    // The shaders that are seen
+    getShaders() {
+        return this.shader ? [this.shader] : [];
+    }
+
+    // Everything that changes what render(view) draws, or null if it moves alone
+    getState(view) {
+        const shaders = this.getShaders(view);
+        if (shaders.some(isAnimated)) return null;
+        const { position, quaternion, zoom, aspect } = this.camera;
+        const values = shaders.map(({ values, globals }) => [values, Object.values(globals).map((global) => EZShaderLib.getGlobalValue(global))]);
+        return JSON.stringify([this.version, !!this.next, this.canvas.width, this.canvas.height, view, position.toArray(), quaternion.toArray(), zoom, aspect, values]);
+    }
+
     resize(width, height) {
+        ++this.version; // the canvas is empty after it
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // more than 2 is slow and it is not noticed
         this.renderer.setSize(width, height);
         this.camera.aspect = width / height;
@@ -124,6 +148,7 @@ export class ThreePreview {
         if (request !== this.mesh_requests[name]) return geometry.dispose(); // there is another one since then
         this.geometries[name]?.dispose();
         this.geometries[name] = geometry;
+        ++this.version;
         this.mesh_files[name] = { data, scale };
         return { has_uvs: !!geometry.attributes.uv };
     }
@@ -254,6 +279,7 @@ ${indent(environment)}
         if (previous.material !== this.plain_material) previous.material.dispose();
         this.main = mesh;
         this.scene.add(mesh);
+        ++this.version;
         return error;
     }
 

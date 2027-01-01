@@ -11,6 +11,7 @@ function look(page) {
         copy.width = copy.height = 32;
         const context = copy.getContext('2d');
         await new Promise((resolve) => requestAnimationFrame(() => {
+            vik.app.preview.render(); // it can only be read just after it is drawn
             context.drawImage(document.getElementById('preview_canvas'), 0, 0, 32, 32);
             resolve();
         }));

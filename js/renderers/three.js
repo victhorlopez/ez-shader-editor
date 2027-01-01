@@ -119,6 +119,7 @@ class ThreeRenderer extends ThreePreview {
     }
 
     setTexture(name, source, cube) {
+        ++this.version;
         if (this.textures[name]) this.textures[name].dispose();
         delete this.textures[name];
         if (!source) return;
@@ -154,6 +155,7 @@ class ThreeRenderer extends ThreePreview {
     }
 
     setEnvironment(name) {
+        ++this.version;
         this.environment = name;
     }
 

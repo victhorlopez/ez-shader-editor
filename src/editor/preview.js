@@ -9,6 +9,7 @@ import { default_flags, default_mesh, getEnvironment, model_mesh } from './scene
 import { getSize } from './size.js';
 
 const default_environment = 'miramar_large';
+const SETTLE = 1000; // milliseconds that it is still drawn after a change: three.js loads some images of its effects later, and does not say it
 
 export class Preview {
     // What it shows, renderers read it on each frame
@@ -36,6 +37,8 @@ export class Preview {
     #model = null; // the mesh of the person, see model.js
     #model_request = 0; // changes when the mesh has to be another one
     #element = null; // where the canvas of the renderer is
+    #state = null; // of the renderer, the last time that it was looked at
+    #draw_until = 0;
 
     /**
      * @param {Textures} textures
@@ -74,8 +77,18 @@ export class Preview {
         return { id, renderer };
     }
 
+    // Always draws it. The canvas can only be read just after this
     render() {
         this.renderer.render(this.view);
+    }
+
+    // Called on each frame: only draws it if something changed, or if the images of the nodes were drawn over it
+    update(is_covered) {
+        const now = performance.now();
+        const state = this.renderer.getState?.(this.view) ?? null;
+        if (state === null || state !== this.#state) this.#draw_until = now + SETTLE;
+        this.#state = state;
+        if (is_covered || now < this.#draw_until) this.render();
     }
 
     resize(width, height) {
@@ -108,6 +121,7 @@ export class Preview {
             this.renderer?.dispose();
             this.renderer = renderer;
             this.renderer_id = id;
+            this.#state = null;
             this.#element.append(renderer.canvas);
             this.resize(...getSize(this.#element)); // it can be another one since it was asked
             if (this.#model) renderer.addMesh(model_mesh, this.#model)
