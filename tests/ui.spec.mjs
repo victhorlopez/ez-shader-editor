@@ -231,7 +231,22 @@ test('removing a global node takes it from Properties', async ({ editor, page })
     await editor.select('constants/Number');
     await page.keyboard.press('Delete');
     await expect(page.locator('#Properties li.folder li.folder')).toHaveCount(0);
-    await expect(page.locator('#Details li.cr')).toHaveCount(0);
+    await expect(editor.property('value')).toHaveCount(0);
+    await expect(editor.property('based_on')).toHaveCount(1); // without a node, it shows Output
+});
+
+test('Node Details shows Output when nothing is selected', async ({ editor, page }) => {
+    await openWithNode(editor, 'constants/Number');
+    const empty = await editor.graphPoint([150, 400]);
+    await expect(editor.property('based_on')).toHaveCount(0);
+    const input = editor.property('value').locator('input');
+    await input.fill('7');
+    await page.mouse.click(empty.x, empty.y);
+    await expect(editor.property('based_on')).toHaveCount(1);
+    await expect(page.locator('#material_select')).toHaveCount(0); // the raw shaders do not have it
+    expect(await property(page, 'constants/Number', 'value')).toBe(7); // what was being written is kept
+    await editor.select('constants/Number');
+    await expect(editor.property('value').locator('input')).toHaveValue('7');
 });
 
 test('the globals of a graph are listed when it is opened', async ({ editor, page }) => {

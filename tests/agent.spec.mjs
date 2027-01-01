@@ -268,7 +268,7 @@ test('the browser gets the tools', async ({ editor, page }) => {
         Object.defineProperty(document, 'modelContext', { value: { registerTool: async (tool) => { window.given[tool.name] = tool; } } });
     });
     await editor.open('empty_graph.json');
-    await expect(page.locator('#agent_state')).toContainText('can give the editor to an agent');
+    await expect(page.locator('#agent_state')).toContainText('ready for an agent');
     const tools = await page.evaluate(() => Object.values(given).map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })));
     expect(tools.length).toBeGreaterThan(8);
     for (const { name, description, inputSchema } of tools) {
@@ -283,4 +283,156 @@ test('the browser gets the tools', async ({ editor, page }) => {
     const seen = await page.evaluate(() => given.look_at_preview.execute('{}'));
     expect(seen.visible).toBe(true);
     expect(seen.images).toBeUndefined();
+});
+
+const LAYERS = [
+    { do: 'group', name: 'Pattern', nodes: ['Stains', 'Mask'], color: '#88a055' },
+    { do: 'group', name: 'Colors', nodes: ['Dark', 'Bright'] },
+];
+const readGroups = async (page) => Object.fromEntries(((await run(page, 'get_graph')).groups || []).map(({ name, nodes }) => [name, nodes.sort()]));
+
+test('the nodes are put in groups', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await run(page, 'edit_graph', { changes: STONE });
+    const before = await run(page, 'get_graph');
+    expect(before.groups).toBeUndefined();
+    expect(await run(page, 'edit_graph', { changes: LAYERS })).toMatchObject({ done: true, compiles: true, warnings: [] });
+    const { groups, nodes } = await run(page, 'get_graph');
+    expect(groups.find(({ name }) => name === 'Pattern').color).toBe('#88a055');
+    expect(await readGroups(page)).toEqual({ Pattern: ['Mask', 'Stains'], Colors: ['Bright', 'Dark'] }); // and nothing else
+    expect(nodes.map(({ name }) => name).sort()).toEqual(before.nodes.map(({ name }) => name).sort());
+
+    // they stay when there are new nodes, and a group can change
+    await run(page, 'edit_graph', { changes: [{ do: 'add', name: 'Rough', type: 'constants/Number' }, { do: 'connect', from: 'Rough', to: 'Output.roughness' }] });
+    expect(await readGroups(page)).toEqual({ Pattern: ['Mask', 'Stains'], Colors: ['Bright', 'Dark'] });
+    await run(page, 'edit_graph', { changes: [{ do: 'group', name: 'Colors', nodes: ['Dark', 'Bright', 'Mask'] }] });
+    expect(await readGroups(page)).toEqual({ Pattern: ['Stains'], Colors: ['Bright', 'Dark', 'Mask'] });
+    // one without nodes is not left there
+    await run(page, 'edit_graph', { changes: [{ do: 'group', name: 'Colors', nodes: ['Dark', 'Bright', 'Mask', 'Stains'] }] });
+    expect(Object.keys(await readGroups(page))).toEqual(['Colors']);
+    await run(page, 'edit_graph', { changes: [{ do: 'ungroup', name: 'Colors' }] });
+    expect(await readGroups(page)).toEqual({});
+    await run(page, 'undo');
+    expect(await readGroups(page)).toEqual({ Colors: ['Bright', 'Dark', 'Mask', 'Stains'] });
+    await editor.expectCompiled();
+});
+
+test('a group that is not valid changes nothing', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await run(page, 'edit_graph', { changes: [...STONE, ...LAYERS] });
+    const before = await page.evaluate(() => JSON.stringify(vik.app.getContent()));
+    for (const [change, text] of [
+        [{ do: 'group', nodes: ['Dark'] }, 'name'],
+        [{ do: 'group', name: 'X' }, 'needs its nodes'],
+        [{ do: 'group', name: 'X', nodes: ['Nobody'] }, 'no node "Nobody"'],
+        [{ do: 'group', name: 'X', nodes: ['Dark'], color: 'red' }, '#ff8800'],
+        [{ do: 'ungroup', name: 'X' }, '"Pattern"'],
+    ]) expect((await run(page, 'edit_graph', { changes: [change] })).error, JSON.stringify(change)).toContain(text);
+    expect((await run(page, 'edit_graph', { changes: [{ do: 'group', name: 'X', nodes: ['Dark'] }, { do: 'group', name: 'Y', nodes: ['Dark'] }] })).error).toContain('only be in one');
+    expect(await page.evaluate(() => JSON.stringify(vik.app.getContent()))).toBe(before);
+});
+
+// Left is red, right is green, up is blue
+const SIDES = [
+    { do: 'add', name: 'Direction', type: 'coordinates/NormalLocal' },
+    { do: 'add', name: 'Axis', type: 'coordinates/VecToComps', inputs: { vec: 'Direction' } },
+    { do: 'add', name: 'Left', type: 'math/Mul', properties: { B: -1 }, inputs: { A: 'Axis.x' } },
+    { do: 'add', name: 'Color', type: 'coordinates/CompsToVec', inputs: { x: 'Left', y: 'Axis.x', z: 'Axis.y' } },
+    { do: 'connect', from: 'Color', to: 'Output.emission' },
+];
+
+test('the preview is seen from other sides, and the person does not notice it', async ({ editor, page, renderer }) => {
+    await editor.open('empty_graph.json');
+    await run(page, 'set_scene', { mesh: 'sphere' });
+    if (renderer === 'ez') {
+        expect((await run(page, 'look_at_preview', { view: 'back' })).error).toContain('renderer');
+        return;
+    }
+    const made = await run(page, 'edit_graph', { changes: [{ do: 'add', name: 'Black', type: 'constants/Color', properties: { color: '#000000' } }, { do: 'connect', from: 'Black', to: 'Output.albedo' }, ...SIDES] });
+    expect(made.error).toBeUndefined();
+    const before = await editor.previewColor();
+    const content = await getContent(page);
+    const middle = async (input) => {
+        const { colors } = await run(page, 'look_at_preview', input);
+        return colors[4].split(' ')[5].match(/[\da-f]{2}/g).map((value) => parseInt(value, 16));
+    };
+    const strongest = (color) => color.indexOf(Math.max(...color));
+    expect(strongest(await middle({ view: 'left' }))).toBe(0);
+    expect(strongest(await middle({ view: 'right' }))).toBe(1);
+    expect(strongest(await middle({ view: 'top' }))).toBe(2);
+
+    const far = await run(page, 'look_at_preview', { view: 'front' });
+    const close = await run(page, 'look_at_preview', { view: 'front', zoom: 3 });
+    expect(far).toMatchObject({ view: 'front', zoom: 1, mesh: 'sphere' });
+    expect(close.covers).toBeGreaterThan(far.covers * 1.5);
+    for (const mesh of ['box', 'floor', 'pool']) expect(await run(page, 'look_at_preview', { mesh }), mesh).toMatchObject({ mesh, visible: true });
+    expect((await run(page, 'look_at_preview', { zoom: 90 })).error).toContain('from 1 to 6');
+    expect((await run(page, 'look_at_preview', { view: 'inside' })).error).toContain('front');
+
+    expect(await page.evaluate(() => vik.app.view.mesh)).toBe('sphere');
+    expect(await getContent(page)).toBe(content);
+    const after = await editor.previewColor();
+    expect(Math.max(...after.map((value, i) => Math.abs(value - before[i])))).toBeLessThan(5);
+});
+
+test('the preview says how much detail and color there is', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await run(page, 'set_scene', { mesh: 'sphere' });
+    await run(page, 'edit_graph', { changes: [{ do: 'add', name: 'Grey', type: 'constants/Color', properties: { color: '#808080' } }, { do: 'connect', from: 'Grey', to: 'Output.emission' }] });
+    const plain = await run(page, 'look_at_preview');
+    await run(page, 'edit_graph', { changes: [
+        { do: 'add', name: 'Grain', type: 'procedural/Noise', properties: { Scale: 40 } },
+        { do: 'add', name: 'Dots', type: 'math/SmoothStep', properties: { lower: 0.45, upper: 0.55 }, inputs: { C: 'Grain' } },
+        { do: 'add', name: 'Orange', type: 'constants/Color', properties: { color: '#ff6000' } },
+        { do: 'add', name: 'Dark', type: 'constants/Color', properties: { color: '#200800' } },
+        { do: 'add', name: 'Spots', type: 'math/Mix', inputs: { A: 'Dark', B: 'Orange', alpha: 'Dots' } },
+        { do: 'connect', from: 'Spots', to: 'Output.emission' },
+    ] });
+    const spots = await run(page, 'look_at_preview');
+    expect(spots.detail).toBeGreaterThan(plain.detail * 2);
+    expect(spots.saturation).toBeGreaterThan(plain.saturation);
+});
+
+test('the graph is given as a link and as a file', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await run(page, 'edit_graph', { changes: [...STONE, ...LAYERS] });
+    const before = await getContent(page);
+    const { url, ...left_out } = await run(page, 'share_link');
+    expect(left_out).toEqual({});
+    const { graph } = await run(page, 'save_graph');
+    await run(page, 'open_graph', { example: 'empty' });
+    expect(await page.evaluate((url) => vik.app.openLink(url), url)).toBe(true);
+    expect(await getContent(page)).toBe(before);
+    await run(page, 'open_graph', { example: 'empty' });
+    await page.evaluate((graph) => vik.app.setContent(graph), graph);
+    expect(await getContent(page)).toBe(before);
+});
+
+test('the graph that an agent replaces can be restored, also in another visit', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.getByText('Prompt', { exact: true }).click();
+    await run(page, 'open_graph', { example: 'Checkers' });
+    await expect(page.locator('#agent_copies')).toHaveCount(0); // there was nothing in it
+    await run(page, 'open_graph', { example: 'empty' });
+    await run(page, 'edit_graph', { changes: STONE });
+    const before = await getContent(page);
+    await run(page, 'open_graph', { example: 'Lava' });
+    await expect(page.locator('#agent_copies li')).toHaveCount(2);
+    await expect(page.locator('#agent_copies li').first()).toContainText('6 nodes');
+
+    await editor.open('empty_graph.json');
+    await page.getByText('Prompt', { exact: true }).click();
+    await page.locator('#agent_copies li').first().getByRole('button').click();
+    await expect.poll(() => getContent(page)).toBe(before);
+    await editor.expectCompiled();
+});
+
+test('the tab always says how to connect', async ({ editor, page }) => {
+    await page.addInitScript(() => Object.defineProperty(document, 'modelContext', { value: { registerTool: async () => {} } }));
+    await editor.open('empty_graph.json');
+    await page.getByText('Prompt', { exact: true }).click();
+    await expect(page.locator('#agent_state')).toContainText('has to be connected');
+    await expect(page.locator('#agent_help')).toContainText('Luna');
+    await run(page, 'get_graph');
+    await expect(page.locator('#agent_state')).toContainText('is using this editor');
 });

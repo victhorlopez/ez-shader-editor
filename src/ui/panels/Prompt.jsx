@@ -11,6 +11,15 @@ const examples = [
 
 const getRequest = (example) => `Make this material with the tools of the shader editor that is open: ${example}. Look at the preview and improve it until it looks right.`;
 
+const help = 'https://github.com/victhorlopez/ez-shader-editor#making-materials-with-an-agent';
+
+// A browser with WebMCP does not say if there is an agent, it is only known when it does something
+function getState({ connection, actions }) {
+    if (connection !== 'ready') return 'This browser can\'t give the editor to an agent. Open it in one that can:';
+    if (actions.length) return 'An agent is using this editor.';
+    return 'This browser is ready for an agent, but it has to be connected to this same browser. A chat in another app or in another tab can\'t see the editor.';
+}
+
 function CopyButton({ text, children }) {
     const [is_copied, setCopied] = useState(false);
     const copy = async () => {
@@ -51,21 +60,29 @@ export function Prompt({ agent, hidden }) {
     const address = window.location.origin + window.location.pathname;
     return <div id="Prompt" className={`scroll-thin h-full overflow-auto px-[14px] pb-[14px] font-row text-[11px] leading-[1.5] text-text ${hidden ? 'hidden' : ''}`}>
         <Title>Make a material with your AI</Title>
-        {agent.connection === 'ready'
-            ? <p id="agent_state" className="my-[6px]">This browser can give the editor to an agent. Ask it for a material, in its own chat.</p>
-            : <div id="agent_state">
-                <p className="my-[6px]">The ChatGPT that you already have can use this editor:</p>
-                <ol className="my-[6px] pl-[18px]">
-                    <li>Open the ChatGPT app of your computer</li>
-                    <li>Open this page in its browser</li>
-                    <li>Ask for a material in the chat</li>
-                </ol>
-                <div className="flex items-center gap-[6px]">
-                    <code className="min-w-0 flex-1 overflow-hidden rounded-[3px] bg-title px-[6px] py-[3px] text-ellipsis whitespace-nowrap">{address}</code>
-                    <CopyButton text={address}>Copy</CopyButton>
-                </div>
-                <p className="my-[6px]">It also works with other agents that support WebMCP.</p>
-            </div>}
+        <p id="agent_state" className="my-[6px]">{getState(agent)}</p>
+        <div id="agent_help">
+            <p className="my-[6px]">With ChatGPT:</p>
+            <ol className="my-[6px] pl-[18px]">
+                <li>Open the ChatGPT app of your computer. The web page of ChatGPT can't do it</li>
+                <li>Choose GPT-5.6 Sol or Terra. Luna can't use the tools of a page</li>
+                <li>Open this page in the browser of the app</li>
+                <li>Ask for a material in the chat that is next to it</li>
+            </ol>
+            <div className="flex items-center gap-[6px]">
+                <code className="min-w-0 flex-1 overflow-hidden rounded-[3px] bg-title px-[6px] py-[3px] text-ellipsis whitespace-nowrap">{address}</code>
+                <CopyButton text={address}>Copy</CopyButton>
+            </div>
+            <p className="my-[6px]">It also works with other agents that support WebMCP, like <a className="text-light! underline" href={help} target="_blank" rel="noreferrer">Claude Code</a>.</p>
+        </div>
+
+        {editor.copies.length > 0 && <>
+            <Title>Graphs that the agent replaced</Title>
+            <ul id="agent_copies" className="m-0 list-none p-0">{editor.copies.map(({ id, date, count }) => <li key={id} className="flex items-center justify-between gap-[8px] py-[3px]">
+                <span>{new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}, {count} nodes</span>
+                <button type="button" className="shrink-0 cursor-pointer rounded-[3px] px-[8px] py-[3px] text-[11px]" onClick={() => editor.restoreCopy(id)}>Restore</button>
+            </li>)}</ul>
+        </>}
 
         <Title>Ideas</Title>
         <ul className="m-0 list-none p-0">

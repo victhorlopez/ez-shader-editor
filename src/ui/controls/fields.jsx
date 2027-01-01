@@ -107,9 +107,10 @@ export function CheckField({ value, onChange }) {
         onClick={(event) => event.stopPropagation() /* the row is also a button */} />;
 }
 
-export function ChoiceField({ value, choices, onChange }) {
-    return <select className={`${field} mt-[5px] w-[99%]`} value={value} onChange={(event) => onChange(event.target.value)}>
-        {choices.map((choice) => <option key={choice}>{choice}</option>)}
+// The choices are texts, or {id, label} if what is seen is not the value
+export function ChoiceField({ id, value, choices, onChange }) {
+    return <select id={id} className={`${field} mt-[5px] w-[99%]`} value={value} onChange={(event) => onChange(event.target.value)}>
+        {choices.map((choice) => <option key={choice.id ?? choice} value={choice.id ?? choice}>{choice.label ?? choice}</option>)}
     </select>;
 }
 

@@ -9,7 +9,7 @@ Many thanks to my tutor, Javier Agenjo (https://github.com/jagenjo) who advised 
 
 Using the materials in three.js
 -----
-The Export button opens a window with the files for [three.js](https://threejs.org), to look at them, copy them or download them. If there are several they go in a `.zip`. The kind is the one of the "Export as" menu, and the preview uses the same code.
+The Export button opens a window with the files for [three.js](https://threejs.org), to look at them, copy them or download them. If there are several they go in a `.zip`. The kind is the one of "Export as", the arrow at the right of the button, and the preview uses the same code.
 
  * **Material** is only the material, to use it in your own scene. With `Images`, `textures.js` has their addresses: `createMaterial(await loadTextures(urls))`.
  * **Scene** is the whole preview, as a page that runs: three.js, the mesh, the lights, the camera as it is now, and the environment and the mouse controls if they are checked. It needs a local server, like `npx serve`. `npm project` makes it for Vite, without it three.js comes from a CDN.
@@ -18,7 +18,7 @@ The Export button opens a window with the files for [three.js](https://threejs.o
 
 The scene is written by each renderer, in `js/renderers`, with the same functions that make the meshes of the preview. `src/editor/export.js` adds the images and joins the files.
 
-**Node material** is a normal material of three.js, so it works with the lights, shadows, fog and environment of your scene. The Material menu chooses which one: Standard, Physical, Phong, Lambert, Toon or Basic. The Output node shows only the inputs that it uses. If something is connected to another one, it stays there dimmed.
+**Node material** is a normal material of three.js, so it works with the lights, shadows, fog and environment of your scene. The `material` property of the Output node chooses which one: Standard, Physical, Phong, Lambert, Toon or Basic. Node Details shows the properties of Output when no other node is selected. The Output node shows only the inputs that it uses. If something is connected to another one, it stays there dimmed.
 
     import * as THREE from 'three/webgpu';
     import { createMaterial, loadTextures } from './material.three.js';
@@ -41,11 +41,13 @@ An agent, like ChatGPT or Claude, can make a material in the graph that is open.
 
 It uses [WebMCP](https://developer.chrome.com/docs/ai/webmcp), with which a page gives tools to the agent of the browser:
 
- * ChatGPT: open the editor in the browser of its desktop app, and ask for a material.
+ * ChatGPT: open the editor in the browser of its desktop app, with GPT-5.6 Sol or Terra, and ask for a material. Luna can't use the tools of a page.
  * Claude Code: `claude mcp add chrome-devtools -- npx chrome-devtools-mcp@latest --categoryExperimentalWebmcp=true --chrome-arg=--enable-features=WebMCP`, and ask it to open the editor.
  * Chrome: it is an experiment. A published page needs a token of its origin trial, and for a local one there is `chrome://flags/#enable-webmcp-testing`.
 
-The agent can read what each node does, change the graph, the light and the material, and see the result: `look_at_preview` describes the preview, and `look_at_nodes` the value of any node, to find in which step something goes wrong. The answers are text, with numbers and a small map of each image. The images are in the Prompt tab, for the agents that can take a screenshot.
+The agent can read what each node does, change the graph, the light and the material, and see the result: `look_at_preview` describes the preview, and `look_at_nodes` the value of any node, to find in which step something goes wrong. The answers are text, with numbers and a small map of each image. The images are in the Prompt tab, for the agents that can take a screenshot. `look_at_preview` can also look from another side, closer or with another mesh, and the person does not notice it.
+
+`share_link` gives a link with the graph inside, and `save_graph` its file. When an agent opens another graph, the one that was there is kept in the browser, and the Prompt tab can restore it.
 
 Each call of `edit_graph` is one step for Undo. If one of its changes is not valid nothing is changed, and the error says why.
 

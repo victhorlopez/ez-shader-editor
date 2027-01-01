@@ -3,6 +3,7 @@ import { EZShaderLib, LiteGraph } from '../editor/libraries.js';
 import { loadGraph, loadList, paths } from '../editor/assets.js';
 import { getInputName, getRows, getSlotType, getTypes } from '../editor/catalog.js';
 import { readContent } from '../editor/format.js';
+import { getMembers, makeGroup, removeEmpty, removeGroup } from './groups.js';
 import { ToolError, checkNewName, getNodeName, getOutput, getOutputRef, needInput, needNode, parseInput, parseOutput } from './names.js';
 import { getSources } from './read.js';
 
@@ -129,11 +130,11 @@ function addNode(graph, { name, type }, pos) {
     node.size[0] = Math.max(node.size[0], node.computeSize()[0]);
 }
 
-const ACTIONS = ['add', 'set', 'connect', 'disconnect', 'remove', 'rename'];
+const ACTIONS = ['add', 'set', 'connect', 'disconnect', 'remove', 'rename', 'group', 'ungroup'];
 
 /**
  * All the changes, inside of Editor.edit. The order in which they are written is not important: first the nodes are removed, then
- * the new ones are added, then the properties, the links, and the new names.
+ * the new ones are added, then the properties, the links, the groups, and the new names. Returns if the nodes have to be placed again.
  */
 export function applyChanges(editor, changes, materials) {
     const { graph } = editor;
@@ -155,6 +156,7 @@ export function applyChanges(editor, changes, materials) {
         }
     }));
 
+    const members = getMembers(graph);
     each(['remove'], ({ node }) => {
         const removed = needNode(graph, node);
         if (removed === getOutput(graph)) throw new ToolError('Output can\'t be removed');
@@ -196,12 +198,17 @@ export function applyChanges(editor, changes, materials) {
         run(next.i, () => connect(graph, next.from, next.node, next.slot));
     }
 
+    each(['ungroup'], ({ name }) => removeGroup(graph, name));
+    const taken = new Map(); // the group of each node, of the ones of these changes
+    each(['group'], (change) => makeGroup(graph, { ...change, color: change.color === undefined ? undefined : readColor(change.color, 'color') }, taken));
+    removeEmpty(graph, members);
+
     each(['rename'], ({ node, name }) => {
         const renamed = needNode(graph, node);
         checkNewName(graph, name);
         renamed.setTitle(name);
     });
-    return count;
+    return count > 0 || taken.size > 0;
 }
 
 // ---- The scene
