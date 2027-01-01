@@ -42,6 +42,7 @@ export function App({ editor }) {
     const [layout, setLayout] = useState(layouts.initial);
     const [center_tab, setCenterTab] = useState('Graph');
     const [popup, setPopup] = useState(null);
+    const [is_finding, setFinding] = useState(false);
     const [width, height] = useWindowSize();
     const graph = useRef(null);
     const preview = useRef(null);
@@ -69,6 +70,14 @@ export function App({ editor }) {
         'ctrl+z': () => editor.history.undo(),
         'ctrl+shift+z': () => editor.history.redo(),
         'ctrl+y': () => editor.history.redo(),
+        // the code has the search of the browser
+        ...(center_tab === 'Graph' && !layout.full_screen && {
+            f: () => editor.zoomToFit(),
+            'ctrl+f': () => {
+                setFinding(true);
+                document.querySelector('#find input')?.select();
+            },
+        }),
     }, !!popup);
 
     const areas = layouts.measure(layout, width, height);
@@ -115,7 +124,7 @@ export function App({ editor }) {
         <Panel area={areas.center} active={center_tab} onSelect={setCenterTab} tabs={[{ id: 'Graph', title: 'Graph' }, { id: 'Code', title: 'Code' }]} className="p-[5px]">
             <Code hidden={center_tab !== 'Code'} />
             <div ref={graph} className={`h-full w-full ${center_tab === 'Graph' ? '' : 'hidden'}`} />
-            <GraphTools hidden={center_tab !== 'Graph'} />
+            <GraphTools hidden={center_tab !== 'Graph'} is_finding={is_finding} onFind={setFinding} />
             <div id="notices" className="absolute bottom-[12px] left-[12px] flex max-w-[calc(100%-24px)] flex-col items-start gap-[6px]">
                 {editor.saved_content && <Notice id="saved_graph" action={{ label: 'Restore', onClick: () => editor.restoreSaved() }} onClose={() => editor.forgetSaved()}>
                     The graph of your last visit is saved</Notice>}

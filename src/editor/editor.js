@@ -188,6 +188,34 @@ export class Editor {
         };
     }
 
+    // All the nodes, or the ones that are selected
+    zoomToFit() {
+        this.#graph_canvas.zoomToFit();
+    }
+
+    // Places all the nodes again
+    arrange() {
+        this.graph.arrange();
+        this.#graph_canvas.showArea(this.graph.getArea());
+        this.draw();
+        this.history.look();
+    }
+
+    // The nodes with a text in their title, their type or their global name, from left to right
+    findNodes(text) {
+        text = text.trim().toLowerCase();
+        if (!text) return [];
+        return this.graph._nodes.filter(({ title, type, properties }) =>
+            [title, type, properties.is_global && properties.global_name].some((value) => value && String(value).toLowerCase().includes(text)))
+            .sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]);
+    }
+
+    showNode(node) {
+        this.#graph_canvas.selectNodes([node]);
+        this.#graph_canvas.centerOnNode(node);
+        this.select(node);
+    }
+
     resizeGraph(width, height) {
         if (width > 0 && height > 0) this.#graph_canvas?.resize(width, height);
     }

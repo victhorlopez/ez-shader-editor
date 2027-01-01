@@ -271,6 +271,8 @@ ShaderNode.prototype.getTypesFromOutputSlot = function(output)
 ShaderNode.prototype.compareNodeTypes = function(origin_node, output, slot)
 {
     var input = this.inputs[slot];
+    if(origin_node.is_reroute && !origin_node.getOrigin()) // it has no value yet, and it will only take one that is accepted here
+        return true;
     if(output.type && output.type == input.type)
         return true;
     if(output.type == "Material" || input.type == "Material") // it is not a value
@@ -690,7 +692,7 @@ ShaderGraph.prototype.generateShader = function(target)
  */
 (function(){
 
-var MATERIAL = "materials/Material", MIX = "materials/MaterialMix", OUTPUT = "core/Output", UVS = "coordinates/TextureCoords";
+var MATERIAL = "materials/Material", MIX = "materials/MaterialMix", OUTPUT = "core/Output", REROUTE = "tools/Reroute", UVS = "coordinates/TextureCoords";
 var MAX_NODES = 5000; // a small file can have materials inside of materials that are millions of nodes
 
 function has(object, name)
@@ -718,6 +720,61 @@ function readLinks(data)
     return result;
 }
 
+/**
+ * A copy of a saved graph without its Reroute nodes: what was connected to them is connected to their origin
+ * @method bypassReroutes
+ * @param {Object} data
+ * @param {Function} isBypassed gets where the value comes from, [id, slot], to keep some of them [optional]
+ */
+ShaderGraph.bypassReroutes = function(data, isBypassed)
+{
+    var reroutes = {}, origins = {};
+    data.nodes.forEach(function(info){ if(info.type == REROUTE) reroutes[info.id] = true; });
+    if(!Object.keys(reroutes).length)
+        return data;
+    var links = readLinks(data);
+    links.forEach(function(link){ if(reroutes[link.to[0]]) origins[link.to[0]] = link.from; });
+
+    // null if there is nothing connected at the start, or it is a loop
+    function getOrigin(from)
+    {
+        var visited = {};
+        while(from && reroutes[from[0]]){
+            if(visited[from[0]])
+                return null;
+            visited[from[0]] = true;
+            from = origins[from[0]];
+        }
+        return from || null;
+    }
+
+    data = LiteGraph.cloneObject(data);
+    data.nodes = data.nodes.filter(function(info){
+        return !reroutes[info.id] || isBypassed && !isBypassed(getOrigin([info.id, 0]));
+    });
+    var nodes = {};
+    data.nodes.forEach(function(info){
+        nodes[info.id] = info;
+        (info.inputs || []).forEach(function(input){ input.link = null; });
+        (info.outputs || []).forEach(function(output){ output.links = []; });
+    });
+    data.links = [];
+    links.forEach(function(link){
+        var from = nodes[link.from[0]] ? link.from : getOrigin(link.from);
+        if(!from || !nodes[from[0]] || !nodes[link.to[0]])
+            return;
+        var id = data.links.length + 1;
+        var output = (nodes[from[0]].outputs || [])[from[1]];
+        if(!output)
+            return;
+        output.links.push(id);
+        nodes[link.to[0]].inputs[link.to[1]].link = id;
+        data.links.push([id, from[0], from[1], link.to[0], link.to[1], output.type]);
+    });
+    data.last_link_id = data.links.length;
+    return data;
+};
+
 //*********************************************************************************
 // What can be seen of a material from outside
 //*********************************************************************************
@@ -743,7 +800,7 @@ ShaderGraph.describeMaterial = function(data)
 {
     if(descriptions.has(data))
         return descriptions.get(data);
-    var graph = ShaderGraph.createTemporary(LiteGraph.cloneObject(data));
+    var graph = ShaderGraph.createTemporary(LiteGraph.cloneObject(ShaderGraph.bypassReroutes(data)));
     var output = graph.findNodesByType(OUTPUT)[0];
     var description = {channels: output ? output.getChannels() : {}, parameters: getParameters(graph)};
     descriptions.set(data, description);
@@ -827,7 +884,10 @@ function Expansion(graph, target, only)
 
     // The names of some variables are an id and the position of an input, like float_120. With ids that are longer than the
     // ones of the graph, and with the same length, they are never the same.
-    var last = graph._nodes.reduce(function(last, node){ return Math.max(last, Number(node.id) || 0); }, 0);
+    // The reroutes do not count, so the names are the same without them.
+    var last = graph._nodes.reduce(function(last, node){
+        return node.type == REROUTE && only === undefined ? last : Math.max(last, Number(node.id) || 0);
+    }, 0);
     this.next_id = Math.pow(10, String(last).length + 1);
 }
 
@@ -964,6 +1024,13 @@ Expansion.prototype.addGraph = function(data, inside)
 {
     var that = this;
     var ids = {}, infos = {}, incoming = {}, bundles = {};
+    var described = inside && ShaderGraph.describeMaterial(data);
+    if(inside || this.only === undefined)
+        data = ShaderGraph.bypassReroutes(data);
+    else // the other ones are still useful for the person
+        data = ShaderGraph.bypassReroutes(data, function(from){
+            return !!from && data.nodes.some(function(info){ return info.id == from[0] && from[1] == 0 && (info.type == MATERIAL || info.type == MIX); });
+        });
     var links = readLinks(data);
     links.forEach(function(link){ (incoming[link.to[0]] = incoming[link.to[0]] || {})[link.to[1]] = link; });
     data.nodes.forEach(function(info){ infos[info.id] = info; });
@@ -1074,7 +1141,7 @@ Expansion.prototype.addGraph = function(data, inside)
     });
 
     if(inside)
-        ShaderGraph.describeMaterial(data).parameters.forEach(function(parameter){
+        described.parameters.forEach(function(parameter){
             var found = added.filter(function(item){ return item.info.id == parameter.node; })[0];
             if(!found)
                 return;
@@ -1112,7 +1179,7 @@ Expansion.prototype.addGraph = function(data, inside)
 
     // channels
     var output = data.nodes.filter(function(info){ return info.type == OUTPUT; })[0];
-    var described = ShaderGraph.describeMaterial(data).channels;
+    described = described.channels;
     var channels = {};
     (output && output.inputs || []).forEach(function(input, slot){
         var link = getLink(output.id, slot);
@@ -1215,7 +1282,7 @@ ShaderGraph.createTemporary = function(data)
  */
 ShaderGraph.prototype.expandMaterials = function(target)
 {
-    if(!this._nodes.some(function(node){ return node.type == MATERIAL || node.type == MIX; }))
+    if(!this._nodes.some(function(node){ return node.type == MATERIAL || node.type == MIX || node.type == REROUTE; }))
         return null;
     var expansion = new Expansion(this, target);
     var graph = ShaderGraph.createTemporary(expansion.run());
@@ -1358,6 +1425,221 @@ ShaderGraph.prototype.getUsedMaterials = function()
             materials[node.properties.material] = that.materials[node.properties.material];
     });
     return materials;
+};
+
+})();
+
+/**
+ * Places the nodes by themselves, in columns that end in Output. The nodes of a group stay in it: first each group is placed
+ * inside, and then it is as if it was only one node.
+ */
+(function(){
+
+var COLUMN_GAP = 60;
+var ROW_GAP = 30;
+var GROUP_MARGIN = 20;
+
+function getTitleHeight(group)
+{
+    return Math.round((group.font_size || LiteGraph.DEFAULT_GROUP_FONT_SIZE || 24) * 1.4);
+}
+
+function isInside(box, group)
+{
+    var x = box.x + box.width / 2, y = box.y + box.height / 2;
+    var bounding = group._bounding;
+    return x >= bounding[0] && y >= bounding[1] && x <= bounding[0] + bounding[2] && y <= bounding[1] + bounding[3];
+}
+
+function getArea(box)
+{
+    return box.width * box.height;
+}
+
+// {x, y, width, height} with the title
+function getNodeBox(node)
+{
+    var bounding = node.getBounding(new Float32Array(4));
+    return {x: bounding[0], y: bounding[1], width: bounding[2], height: bounding[3], node: node, children: []};
+}
+
+// The smallest group that has something inside
+function findParent(box, groups)
+{
+    return groups.filter(function(group){ return group !== box && getArea(group) > getArea(box) && isInside(box, group.group); })
+        .sort(function(a, b){ return getArea(a) - getArea(b); })[0] || null;
+}
+
+function move(box, x, y)
+{
+    box.x += x;
+    box.y += y;
+    if(box.node){
+        box.node.pos[0] += x;
+        box.node.pos[1] += y;
+    }
+    box.children.forEach(function(child){ move(child, x, y); });
+}
+
+// How many columns there are from each box to the end of the links. The links that make a loop are ignored
+function getDepths(boxes, targets)
+{
+    var depths = new Map();
+    var open = new Set();
+    function visit(box)
+    {
+        if(depths.has(box))
+            return depths.get(box);
+        open.add(box);
+        var depth = 0;
+        targets.get(box).forEach(function(target){
+            if(!open.has(target.box))
+                depth = Math.max(depth, visit(target.box) + 1);
+        });
+        open.delete(box);
+        depths.set(box, depth);
+        return depth;
+    }
+    boxes.forEach(visit);
+    return depths;
+}
+
+// Places the boxes of a group, or the ones that are not in any, from `left` and `top`. Returns their size
+function place(boxes, links, left, top)
+{
+    var targets = new Map(boxes.map(function(box){ return [box, []]; }));
+    links.forEach(function(link){
+        // the ones of the same group are inside of one of the boxes
+        var from = link.from.find(function(box){ return targets.has(box); });
+        var to = link.to.find(function(box){ return targets.has(box); });
+        if(from && to && from !== to)
+            targets.get(from).push({box: to, offset: link.y - to.y});
+    });
+    var depths = getDepths(boxes, targets);
+    var columns = [];
+    boxes.forEach(function(box){
+        var depth = depths.get(box);
+        (columns[depth] = columns[depth] || []).push(box);
+    });
+
+    var right = 0;
+    columns.forEach(function(column, depth){
+        var wanted = new Map(column.map(function(box){
+            var ends = targets.get(box).filter(function(target){ return depths.get(target.box) < depth; });
+            var sum = ends.reduce(function(sum, target){ return sum + target.box.y + target.offset; }, 0);
+            return [box, ends.length ? sum / ends.length - Math.min(box.height / 2, 40) : depth ? 0 : box.y];
+        }));
+        column.sort(function(a, b){ return wanted.get(a) - wanted.get(b) || a.y - b.y; });
+        var width = column.reduce(function(width, box){ return Math.max(width, box.width); }, 0);
+        var bottom = -Infinity, moved = 0;
+        var tops = column.map(function(box){
+            var y = Math.max(wanted.get(box), bottom);
+            moved += y - wanted.get(box);
+            bottom = y + box.height + ROW_GAP;
+            return y;
+        });
+        // what was pushed down is shared with the ones above
+        column.forEach(function(box, i){ move(box, right - width - box.x, tops[i] - moved / column.length - box.y); });
+        right -= width + COLUMN_GAP;
+    });
+
+    var box = getUnion(boxes);
+    boxes.forEach(function(child){ move(child, Math.round(left - box.x), Math.round(top - box.y)); });
+    return [box.width, box.height];
+}
+
+function getUnion(boxes)
+{
+    var x = Infinity, y = Infinity, right = -Infinity, bottom = -Infinity;
+    boxes.forEach(function(box){
+        x = Math.min(x, box.x);
+        y = Math.min(y, box.y);
+        right = Math.max(right, box.x + box.width);
+        bottom = Math.max(bottom, box.y + box.height);
+    });
+    return {x: x, y: y, width: right - x, height: bottom - y};
+}
+
+/**
+ * Places all the nodes again, from where the graph starts now
+ * @method arrange
+ */
+ShaderGraph.prototype.arrange = function()
+{
+    if(!this._nodes.length)
+        return;
+    this.beforeChange();
+    this._nodes.forEach(function(node){ // as when they are drawn
+        if(node.updateInputs)
+            node.updateInputs();
+        if(node.updatePreviewSize)
+            node.updatePreviewSize();
+    });
+    var groups = this._groups.map(function(group){
+        var b = group._bounding;
+        return {x: b[0], y: b[1], width: b[2], height: b[3], group: group, children: []};
+    });
+    var boxes = this._nodes.map(getNodeBox);
+    var all = boxes.concat(groups);
+    var start = getUnion(all);
+    var roots = [];
+    all.forEach(function(box){
+        box.parent = findParent(box, groups);
+        (box.parent ? box.parent.children : roots).push(box);
+    });
+
+    // a node, and the groups where it is
+    var chains = {};
+    boxes.forEach(function(box){
+        var chain = chains[box.node.id] = [];
+        for(var b = box; b; b = b.parent)
+            chain.push(b);
+    });
+    var links = [];
+    for(var id in this.links){
+        var link = this.links[id];
+        var target = link && this.getNodeById(link.target_id);
+        if(target && chains[link.origin_id])
+            links.push({from: chains[link.origin_id], to: chains[target.id], target: target, slot: link.target_slot});
+    }
+    function updateLinks()
+    {
+        links.forEach(function(link){ link.y = link.target.getConnectionPos(true, link.slot)[1]; });
+    }
+
+    (function placeChildren(children){
+        children.forEach(function(box){
+            if(!box.group || !box.children.length)
+                return;
+            placeChildren(box.children);
+            updateLinks();
+            var title = getTitleHeight(box.group);
+            var size = place(box.children, links, box.x + GROUP_MARGIN, box.y + title);
+            box.width = size[0] + 2 * GROUP_MARGIN;
+            box.height = size[1] + title + GROUP_MARGIN;
+        });
+    })(roots);
+    updateLinks();
+    place(roots, links, Math.round(start.x), Math.round(start.y));
+    groups.forEach(function(box){ box.group._bounding.set([box.x, box.y, box.width, box.height]); });
+
+    this.afterChange();
+    this.setDirtyCanvas(true, true);
+};
+
+// Where everything is, or only some nodes: [x, y, width, height]. null if there is nothing
+ShaderGraph.prototype.getArea = function(nodes)
+{
+    var boxes = (nodes || this._nodes).map(getNodeBox);
+    if(!nodes)
+        this._groups.forEach(function(group){
+            var b = group._bounding;
+            boxes.push({x: b[0], y: b[1], width: b[2], height: b[3]});
+        });
+    if(!boxes.length)
+        return null;
+    var box = getUnion(boxes);
+    return [box.x, box.y, box.width, box.height];
 };
 
 })();
@@ -1575,6 +1857,92 @@ ShaderGraphCanvas.onMenuNodeTitle = function(value, options, e, menu, node)
     LGraphCanvas.active_canvas.prompt("Title", node.title, function(title){ node.setTitle(title); }, e);
 };
 
+// The menu of the point in the middle of a link, with one more option than upstream
+ShaderGraphCanvas.prototype.showLinkMenu = function(link, e)
+{
+    var that = this;
+    var pos = [e.canvasX, e.canvasY];
+    var original = LiteGraph.ContextMenu;
+    LiteGraph.ContextMenu = function(values, options){
+        var callback = options.callback;
+        options.callback = function(value){
+            if(value == "Add Reroute")
+                that.addReroute(link, pos);
+            else
+                return callback.apply(this, arguments);
+        };
+        return new original(["Add Reroute"].concat(values), options);
+    };
+    try {
+        return LGraphCanvas.prototype.showLinkMenu.call(this, link, e);
+    } finally {
+        LiteGraph.ContextMenu = original;
+    }
+};
+
+/**
+ * Puts a Reroute node in the middle of a link
+ * @method addReroute
+ * @param {LLink} link
+ * @param {Array} pos the center of the new node
+ */
+ShaderGraphCanvas.prototype.addReroute = function(link, pos)
+{
+    var graph = this.graph;
+    var origin = graph.getNodeById(link.origin_id), target = graph.getNodeById(link.target_id);
+    if(!origin || !target || target.inputs[link.target_slot].link != link.id) // older files have links that were removed
+        return null;
+    var origin_slot = link.origin_slot, target_slot = link.target_slot;
+    graph.beforeChange();
+    var node = LiteGraph.createNode("tools/Reroute");
+    node.pos = [Math.round(pos[0] - node.size[0] / 2), Math.round(pos[1] - node.size[1] / 2)];
+    graph.removing = true; // the shader is not written until both links are there
+    try {
+        graph.add(node);
+        origin.connect(origin_slot, node, 0);
+        node.updateTypes();
+        node.connect(0, target, target_slot);
+    } finally {
+        graph.removing = false;
+    }
+    graph.updateExecutionOrder();
+    graph.afterChange();
+    return node;
+};
+
+//*********************************************************************************
+// What is seen
+//*********************************************************************************
+
+// Moves and scales the view to see an area of the graph, [x, y, width, height], with a margin. It is never bigger than max_scale
+ShaderGraphCanvas.prototype.showArea = function(area, max_scale)
+{
+    var width = this.canvas.clientWidth, height = this.canvas.clientHeight;
+    if(!area || !width || !height)
+        return;
+    var margin = 40;
+    var scale = Math.min((width - 2 * margin) / area[2], (height - 2 * margin) / area[3], max_scale || 1);
+    this.ds.scale = Math.max(scale, this.ds.min_scale);
+    this.ds.offset[0] = width / 2 / this.ds.scale - area[0] - area[2] / 2;
+    this.ds.offset[1] = height / 2 / this.ds.scale - area[1] - area[3] / 2;
+    this.setDirty(true, true);
+};
+
+// The selected nodes, or everything without them
+ShaderGraphCanvas.prototype.zoomToFit = function()
+{
+    var that = this;
+    var selected = Object.keys(this.selected_nodes || {}).map(function(id){ return that.selected_nodes[id]; });
+    this.showArea(this.graph.getArea(selected.length ? selected : null));
+};
+
+// Goes to a node, without changing the scale if it can be read
+ShaderGraphCanvas.prototype.centerOnNode = function(node)
+{
+    var scale = Math.min(Math.max(this.ds.scale, 0.7), 1.5);
+    this.showArea(this.graph.getArea([node]), scale);
+};
+
 // The properties are edited in the panel of the page, that also updates the shader
 ShaderGraphCanvas.prototype.onShowNodePanel = function(node)
 {
@@ -1614,7 +1982,7 @@ var WITHOUT_PREVIEW = {};
 ["core/Output", "constants/Color", "constants/Number", "constants/FrameTime", "constants/Time", "constants/InstanceID",
     "constants/ConstVec2", "constants/ConstVec3", "constants/ConstVec4", "coordinates/InstanceGrid",
     "coordinates/Depth", "texture/TextureSample", "texture/TextureSampleCube", "materials/Material", "materials/MaterialMix",
-    "materials/Convert", "materials/MeshNormal"].forEach(function(type){ WITHOUT_PREVIEW[type] = true; });
+    "materials/Convert", "materials/MeshNormal", "tools/Reroute"].forEach(function(type){ WITHOUT_PREVIEW[type] = true; });
 
 var SPACE = 130; // that the image adds to the height of the node
 var MARGIN = 6;
@@ -2889,7 +3257,7 @@ function LGraphVertexPosWS()
 }
 
 LGraphVertexPosWS.title = "VertexPositionWS";
-LGraphVertexPosWS.desc = "Vertex position in WS";
+LGraphVertexPosWS.desc = "Position in the world";
 
 LGraphVertexPosWS.prototype.onExecute = function()
 {
@@ -3259,7 +3627,7 @@ function LGraphCompsToVec()
 }
 
 LGraphCompsToVec.title = "CompsToVec";
-LGraphCompsToVec.desc = "Components To Vector";
+LGraphCompsToVec.desc = "Joins numbers in a vector";
 
 
 LGraphCompsToVec.prototype.onExecute = function()
@@ -3366,7 +3734,7 @@ function LGraphTexture()
 }
 
 LGraphTexture.title = "TextureSample";
-LGraphTexture.desc = "textureSample";
+LGraphTexture.desc = "Reads the color of an image";
 LGraphTexture.widgets_info = {"name": { widget:"texture"} };
 
 LGraphTexture.image_preview_size = 256;
@@ -3563,7 +3931,7 @@ function LGraphCubemap()
 }
 
 LGraphCubemap.title = "TextureSampleCube";
-LGraphCubemap.desc = "textureSampleCube";
+LGraphCubemap.desc = "Reads the color of a cubemap in a direction";
 
 LGraphCubemap.prototype.is_cube = true;
 LGraphCubemap.prototype.onDropFile = LGraphTexture.prototype.onDropFile;
@@ -3615,7 +3983,7 @@ function LGraphVecToComps()
 }
 
 LGraphVecToComps.title = "VecToComps";
-LGraphVecToComps.desc = "Vector To Components";
+LGraphVecToComps.desc = "Divides a vector in its numbers";
 
 
 LGraphVecToComps.prototype.onExecute = function()
@@ -3674,7 +4042,7 @@ function LGraphVecToVec()
 }
 
 LGraphVecToVec.title = "VecToVec";
-LGraphVecToVec.desc = "VectorX To VectorY";
+LGraphVecToVec.desc = "Changes the size of a vector";
 
 
 LGraphVecToVec.prototype.onExecute = function()
@@ -3772,7 +4140,7 @@ LGraphAbs.prototype = Object.create(LGraph1ParamNode);
 LGraphAbs.prototype.constructor = LGraphAbs;
 
 LGraphAbs.title = "Abs";
-LGraphAbs.desc = "Abs of input";
+LGraphAbs.desc = "The value without its sign";
 
 
 LiteGraph.extendClass(LGraphAbs,LGraph1ParamNode);
@@ -3794,7 +4162,7 @@ LGraphCos.prototype = Object.create(LGraph1ParamNode); // we inherit from Entity
 LGraphCos.prototype.constructor = LGraphCos;
 
 LGraphCos.title = "Cos";
-LGraphCos.desc = "cosine of input";
+LGraphCos.desc = "Cosine, in radians";
 
 
 LiteGraph.extendClass(LGraphCos,LGraph1ParamNode);
@@ -3817,7 +4185,7 @@ LGraphExp.prototype = Object.create(LGraph1ParamNode); // we inherit from Entity
 LGraphExp.prototype.constructor = LGraphExp;
 
 LGraphExp.title = "Exp2";
-LGraphExp.desc = "Exp of input";
+LGraphExp.desc = "2 raised to the value";
 
 
 LiteGraph.extendClass(LGraphExp,LGraph1ParamNode);
@@ -3838,7 +4206,7 @@ LGraphFrac.prototype = Object.create(LGraph1ParamNode); // we inherit from Entit
 LGraphFrac.prototype.constructor = LGraphFrac;
 
 LGraphFrac.title = "Fract";
-LGraphFrac.desc = "fract of input";
+LGraphFrac.desc = "Only the decimals";
 
 
 LiteGraph.extendClass(LGraphFrac,LGraph1ParamNode);
@@ -3861,7 +4229,7 @@ LGraphNormnalize.prototype = Object.create(LGraph1ParamNode); // we inherit from
 LGraphNormnalize.prototype.constructor = LGraphNormnalize;
 
 LGraphNormnalize.title = "Normalize";
-LGraphNormnalize.desc = "normalize of input";
+LGraphNormnalize.desc = "The same direction with length 1";
 
 
 LiteGraph.extendClass(LGraphNormnalize,LGraph1ParamNode);
@@ -3884,7 +4252,7 @@ LGraphSin.prototype = Object.create(LGraph1ParamNode); // we inherit from Entity
 LGraphSin.prototype.constructor = LGraphSin;
 
 LGraphSin.title = "Sin";
-LGraphSin.desc = "sine of input";
+LGraphSin.desc = "Sine, in radians";
 
 
 LiteGraph.extendClass(LGraphSin,LGraph1ParamNode);
@@ -3987,7 +4355,7 @@ LGraphAddOp.prototype = Object.create(LGraphOperation);
 LGraphAddOp.prototype.constructor = LGraphAddOp;
 
 LGraphAddOp.title = "Add";
-LGraphAddOp.desc = "Add the inputs";
+LGraphAddOp.desc = "A plus B";
 
 
 
@@ -4020,7 +4388,7 @@ LGraphClamp.prototype = Object.create(LGraph3ParamNode); // we inherit from Enti
 LGraphClamp.prototype.constructor = LGraphClamp;
 
 LGraphClamp.title = "Clamp";
-LGraphClamp.desc = "Clamp of input";
+LGraphClamp.desc = "Keeps the value between a minimum and a maximum";
 
 
 
@@ -4089,7 +4457,7 @@ function LGraphDivOp()
 
 
 LGraphDivOp.title = "Div";
-LGraphDivOp.desc = "div the inputs";
+LGraphDivOp.desc = "A divided by B";
 
 
 //LGraphMulDiv.prototype = Object.create(LGraphOperation); // we inherit from Entity
@@ -4110,7 +4478,7 @@ function LGraphDot()
 
 
 LGraphDot.title = "Dot";
-LGraphDot.desc = "Dot product the inputs";
+LGraphDot.desc = "Dot product: how much two vectors look the same way";
 
 
 // glsl needs both to have the same type
@@ -4131,7 +4499,7 @@ function LGraphFresnel()
 }
 
 LGraphFresnel.title = "Fresnel";
-LGraphFresnel.desc = "Fresnel the input";
+LGraphFresnel.desc = "How much the surface is seen from its side: 0 in front and 1 at the edges";
 
 
 LGraphFresnel.prototype.onExecute = function()
@@ -4200,7 +4568,7 @@ function LGraphIf()
 }
 
 LGraphIf.title = "If";
-LGraphIf.desc = "if between A and B";
+LGraphIf.desc = "Chooses a value comparing A and B";
 
 
 LGraphIf.prototype.onExecute = function()
@@ -4318,7 +4686,7 @@ LGraphMix.prototype = Object.create(LGraph3ParamNode); // we inherit from Entity
 LGraphMix.prototype.constructor = LGraphMix;
 
 LGraphMix.title = "Mix";
-LGraphMix.desc = "mix of input";
+LGraphMix.desc = "Goes from A to B with alpha, from 0 to 1";
 
 LGraphMix.prototype.infereTypes = function( output_slot, target_slot, node) {
     var out_types = node.getTypesFromOutputSlot(output_slot);
@@ -4372,7 +4740,7 @@ function LGraphMulOp()
 
 
 LGraphMulOp.title = "Mul";
-LGraphMulOp.desc = "Mul the inputs";
+LGraphMulOp.desc = "A multiplied by B";
 
 
 //LGraphMulOp.prototype = Object.create(LGraphOperation); // we inherit from Entity
@@ -4397,7 +4765,7 @@ function LGraphPanner()
 }
 
 LGraphPanner.title = "Panner";
-LGraphPanner.desc = "Moves the input";
+LGraphPanner.desc = "Moves the texture coordinates with time";
 
 LGraphPanner.prototype.uv_input = 0;
 
@@ -4465,7 +4833,7 @@ function LGraphPow()
 
 
 LGraphPow.title = "Pow";
-LGraphPow.desc = "Power of the input";
+LGraphPow.desc = "A raised to the power of B";
 
 
 LGraphPow.prototype.onDrawBackground = function(ctx)
@@ -4497,7 +4865,7 @@ function LGraphReflect()
 }
 
 LGraphReflect.title = "Reflect";
-LGraphReflect.desc = "To reflect a vector3";
+LGraphReflect.desc = "Reflects a vector on a surface with a normal";
 
 
 LGraphReflect.prototype.onExecute = function()
@@ -4559,7 +4927,7 @@ LGraphSmooth.prototype = Object.create(LGraph3ParamNode); // we inherit from Ent
 LGraphSmooth.prototype.constructor = LGraphSmooth;
 
 LGraphSmooth.title = "SmoothStep";
-LGraphSmooth.desc = "smoothstep of input";
+LGraphSmooth.desc = "From 0 to 1 between two limits, with soft ends";
 
 LGraphSmooth.prototype.infereTypes = function( output_slot, target_slot, node) {
     var out_types = node.getTypesFromOutputSlot(output_slot);
@@ -4644,7 +5012,7 @@ LGraphSubOp.prototype = Object.create(LGraphOperation);
 LGraphSubOp.prototype.constructor = LGraphSubOp;
 
 LGraphSubOp.title = "Sub";
-LGraphSubOp.desc = "Substraction of the inputs";
+LGraphSubOp.desc = "A minus B";
 
 
 
@@ -5343,3 +5711,107 @@ LGraphMaterialMix.prototype.onDrawBackground = function()
 };
 
 LiteGraph.registerShaderNodeType("materials/"+LGraphMaterialMix.title, LGraphMaterialMix);
+
+/**
+ * A point of a link, to take it around other nodes or to divide it near where it is used. It accepts any type, also materials.
+ * It is not in the shader: what it is connected to is used instead, see ShaderGraph.bypassReroutes.
+ */
+function LGraphReroute()
+{
+    this.addShaderInput("", "", {});
+    this.addShaderOutput("", "", {});
+    this.size = this.computeSize();
+}
+
+LGraphReroute.title = "Reroute";
+LGraphReroute.desc = "A point of a link, to keep the graph tidy. It gives the same that it gets, and it is not in the shader";
+LGraphReroute.title_mode = LiteGraph.NO_TITLE;
+LGraphReroute.resizable = false;
+LGraphReroute.collapsable = false;
+
+LGraphReroute.prototype.computeSize = function()
+{
+    return [46, LiteGraph.NODE_SLOT_HEIGHT + 1];
+};
+
+LGraphReroute.prototype.getConnectionPos = function(is_input, slot, out)
+{
+    out = LGraphNode.prototype.getConnectionPos.call(this, is_input, slot, out);
+    out[1] = this.pos[1] + this.size[1] * 0.5;
+    return out;
+};
+
+// Where the value comes from, through other reroutes: {node, slot}. null if there is nothing
+LGraphReroute.prototype.getOrigin = function()
+{
+    var node = this;
+    var visited = {};
+    while(node && node.is_reroute){
+        var link = !visited[node.id] && node.graph && node.graph.links[node.inputs[0].link];
+        if(!link)
+            return null;
+        visited[node.id] = true;
+        node = node.graph.getNodeById(link.origin_id);
+        if(node && !node.is_reroute)
+            return node.outputs && node.outputs[link.origin_slot] ? {node: node, slot: link.origin_slot} : null;
+    }
+    return null;
+};
+
+LGraphReroute.prototype.is_reroute = true;
+
+// The types are the ones of the origin
+LGraphReroute.prototype.updateTypes = function()
+{
+    var origin = this.getOrigin();
+    var output = origin && origin.node.outputs[origin.slot];
+    var types = output && origin.node.is_shader_node ? origin.node.getTypesFromOutputSlot(output) : null;
+    this.outputs[0].type = this.inputs[0].type = output ? output.type : "";
+    this.outputs[0].types = Object.assign({}, types);
+};
+
+LGraphReroute.prototype.compareNodeTypes = function(origin_node, output, slot)
+{
+    return !!origin_node.is_shader_node;
+};
+
+// It can be connected to anything that the next nodes accept
+LGraphReroute.prototype.acceptsConnection = function(origin_node, output, slot)
+{
+    var source = origin_node.is_reroute ? origin_node.getOrigin() : {node: origin_node, slot: origin_node.outputs.indexOf(output)};
+    if(!origin_node.is_shader_node)
+        return false;
+    if(!source || !this.graph) // there is no value yet
+        return true;
+    var visited = {};
+    return (function accept(reroute){
+        if(visited[reroute.id])
+            return true;
+        visited[reroute.id] = true;
+        return (reroute.outputs[0].links || []).every(function(id){
+            var link = reroute.graph.links[id];
+            var target = link && reroute.graph.getNodeById(link.target_id);
+            if(!target || !target.is_shader_node)
+                return true;
+            return target.is_reroute ? accept(target) : target.acceptsConnection(source.node, source.node.outputs[source.slot], link.target_slot);
+        });
+    })(this);
+};
+
+LGraphReroute.prototype.getChannels = function()
+{
+    var origin = this.getOrigin();
+    return origin && origin.node.getChannels ? origin.node.getChannels() : {};
+};
+
+LGraphReroute.prototype.onDrawForeground = function(ctx)
+{
+    ctx.strokeStyle = LiteGraph.LINK_COLOR;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(12, this.size[1] / 2);
+    ctx.lineTo(this.size[0] - 12, this.size[1] / 2);
+    ctx.stroke();
+};
+
+LiteGraph.registerShaderNodeType("tools/"+LGraphReroute.title, LGraphReroute);

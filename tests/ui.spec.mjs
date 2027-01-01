@@ -313,7 +313,7 @@ test('Clean Up can be refused', async ({ editor, page }) => {
     await page.waitForTimeout(600);
     await page.mouse.click(50, 650); // outside, it has to be answered
     await expect(page.getByText('Are you sure you want to delete the graph?')).toBeVisible();
-    await page.getByRole('button', { name: 'No' }).click();
+    await page.getByRole('button', { name: 'No', exact: true }).click();
     await expect(page.locator('#w2ui-popup')).toHaveCount(0);
     expect(await editor.nodeTypes()).toHaveLength(5);
 });

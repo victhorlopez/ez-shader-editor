@@ -69,6 +69,16 @@ A number connected to `vertex offset` moves each vertex along its normal. A vec3
 
 To draw many copies of the mesh, write how many in the `instances` property of the Output node. They are all in the same place until the graph moves them with `InstanceID`, that is the number of each one: see `Instancing_grid` and `Grass`. The exported file says how to make the `InstancedMesh`. It does not work in WebGL 1, where `InstanceID` is always 0.
 
+Big graphs
+-----
+The buttons over the graph, and their keys:
+
+ * See everything, or only the selected nodes (F).
+ * Reorganize: places the nodes in columns, that end in Output. The ones of a group stay in it. `src/litegraph/graph_layout.js` of ez-node-shaderlib has how.
+ * Find a node by its title, its type or its global name (Ctrl+F). Enter goes to the next one.
+
+`Reroute`, in `tools`, is a point of a link, to take it around other nodes. Click the point in the middle of a link and choose "Add Reroute". It is for any type, also materials, and the shader is the same without it.
+
 Undo, and the graphs that are saved
 -----
 Ctrl+Z undoes and Ctrl+Shift+Z (or Ctrl+Y) does it again, up to 100 steps, also the properties, the light and opening another graph. `src/editor/history.js` looks at the whole graph after anything that could change it, so new features do not have to do anything for this.

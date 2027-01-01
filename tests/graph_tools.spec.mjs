@@ -1,0 +1,235 @@
+// What helps with big graphs: Reroute, the layout, the view, and finding nodes.
+import fs from 'node:fs';
+import { test, expect } from './editor.mjs';
+
+const listed = fs.readFileSync(new URL('../graphs/list.txt', import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean).map((name) => `${name.toLowerCase()}.json`);
+
+const settle = (page) => page.waitForTimeout(250);
+const code = (page) => page.evaluate(() => {
+    const shader = testGraph.generateShader(testGraph.shader_target);
+    return shader.material_code || shader.vertex_code + shader.fragment_code;
+});
+
+// Divides all the links with a Reroute, or with two in a row
+function divideLinks(page, times = 1) {
+    return page.evaluate((times) => {
+        const canvas = testGraph.list_of_graphcanvas[0];
+        for (const id of Object.keys(testGraph.links)) {
+            let link = testGraph.links[id];
+            for (let i = 0; i < times; ++i) {
+                const node = link && canvas.addReroute(link, [100, 100 + i * 50]);
+                if (!node) break; // older files have links that were removed
+                link = testGraph.links[node.outputs[0].links[0]];
+            }
+        }
+        vik.app.compile(true, true);
+        return testGraph.findNodesByType('tools/Reroute').length;
+    }, times);
+}
+
+test('the shader is the same with a Reroute in every link', async ({ editor, page }) => {
+    test.setTimeout(90000);
+    await editor.open('empty_graph.json');
+    for (const graph of listed) {
+        await page.evaluate((graph) => vik.app.openGraph(graph), graph);
+        const before = await code(page);
+        const links = await page.evaluate(() => testGraph._nodes.flatMap(({ inputs }) => inputs || []).filter(({ link }) => link != null && testGraph.links[link]).length);
+        const red = () => page.evaluate(() => Object.values(testGraph.links).filter(({ color }) => color).length);
+        const red_before = await red(); // the links that were removed
+        expect(await divideLinks(page), graph).toBe(links);
+        expect(await code(page), graph).toBe(before);
+        expect(await red(), `${graph} has red links`).toBe(red_before);
+    }
+});
+
+test('reroutes in a row are saved, and can be inside of a material', async ({ editor, page }) => {
+    await editor.open('lava_rock.json');
+    const before = await code(page);
+    await divideLinks(page, 2);
+    expect(await code(page)).toBe(before);
+    const saved = await page.evaluate(() => JSON.parse(JSON.stringify(vik.app.getContent())));
+    await page.evaluate((saved) => vik.app.setContent(saved), saved);
+    expect(await code(page)).toBe(before);
+    await editor.expectCompiled();
+
+    // the same graph as a material of another one, with its reroutes and without them
+    const asMaterial = (data) => page.evaluate((data) => {
+        testGraph.clear();
+        const output = LiteGraph.createNode('core/Output');
+        testGraph.add(output);
+        const node = LiteGraph.createNode('materials/Material');
+        testGraph.add(node);
+        node.setMaterial(testGraph.addMaterial('rock', data));
+        node.connect(0, output, output.findInputSlot('material'));
+        vik.app.compile(true, true);
+    }, data);
+    await asMaterial(saved);
+    const channels = await page.evaluate(() => testGraph.findNodesByType('materials/Material')[0].outputs.map(({ name, type }) => `${name}:${type}`));
+    await editor.expectCompiled();
+    expect(channels.length).toBeGreaterThan(2);
+    await page.evaluate(() => testGraph.turnIntoNodes(testGraph.findNodesByType('materials/Material')[0]));
+    await editor.expectCompiled();
+});
+
+test('Turn into nodes keeps the reroutes of the values', async ({ editor, page }) => {
+    await editor.open('lava_rock.json');
+    await divideLinks(page);
+    const before = await page.evaluate(() => testGraph.findNodesByType('tools/Reroute').length);
+    await page.evaluate(() => testGraph.turnIntoNodes(testGraph.findNodesByType('materials/Material')[0]));
+    await editor.expectCompiled();
+    const after = await page.evaluate(() => testGraph.findNodesByType('tools/Reroute').length);
+    expect(after).toBeGreaterThan(0);
+    expect(after).toBeLessThan(before);
+});
+
+test('a Reroute has the type of its origin', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const result = await page.evaluate(() => {
+        const add = (type) => {
+            const node = LiteGraph.createNode(type);
+            testGraph.add(node);
+            return node;
+        };
+        const output = testGraph.findNodesByType('core/Output')[0];
+        const [first, second, number, vector, color] = ['tools/Reroute', 'tools/Reroute', 'constants/Number', 'constants/ConstVec3', 'constants/Color'].map(add);
+        const link = (from, to, slot = 0) => {
+            from.connect(0, to, slot);
+            return to.inputs[slot].link != null;
+        };
+        const steps = [];
+        steps.push(link(first, second)); // without a value yet
+        steps.push(link(second, output, 5)); // alpha is a number
+        steps.push(link(vector, first)); // and this is not
+        steps.push(link(number, first));
+        steps.push(second.outputs[0].type);
+        steps.push(link(second, output, 0)); // albedo is a color
+        output.disconnectInput(5);
+        steps.push(link(color, first));
+        steps.push(link(second, output, 0));
+        steps.push(second.outputs[0].type);
+        steps.push(link(second, first)); // a loop
+        vik.app.compile(true, true);
+        testGraph.list_of_graphcanvas[0].draw(true, true);
+        return steps;
+    });
+    expect(result.slice(0, 9)).toEqual([true, true, false, true, 'float', false, true, true, 'vec4']);
+    expect(await page.evaluate(() => vik.app.material_error)).toBe(null);
+});
+
+test('the menu of a link adds a Reroute', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.evaluate(() => {
+        const output = testGraph.findNodesByType('core/Output')[0];
+        output.pos = [420, 60];
+        const color = LiteGraph.createNode('constants/Color');
+        color.pos = [40, 200];
+        testGraph.add(color);
+        color.connect(0, output, 0);
+    });
+    await settle(page);
+    const before = await code(page);
+    const middle = await page.evaluate(() => {
+        testGraph.list_of_graphcanvas[0].draw(true, true);
+        return [...Object.values(testGraph.links)[0]._pos];
+    });
+    const { x, y } = await editor.graphPoint(middle);
+    await page.mouse.click(x, y);
+    await page.locator('.litecontextmenu .litemenu-entry').filter({ hasText: 'Add Reroute' }).click();
+    expect(await editor.nodeTypes()).toContain('tools/Reroute');
+    const [cx, cy] = await page.evaluate(() => { const node = testGraph.findNodesByType('tools/Reroute')[0]; return [node.pos[0] + node.size[0] / 2, node.pos[1] + node.size[1] / 2]; });
+    expect(Math.hypot(cx - middle[0], cy - middle[1])).toBeLessThan(6);
+    expect(await code(page)).toBe(before);
+
+    // it is moved from its middle
+    const from = await editor.graphPoint([cx, cy]);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 10, from.y + 60, { steps: 5 });
+    await page.mouse.up();
+    expect(await page.evaluate(() => testGraph.findNodesByType('tools/Reroute')[0].pos[1])).toBeCloseTo(cy - 8 + 60, -1);
+    await settle(page);
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+z');
+    expect(await editor.nodeTypes()).not.toContain('tools/Reroute');
+});
+
+test('Reorganize leaves nothing over something else, and the groups keep their nodes', async ({ editor, page }) => {
+    test.setTimeout(90000);
+    await editor.open('empty_graph.json');
+    const read = () => page.evaluate(() => {
+        const box = (node) => [...node.getBounding(new Float32Array(4))];
+        const inside = ([x, y, w, h], b) => x >= b[0] && y >= b[1] && x + w <= b[0] + b[2] && y + h <= b[1] + b[3];
+        const apart = (a, b) => a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1];
+        const nodes = testGraph._nodes.map(box);
+        let overlaps = 0, backwards = 0;
+        nodes.forEach((a, i) => nodes.slice(0, i).forEach((b) => { if (!apart(a, b)) ++overlaps; }));
+        const center = ([x, y, w, h]) => [x + w / 2, y + h / 2, 0, 0];
+        const groups = testGraph._groups.map((group) => testGraph._nodes.filter((node) => inside(center(box(node)), group._bounding)).map(({ id }) => id).sort());
+        const out = testGraph._groups.reduce((sum, group, i) => sum + groups[i].filter((id) => !inside(box(testGraph.getNodeById(id)), group._bounding)).length, 0);
+        if (!testGraph._groups.length) for (const link of Object.values(testGraph.links))
+            if (testGraph.getNodeById(link.origin_id) && testGraph.getNodeById(link.target_id) && testGraph.getNodeById(link.origin_id).pos[0] >= testGraph.getNodeById(link.target_id).pos[0]) ++backwards;
+        return { overlaps, backwards, groups, out };
+    });
+    for (const graph of listed) {
+        await page.evaluate((graph) => vik.app.openGraph(graph), graph);
+        const before = await read();
+        const shader = await code(page);
+        await page.evaluate(() => vik.app.arrange());
+        expect(await read(), graph).toEqual({ overlaps: 0, backwards: 0, groups: before.groups, out: 0 });
+        expect(await code(page), graph).toBe(shader);
+    }
+    await settle(page);
+    const moved = await page.evaluate(() => testGraph._nodes[0].pos.join());
+    await page.locator('#undo').click();
+    expect(await page.evaluate(() => testGraph._nodes[0].pos.join())).not.toBe(moved);
+});
+
+test('F shows everything, or what is selected', async ({ editor, page }) => {
+    await editor.open('lava_rock.json');
+    const visible = (selected) => page.evaluate((selected) => {
+        const canvas = testGraph.list_of_graphcanvas[0];
+        const area = testGraph.getArea(selected ? Object.values(canvas.selected_nodes) : null);
+        const { scale, offset: [dx, dy] } = canvas.ds;
+        const [x, y, right, bottom] = [-dx, -dy, canvas.canvas.clientWidth / scale - dx, canvas.canvas.clientHeight / scale - dy];
+        return area[0] >= x && area[1] >= y && area[0] + area[2] <= right && area[1] + area[3] <= bottom;
+    }, selected);
+    expect(await visible()).toBe(false);
+    await page.keyboard.press('f');
+    expect(await visible()).toBe(true);
+    const all = await page.evaluate(() => testGraph.list_of_graphcanvas[0].ds.scale);
+    await page.evaluate(() => testGraph.list_of_graphcanvas[0].selectNodes([testGraph._nodes[3]]));
+    await page.locator('#zoom_fit').click();
+    expect(await visible(true)).toBe(true);
+    expect(await page.evaluate(() => testGraph.list_of_graphcanvas[0].ds.scale)).toBeGreaterThan(all);
+});
+
+test('Ctrl+F finds the nodes by their title and type', async ({ editor, page }) => {
+    await editor.open('lava_rock.json');
+    await page.keyboard.press('Control+f');
+    const input = page.locator('#find input');
+    await expect(input).toBeFocused();
+    await page.keyboard.type('math/');
+    const total = await page.evaluate(() => vik.app.findNodes('math/').length);
+    expect(total).toBeGreaterThan(1);
+    await expect(page.locator('#find_count')).toHaveText(`1/${total}`);
+    const selected = () => page.evaluate(() => Object.keys(testGraph.list_of_graphcanvas[0].selected_nodes).join());
+    const first = await selected();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#find_count')).toHaveText(`2/${total}`);
+    expect(await selected()).not.toBe(first);
+    await page.keyboard.press('Shift+Enter');
+    expect(await selected()).toBe(first);
+    await input.fill('nothing like this');
+    await expect(page.locator('#find_count')).toHaveText('0');
+    await page.keyboard.press('Escape');
+    await expect(input).toHaveCount(0);
+});
+
+test('the palette says what the nodes do, and it is also searched', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const items = page.locator('#palette [draggable="true"]');
+    for (const title of await items.evaluateAll((items) => items.map(({ title }) => title))) expect(title).not.toBe('');
+    await page.locator('#palette .search').fill('multiplied');
+    await expect(page.locator('#palette [id="math/Mul"]')).toBeVisible();
+    await expect(page.locator('#palette [id="math/Sin"]')).toBeHidden();
+});
