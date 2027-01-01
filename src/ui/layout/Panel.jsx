@@ -6,16 +6,16 @@ export function Panel({ area, tabs, active, onSelect, className = '', onDrop, ch
     return <div className="absolute z-120 flex flex-col" style={style} onDragOver={onDrop && ((event) => event.preventDefault())} onDrop={onDrop}>
         <div className="shrink-0 cursor-default overflow-hidden pt-[4px] pr-[5px] font-tab text-[11px] leading-none">
             <div className="flex border-b border-line px-[7px]">
-                {tabs.map((tab) => <Tab key={tab.id} {...tab} active={tab.id === active} onSelect={() => onSelect?.(tab.id)} />)}
+                {tabs.map((tab) => <Tab key={tab.id} {...tab} active={tab.id === active} is_narrow={tabs.length > 2} onSelect={() => onSelect?.(tab.id)} />)}
             </div>
         </div>
         <div className={`relative min-h-0 flex-1 overflow-hidden rounded-[4px] bg-panel text-light ${className}`}>{children}</div>
     </div>;
 }
 
-function Tab({ title, active, onSelect, onClose }) {
+function Tab({ title, active, is_narrow, onSelect, onClose }) {
     return <div className="relative -mb-px shrink-0 pt-px pr-px">
-        <div className={`rounded-t-[4px] border whitespace-nowrap text-center ${onClose ? 'py-[6px] pr-[50px] pl-[20px]' : 'pt-[3px] pr-[56px] pb-[5px] pl-[21px]'}
+        <div className={`rounded-t-[4px] border whitespace-nowrap text-center ${is_narrow ? 'py-[6px] pr-[26px] pl-[11px]' : onClose ? 'py-[6px] pr-[50px] pl-[20px]' : 'pt-[3px] pr-[56px] pb-[5px] pl-[21px]'}
             ${active ? 'border-line border-b-transparent bg-panel text-text' : 'border-[#999] border-b-line bg-button text-light'}`} onClick={onSelect}>{title}</div>
         {onClose && <div className="absolute top-[6px] right-[4px] h-[16px] w-[16px] rounded-[9px] border-t-3 border-transparent pl-[5px] text-line opacity-90
             text-shadow-[1px_1px_1px_#bbb] hover:bg-button hover:text-white" title={`Minimize ${title}`} onClick={onClose}>

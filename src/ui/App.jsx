@@ -11,6 +11,7 @@ import { Code } from './panels/Code.jsx';
 import { Details } from './panels/Details.jsx';
 import { Palette } from './panels/Palette.jsx';
 import { Credits, PreviewButtons } from './panels/Preview.jsx';
+import { Prompt } from './panels/Prompt.jsx';
 import { Properties } from './panels/Properties.jsx';
 import { TopBar } from './panels/TopBar.jsx';
 import { About } from './popups/About.jsx';
@@ -38,7 +39,7 @@ function useSize(element, onResize) {
     }, []);
 }
 
-export function App({ editor }) {
+export function App({ editor, agent }) {
     const [layout, setLayout] = useState(layouts.initial);
     const [center_tab, setCenterTab] = useState('Graph');
     const [popup, setPopup] = useState(null);
@@ -133,6 +134,7 @@ export function App({ editor }) {
         <Panel {...getPanel('side')}>
             <Palette hidden={layout.groups.side.active !== 'Palette'} />
             <Properties hidden={layout.groups.side.active !== 'Properties'} onEnvironment={() => setPopup({ type: 'image', kind: 'cubemap', onPick: (file) => editor.setEnvironment(file) })} />
+            <Prompt agent={agent} hidden={layout.groups.side.active !== 'Prompt'} />
         </Panel>
 
         {Object.entries(areas.strips).map(([column, area]) => <Strip key={column} side={column} area={area} tabs={getMinimized(column)} />)}

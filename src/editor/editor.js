@@ -193,6 +193,28 @@ export class Editor {
         this.#graph_canvas.zoomToFit();
     }
 
+    /**
+     * Changes the graph with a function, that can't wait for anything. It is one step of the history, and it is compiled once at the
+     * end. If the function throws an error, the graph is as it was before.
+     */
+    edit(change) {
+        this.history.finish();
+        const previous = JSON.stringify(this.getContent());
+        const { live_update } = this;
+        this.live_update = false; // it is compiled at the end
+        try {
+            change();
+        } catch (error) {
+            this.#setView(JSON.parse(previous));
+            this.#restore(JSON.parse(previous), true);
+            throw error;
+        } finally {
+            this.live_update = live_update;
+            this.compile(true, true);
+        }
+        this.history.finish();
+    }
+
     // Places all the nodes again
     arrange() {
         this.graph.arrange();
@@ -287,6 +309,11 @@ export class Editor {
 
     get material_id() {
         return this.graph.material;
+    }
+
+    // The inputs of Output that each material uses, by id
+    getMaterialInputs() {
+        return Object.fromEntries(Object.entries(node_target.materials).map(([id, { inputs }]) => [id, [...inputs, 'material']]));
     }
 
     chooseMaterial(id) {
@@ -599,6 +626,37 @@ export class Editor {
         this.textures.setEnvironment(this.scene_properties.environment_name, paths.cubemap + file);
         this.previews.update();
         this.#notify();
+    }
+
+    // ---- Images of what is seen
+
+    // When the material is seen with all its images, or after a few seconds if something does not load
+    async settle() {
+        await this.ready;
+        const names = (this.graph.shader_output?.samplers || []).map(({ name }) => name);
+        if (await this.textures.wait(names)) await this.#renderer.material_result;
+    }
+
+    // A copy of the preview, without the grid and the skybox if `is_clean`. A canvas can only be read just after it is drawn.
+    async capturePreview(width, is_clean) {
+        await this.settle();
+        this.#renderer.render(is_clean ? { ...this.view, show_grid: false, show_skybox: false } : this.view);
+        const source = this.#renderer.canvas;
+        const copy = document.createElement('canvas');
+        copy.width = Math.min(width, source.width);
+        copy.height = Math.max(1, Math.round(copy.width * source.height / source.width));
+        const context = copy.getContext('2d');
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(source, 0, 0, copy.width, copy.height);
+        this.#renderer.render(this.view);
+        return copy;
+    }
+
+    // The value of some outputs: [{node, slot}]. Returns {image, shape} for each one, or null. They do not need to have a preview.
+    async captureNodes(requests) {
+        if (!this.has_previews) return requests.map(() => null);
+        await this.settle();
+        return this.previews.capture(requests, () => this.#renderer.render(this.view));
     }
 
     // ---- Properties

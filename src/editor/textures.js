@@ -58,6 +58,17 @@ export class Textures {
         this.loadImage(name, entry, url, () => URL.revokeObjectURL(url));
     }
 
+    // Waits until some images are loaded. Returns false if they already were. The ones that do not exist never are, so it has a limit
+    async wait(names, limit = 5000) {
+        const isLoading = () => names.some((name) => {
+            const entry = this.entries[name === 'cube_default' ? this.environment : name];
+            return entry && !entry.source;
+        });
+        if (!isLoading()) return false;
+        for (const end = performance.now() + limit; isLoading() && performance.now() < end;) await new Promise((resolve) => setTimeout(resolve, 50));
+        return true;
+    }
+
     getImage(name) {
         const entry = this.entries[name === 'cube_default' ? this.environment : name];
         return entry && !entry.cube && entry.source instanceof Image ? entry.source : null;

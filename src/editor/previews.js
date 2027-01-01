@@ -15,6 +15,7 @@ export class Previews {
     enabled = true;
     #items = new Map(); // by id of the node. `shader` is the last one, and `material` was made with the code of `material_shader`
     #making = 0;
+    #capturing = 0;
     #renderer = null;
     #update_at = 0; // when the code has to be read again, 0 if nothing changed
     #last_animation = 0;
@@ -94,6 +95,44 @@ export class Previews {
         item.is_made = true;
     }
 
+    /**
+     * The value of some outputs now: [{node, slot}], also of the nodes that are not seen or do not have a preview. Returns
+     * {image, shape} for each one, or null if it has no value. redraw() draws the preview again, because this uses its canvas.
+     */
+    async capture(requests, redraw) {
+        ++this.#capturing;
+        try {
+            // three.js shares what it compiles between the materials with the same code. If the image of the node was being made
+            // too, this one would look ready before it is, and nothing would be drawn.
+            while (this.#making) await new Promise((resolve) => setTimeout(resolve, 5));
+            return await this.#capture(requests, redraw);
+        } finally {
+            --this.#capturing;
+        }
+    }
+
+    async #capture(requests, redraw) {
+        const renderer = this.#renderer;
+        const results = [];
+        if (!renderer) return requests.map(() => null);
+        for (const shader of this.graph.generateOutputPreviews(this.graph.shader_target, requests)) {
+            results.push(null);
+            if (!shader) continue;
+            const live = createLive(this.graph.shader_target, shader);
+            await this.textures.wait(shader.samplers.map(({ name }) => name));
+            const material = await renderer.createPreview(live);
+            if (renderer !== this.#renderer) return requests.map(() => null); // another one was chosen in the meantime
+            if (!material) continue;
+            const item = {};
+            const source = renderer.drawPreview(material, live, SIDE);
+            if (source) this.#copy(item, source);
+            redraw();
+            renderer.disposePreview(material);
+            if (item.image) results[results.length - 1] = { image: item.image, shape: shader.shape };
+        }
+        return results;
+    }
+
     // Called on each frame, before the preview is drawn: the images use its canvas. Returns if there is something new to see.
     draw(graph_canvas) {
         if (!this.#renderer) return false;
@@ -110,7 +149,7 @@ export class Previews {
         for (const node of graph_canvas.visible_nodes) {
             const item = this.#items.get(node.id);
             if (!item || node.flags.collapsed) continue;
-            if (item.material_key !== item.key && !item.making && this.#making < MAX_NEW) this.#make(item);
+            if (item.material_key !== item.key && !item.making && !this.#capturing && this.#making < MAX_NEW) this.#make(item);
             if (item.is_made) {
                 item.is_made = false;
                 drawn = true;

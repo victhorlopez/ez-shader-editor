@@ -3,7 +3,7 @@
  *
  *   left    the groups Preview and Details, one above the other
  *   center  the graph and its code
- *   right   the group Side, with two tabs
+ *   right   the group Side, with three tabs
  *
  * A group whose tabs are all minimized is hidden, and a column whose groups are all hidden becomes a strip with the buttons
  * that restore them. Everything here is without React: the functions take a layout and return another one.
@@ -26,7 +26,7 @@ export const initial = {
     groups: {
         preview: { column: 'left', tabs: ['Preview'], active: 'Preview', minimized: [], size: '50%' },
         details: { column: 'left', tabs: ['Details'], active: 'Details', minimized: [], size: '50%' },
-        side: { column: 'right', tabs: ['Palette', 'Properties'], active: 'Palette', minimized: [], size: '50%' },
+        side: { column: 'right', tabs: ['Palette', 'Properties', 'Prompt'], active: 'Palette', minimized: [], size: '50%' },
     },
 };
 
@@ -42,7 +42,7 @@ function minimizeTab(layout, id, tab) {
     const group = layout.groups[id];
     const column = layout.columns[group.column];
     if (!group.minimized.includes(tab)) group.minimized.push(tab);
-    if (group.active === tab) group.active = group.tabs.findLast((other) => other !== tab) || tab;
+    if (group.active === tab) group.active = group.tabs.find((other) => !group.minimized.includes(other)) || tab;
     if (isHidden(group) && group.size !== MIN) {
         group.stored = group.size;
         group.size = MIN;
@@ -77,8 +77,7 @@ export const toggleFullScreen = (layout) => edit(layout, (copy) => {
         copy.center = false;
         left.size = '80%';
         right.size = '19%';
-        minimizeTab(copy, 'side', 'Palette');
-        minimizeTab(copy, 'side', 'Properties');
+        for (const tab of side.tabs) minimizeTab(copy, 'side', tab);
         restoreTab(copy, 'side', 'Properties');
         restoreTab(copy, 'preview', 'Preview', false);
         return;
