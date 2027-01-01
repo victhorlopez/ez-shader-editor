@@ -11,3 +11,6 @@ ocean_waves_normal1.jpg
 ocean_waves_normal2.jpg
 perlin_noise.png
 leaf.png
+flakes_normal.png
+carbon.png
+carbon_normal.png
