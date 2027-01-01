@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { EditorContext } from './useEditor.js';
 import { Panel, Strip } from './layout/Panel.jsx';
 import { Splitter } from './layout/Splitter.jsx';
 import * as layouts from './layout/model.js';
+import { GraphTools } from './overlays/GraphTools.jsx';
+import { MaterialError } from './overlays/MaterialError.jsx';
+import { Notice } from './overlays/Notice.jsx';
+import { useShortcuts } from './shortcuts.js';
 import { Code } from './panels/Code.jsx';
 import { Details } from './panels/Details.jsx';
 import { Palette } from './panels/Palette.jsx';
@@ -60,6 +64,13 @@ export function App({ editor }) {
         material_file.current.click();
     }
 
+    useSyncExternalStore(editor.subscribe, editor.getVersion);
+    useShortcuts({
+        'ctrl+z': () => editor.history.undo(),
+        'ctrl+shift+z': () => editor.history.redo(),
+        'ctrl+y': () => editor.history.redo(),
+    }, !!popup);
+
     const areas = layouts.measure(layout, width, height);
 
     function getPanel(id) {
@@ -97,12 +108,18 @@ export function App({ editor }) {
         <Panel {...getPanel('preview')} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.dropMesh(event.dataTransfer.files[0]); }}>
             <PreviewButtons />
             <Credits />
+            <MaterialError />
             <div ref={preview} className="h-full w-full" />
         </Panel>
         <Panel {...getPanel('details')} className="p-[6px]"><Details /></Panel>
         <Panel area={areas.center} active={center_tab} onSelect={setCenterTab} tabs={[{ id: 'Graph', title: 'Graph' }, { id: 'Code', title: 'Code' }]} className="p-[5px]">
             <Code hidden={center_tab !== 'Code'} />
             <div ref={graph} className={`h-full w-full ${center_tab === 'Graph' ? '' : 'hidden'}`} />
+            <GraphTools hidden={center_tab !== 'Graph'} />
+            <div id="notices" className="absolute bottom-[12px] left-[12px] flex max-w-[calc(100%-24px)] flex-col items-start gap-[6px]">
+                {editor.saved_content && <Notice id="saved_graph" action={{ label: 'Restore', onClick: () => editor.restoreSaved() }} onClose={() => editor.forgetSaved()}>
+                    The graph of your last visit is saved</Notice>}
+            </div>
         </Panel>
         <Panel {...getPanel('side')}>
             <Palette hidden={layout.groups.side.active !== 'Palette'} />

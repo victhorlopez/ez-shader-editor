@@ -120,7 +120,7 @@ ShaderNode.prototype.addBasicProperties = function()
 ShaderNode.prototype.callbackIsGlobal = function()
 {
     this.setGlobalColor();
-    this.options.global_name.hidden = !this.options.global_name.hidden;
+    this.options.global_name.hidden = !this.properties.is_global; // also when it is called again, like after loading it
 };
 
 ShaderNode.prototype.setGlobalColor = function()
@@ -441,7 +441,8 @@ ShaderNode.prototype.getInputCode = function(slot)
 {
     var link = this.graph.links[this.inputs[slot].link];
     var node = link && this.graph.getNodeById( link.origin_id );
-    var code = node && node.codes && node.codes[link.origin_slot];
+    // a node of a type that is not registered can have its code in the file, but only as a plain object
+    var code = node && node.is_shader_node && node.codes && node.codes[link.origin_slot];
     // a node without code to give is the same as not being connected
     return code && code.getOutputVar() ? code : null;
 };

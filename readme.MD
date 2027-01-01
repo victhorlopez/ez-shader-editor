@@ -69,6 +69,18 @@ A number connected to `vertex offset` moves each vertex along its normal. A vec3
 
 To draw many copies of the mesh, write how many in the `instances` property of the Output node. They are all in the same place until the graph moves them with `InstanceID`, that is the number of each one: see `Instancing_grid` and `Grass`. The exported file says how to make the `InstancedMesh`. It does not work in WebGL 1, where `InstanceID` is always 0.
 
+Undo, and the graphs that are saved
+-----
+Ctrl+Z undoes and Ctrl+Shift+Z (or Ctrl+Y) does it again, up to 100 steps, also the properties, the light and opening another graph. `src/editor/history.js` looks at the whole graph after anything that could change it, so new features do not have to do anything for this.
+
+The last graph that was changed is also kept in the browser. In the next visit a message offers to restore it.
+
+Each saved graph has its `format`, a whole number that is in `src/editor/format.js`:
+
+ * It only goes up when the editors from before would read the graph wrong, and then the same file needs the function that changes the previous format. A new node does not change it.
+ * A graph with a newer format, or with nodes that this editor does not have, is not opened, and the message says why.
+ * The graphs without it are 0, and they are always opened. `version` is the one of litegraph, it is not used.
+
 Credits
 -----
 If a graph is based on the work of someone else, select the Output node and write its address in `based_on`. It is saved in the file of the graph, and shown over the preview when the graph is opened.

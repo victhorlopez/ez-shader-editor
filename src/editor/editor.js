@@ -1,11 +1,15 @@
 import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphMaterial, LGraphTexture, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
-import { loadGraph, loadList, paths } from './assets.js';
+import { loadGraph, loadGraphFile, loadList, paths } from './assets.js';
+import { Autosave } from './autosave.js';
+import { FORMAT, readContent, readValues } from './format.js';
+import { History } from './history.js';
 import { known, readChoice, saveChoice } from './preferences.js';
 import { describeNode } from './properties.js';
 import { createLive, renderers } from './renderers.js';
 import { Previews } from './previews.js';
 import { Textures } from './textures.js';
 
+const default_environment = 'miramar_large';
 const node_target = EZShaderLib.targets['three-nodes'];
 
 /**
@@ -48,6 +52,15 @@ export class Editor {
     details = { id: 0, node: null, rows: [] };
     globals = [];
     settings_id = 0;
+    saved_content = null; // the graph of the last visit, until the person says what to do with it
+
+    history = new History({
+        getContent: () => this.getContent(),
+        restore: (content, is_same) => this.#restore(content, is_same),
+        onEdit: () => this.#autosave.schedule(),
+    });
+    #autosave = new Autosave(() => this.getContent());
+    #open_request = 0;
 
     #listeners = new Set();
     #handlers = {};
@@ -114,6 +127,7 @@ export class Editor {
     #notify() {
         ++this.#version;
         for (const listener of this.#listeners) listener();
+        this.history.look();
     }
 
     // ---- Start
@@ -122,15 +136,20 @@ export class Editor {
     async start(graph_element, preview_element) {
         this.#createGraphCanvas(graph_element);
         this.#preview = preview_element;
-        this.textures.setEnvironment('miramar_large', `${paths.cubemap}miramar_large.jpg`);
-        for (const kind of ['texture', 'cubemap']) {
-            loadList(kind).then((names) => {
-                this.images = { ...this.images, [kind]: names };
-                this.#notify();
-            }, console.error);
-        }
+        this.textures.setEnvironment(default_environment, `${paths.cubemap}${default_environment}.jpg`);
+        const lists = Promise.all(['texture', 'cubemap'].map((kind) => loadList(kind).then((names) => {
+            this.images = { ...this.images, [kind]: names.filter(Boolean) };
+            this.#notify();
+        }, console.error)));
         // the nodes say it when their code changes
-        window.addEventListener('contentChange', () => this.live_update ? this.compile() : this.draw());
+        window.addEventListener('contentChange', () => {
+            if (this.live_update) this.compile();
+            else this.draw();
+            this.history.look();
+        });
+        // litegraph gives the node that was moved or resized
+        this.graph.onAfterChange = (graph, node) => node && this.history.onResize();
+        this.saved_content = this.#autosave.read();
 
         const render = () => {
             requestAnimationFrame(render);
@@ -142,7 +161,9 @@ export class Editor {
 
         const params = new URLSearchParams(document.location.search);
         await this.setRenderer(known(params.get('renderer'), renderers) || readChoice('export', renderers) || 'three-nodes');
-        this.openGraph(params.get('graph') || 'lee.json');
+        await lists; // the graph can use them
+        await this.openGraph(params.get('graph') || 'lee.json');
+        this.history.start();
     }
 
     #createGraphCanvas(element) {
@@ -163,14 +184,7 @@ export class Editor {
 
         graph_canvas.onDropFile = (data, filename) => {
             if (LGraphCanvas.getFileExtension(filename) !== 'json') return;
-            const content = JSON.parse(data);
-            this.graph.configure(content);
-            this.view.mesh = content.mesh || this.view.mesh;
-            this.view.camera = readCamera(content);
-            this.#readBackground(content);
-            this.#updateMaterial();
-            this.#resetProperties([]);
-            if (!this.live_update) this.compile(true, true);
+            this.#tryOpen(filename, () => JSON.parse(data));
         };
     }
 
@@ -281,7 +295,9 @@ export class Editor {
             const finish = (material_error) => {
                 if (request !== this.#material_request) return; // there is another one after it
                 this.#material_request = null;
+                const previous = this.material_error;
                 this.material_error = error || material_error;
+                if (this.material_error !== previous) this.#notify();
                 if (error) console.error(error);
                 if (shader && this.material_error) {
                     console.log(shader.material_code || `vertex:\n${shader.vertex_code}\nfragment:\n${shader.fragment_code}`);
@@ -333,20 +349,105 @@ export class Editor {
 
     // ---- Files
 
-    openGraph(name) {
-        const onPreConfigure = (data) => {
-            this.view.mesh = data.mesh || this.view.mesh;
-            this.view.camera = readCamera(data);
-            this.#readBackground(data);
-            this.view.flags = data.node_flags || this.view.flags;
-            this.scene_properties = this.graph.scene_properties = data.scene_properties || this.default_scene_properties;
-        };
-        const onComplete = () => {
-            this.#updateMaterial();
-            this.#resetProperties(this.graph._nodes);
-            if (!this.live_update) this.compile(true, true); // a graph just opened is always shown
-        };
-        this.graph.loadFromURL(paths.graph + name, onPreConfigure, onComplete);
+    // One of the files of the editor
+    async openGraph(file) {
+        const request = ++this.#open_request;
+        await this.#tryOpen(file, async () => {
+            const data = await loadGraphFile(file);
+            return request === this.#open_request ? data : null; // another one was chosen in the meantime
+        });
+    }
+
+    // The graph of the last visit
+    restoreSaved() {
+        const content = this.saved_content;
+        this.forgetSaved(true);
+        return this.#tryOpen('The last graph', () => content);
+    }
+
+    forgetSaved(keep) {
+        this.saved_content = null;
+        if (!keep) this.#autosave.forget();
+        this.#notify();
+    }
+
+    async #tryOpen(name, read) {
+        try {
+            const data = await read();
+            if (data) this.setContent(data);
+        } catch (error) {
+            console.warn(error);
+            this.#handlers.error?.(`${name} could not be opened: ${error.message || error}`);
+        }
+    }
+
+    // The graph with everything that is saved with it, as setContent reads it
+    getContent() {
+        const content = this.graph.serialize();
+        content.format = FORMAT;
+        const missing = new Set(this.graph._nodes.filter(({ has_errors }) => has_errors).map(({ last_serialization }) => last_serialization.type));
+        if (missing.size) content.missing_nodes = [...missing];
+        content.mesh = this.view.mesh;
+        if (this.view.camera) content.camera = this.view.camera;
+        for (const name of Object.keys(this.#background)) if (!this.view[name]) content[name] = false;
+        content.node_flags = this.view.flags;
+        content.scene_properties = this.graph.scene_properties;
+        return content;
+    }
+
+    // Opens a graph. If it can't be opened it throws an error, and the one that was there stays.
+    setContent(data) {
+        const content = readContent(data);
+        this.history.finish();
+        const previous = JSON.stringify(this.getContent());
+        try {
+            this.#setView(content);
+            this.#setGraph(content);
+        } catch (error) {
+            const content = JSON.parse(previous);
+            this.#setView(content);
+            this.#setGraph(content);
+            throw error;
+        }
+        if (!this.live_update) this.compile(true, true); // a graph just opened is always shown
+        this.history.open();
+    }
+
+    // What is only of the preview
+    #setView(content) {
+        this.view.mesh = typeof content.mesh === 'string' ? content.mesh : this.view.mesh;
+        this.view.camera = readCamera(content);
+        this.#readBackground(content);
+    }
+
+    #setGraph(content) {
+        if (content.node_flags) this.view.flags = readValues(this.view.flags, content.node_flags);
+        this.scene_properties = this.graph.scene_properties = content.scene_properties
+            ? readValues(this.default_scene_properties, content.scene_properties) : this.default_scene_properties;
+        this.graph.configure({ ...content, scene_properties: this.scene_properties });
+        this.#updateEnvironment();
+        this.#updateMaterial();
+        this.#resetProperties(this.graph._nodes);
+    }
+
+    // A step of the history. In the same graph, the person keeps looking at the same place
+    #restore(content, is_same) {
+        const canvas = this.#graph_canvas;
+        const { scale, offset: [x, y] } = canvas.ds;
+        const selected = Object.keys(canvas.selected_nodes);
+        if (!is_same) this.#setView(content);
+        this.#setGraph(content);
+        if (is_same) {
+            canvas.ds.scale = scale;
+            canvas.ds.offset[0] = x;
+            canvas.ds.offset[1] = y;
+            const nodes = selected.map((id) => this.graph.getNodeById(id)).filter(Boolean);
+            if (nodes.length) {
+                canvas.selectNodes(nodes);
+                this.select(nodes.at(-1));
+            }
+        }
+        this.draw();
     }
 
     // ---- Materials: other graphs, used in the Material nodes of this one
@@ -357,11 +458,11 @@ export class Editor {
 
     // The graph of a node is one of the examples
     async setMaterial(node, name) {
-        await this.#tryMaterial(name, async () => this.#setMaterialGraph(node, name.replace(/_/g, ' '), await loadGraph(name), name));
+        await this.#tryMaterial(name, async () => this.#setMaterialGraph(node, name.replace(/_/g, ' '), readContent(await loadGraph(name)), name));
     }
 
     async setMaterialFromFile(node, file) {
-        await this.#tryMaterial(file.name, async () => this.#setMaterialGraph(node, LiteGraph.removeExtension(file.name), JSON.parse(await file.text()), ''));
+        await this.#tryMaterial(file.name, async () => this.#setMaterialGraph(node, LiteGraph.removeExtension(file.name), readContent(JSON.parse(await file.text())), ''));
     }
 
     #setMaterialGraph(node, name, data, source) {
@@ -380,11 +481,11 @@ export class Editor {
             this.#handlers.file?.({ node });
             return;
         }
-        await this.#tryMaterial(name, async () => this.#replaceMaterial(node, await loadGraph(source)));
+        await this.#tryMaterial(name, async () => this.#replaceMaterial(node, readContent(await loadGraph(source))));
     }
 
     async updateMaterialFromFile(node, file) {
-        await this.#tryMaterial(file.name, async () => this.#replaceMaterial(node, JSON.parse(await file.text())));
+        await this.#tryMaterial(file.name, async () => this.#replaceMaterial(node, readContent(JSON.parse(await file.text()))));
     }
 
     #replaceMaterial(node, data) {
@@ -404,8 +505,7 @@ export class Editor {
     }
 
     clear() {
-        this.graph.clear();
-        this.openGraph('empty_graph.json');
+        return this.openGraph('empty_graph.json');
     }
 
     // A graph can hide the grid and the skybox
@@ -421,13 +521,7 @@ export class Editor {
 
     // The files are {name, url}
     saveGraph() {
-        const content = this.graph.serialize();
-        content.mesh = this.view.mesh;
-        if (this.view.camera) content.camera = this.view.camera;
-        for (const name of Object.keys(this.#background)) if (!this.view[name]) content[name] = false;
-        content.node_flags = this.view.flags;
-        content.scene_properties = this.graph.scene_properties;
-        return { name: 'graph.json', url: `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(content))}` };
+        return { name: 'graph.json', url: `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(this.getContent()))}` };
     }
 
     // null if there is no shader
@@ -462,6 +556,14 @@ export class Editor {
         this.#renderer.addMesh('drop_mesh', content);
         this.#dropped_mesh = content;
         this.view.mesh = 'drop_mesh';
+    }
+
+    // The one that the graph says, if it is one of the editor
+    #updateEnvironment() {
+        const name = this.scene_properties.environment_name;
+        const file = this.images.cubemap.find((file) => LiteGraph.removeExtension(file) === name) || `${default_environment}.jpg`;
+        if (LiteGraph.removeExtension(file) === this.textures.environment) return;
+        this.textures.setEnvironment(LiteGraph.removeExtension(file), paths.cubemap + file);
     }
 
     setEnvironment(file) {

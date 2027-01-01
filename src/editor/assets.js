@@ -14,7 +14,11 @@ export async function loadList(kind) {
 // The content of one of the examples. Only the ones of the list: the name can come from a file of someone else
 export async function loadGraph(name) {
     if (!(await loadList('graph')).includes(name)) throw new Error(`${name} is not one of the examples`);
-    const response = await fetch(`${paths.graph}${name.toLowerCase()}.json`);
-    if (!response.ok) throw new Error(`${response.status}: ${name}`);
+    return loadGraphFile(`${name.toLowerCase()}.json`);
+}
+
+export async function loadGraphFile(file) {
+    const response = await fetch(paths.graph + file);
+    if (!response.ok) throw new Error(`${response.status}: ${file}`);
     return response.json();
 }
