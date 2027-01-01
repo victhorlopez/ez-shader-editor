@@ -9,7 +9,8 @@ import { createLive } from './renderers.js';
 const SIDE = 128; // of each image, in pixels of the page
 const WAIT = 30; // milliseconds from a change to the new images: more changes can come together
 const MAX_NEW = 2; // shaders that are made at the same time
-const ANIMATION_STEP = 1000 / 15;
+const SCENE_STEP = 1000 / 15; // milliseconds between two images of what reads the scene, when the camera moves
+const ANIMATION_STEPS = 3; // of those, between two images of what moves alone: it never stops, so it is slower
 const MIN_SCALE = 0.1; // of the graph, smaller than this nothing is seen. The widest examples open at 0.17 in a small window
 
 export class Previews {
@@ -18,7 +19,8 @@ export class Previews {
     #making = 0;
     #renderer = null;
     #update_at = 0; // when the code has to be read again, 0 if nothing changed
-    #last_animation = 0;
+    #last_step = 0;
+    #steps = 0;
 
     constructor(graph, textures) {
         this.graph = graph;
@@ -140,8 +142,9 @@ export class Previews {
         }
         if (!this.#items.size || graph_canvas.ds.scale < MIN_SCALE) return false;
 
-        const is_step = now - this.#last_animation >= ANIMATION_STEP;
-        if (is_step) this.#last_animation = now;
+        const is_step = now - this.#last_step >= SCENE_STEP;
+        if (is_step) this.#last_step = now;
+        const is_animation_step = is_step && ++this.#steps % ANIMATION_STEPS === 0;
         let drawn = false;
         for (const node of graph_canvas.visible_nodes) {
             const item = this.#items.get(node.id);
@@ -159,7 +162,7 @@ export class Previews {
                 if (item.values && !is_step) continue; // the camera can move in every frame, and these are slower
                 values += this.#renderer.getSceneState();
             }
-            if (item.values === values && !(shader.is_animated && is_step)) continue;
+            if (item.values === values && !(shader.is_animated && is_animation_step)) continue;
             const source = this.#renderer.drawPreview(item.material, shader, SIDE);
             if (!source) continue; // there is no place for it now
             item.values = values;

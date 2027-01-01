@@ -18,6 +18,7 @@ async function look(page, name) {
         copy.height = source.height;
         const context = copy.getContext('2d', { willReadFrequently: true });
         await new Promise((resolve) => requestAnimationFrame(() => {
+            vik.app.preview.render(); // it can only be read just after it is drawn
             context.drawImage(source, 0, 0);
             resolve();
         }));
@@ -66,6 +67,7 @@ test('the image is the one of the scene, and not upside down', async ({ editor, 
     });
     await page.evaluate(() => vik.app.settle());
     const corner = (x, y) => page.evaluate(([x, y]) => new Promise((resolve) => requestAnimationFrame(() => {
+        vik.app.preview.render(); // it can only be read just after it is drawn
         const source = document.getElementById('preview_canvas');
         const copy = document.createElement('canvas');
         copy.width = copy.height = 1;

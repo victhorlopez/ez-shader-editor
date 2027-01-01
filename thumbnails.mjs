@@ -56,7 +56,7 @@ async function capture(browser, name) {
         await page.waitForLoadState('networkidle');
         await page.waitForTimeout(1000); // the textures are given to the material, and the animated ones start to move
         const { image, error } = await page.evaluate((size) => new Promise((resolve) => requestAnimationFrame(() => {
-            // the canvas can only be read in the frame it was drawn
+            vik.app.preview.render(); // it can only be read just after it is drawn
             const source = document.getElementById('preview_canvas');
             const side = Math.min(source.width, source.height);
             const copy = document.createElement('canvas');

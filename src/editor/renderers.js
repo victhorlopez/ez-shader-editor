@@ -23,6 +23,8 @@
  *   setPostProcess(shaders)         optional, the post-processes over the preview, in order. Returns null, or the errors
  *   render(view)                    view is {mesh, flags, camera, show_grid, show_skybox, show_postprocess, environment}. camera is where it starts, or null,
  *                                   and environment is {intensity, rotation, tone_mapping}, see getEnvironment in src/editor/scene.js
+ *   getState(view)                  optional, a text that changes when render would draw something else, or null if it has to be drawn on
+ *                                   each frame, like with the time. Without it, it is always drawn
  *   environment_result              optional, a promise that ends when the .hdr is loaded
  *   has_lighting                    optional, true if render also reads view.show_light, view.show_environment and view.environment
  *   dispose()

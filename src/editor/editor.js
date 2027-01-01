@@ -220,8 +220,9 @@ export class Editor {
             requestAnimationFrame(render);
             if (!this.preview.renderer) return;
             const { canvas } = this.graph_view;
-            if (this.previews.draw(canvas)) canvas.setDirty(true);
-            this.preview.render();
+            const has_drawn = this.previews.draw(canvas);
+            if (has_drawn) canvas.setDirty(true);
+            this.preview.update(has_drawn);
         };
         render();
 

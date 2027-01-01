@@ -72,6 +72,7 @@ class ThreeNodesRenderer extends ThreePreview {
     }
 
     setTexture(name, source, cube) {
+        ++this.version;
         for (const color of [true, false]) {
             this.textures[`${name} ${color}`]?.dispose();
             delete this.textures[`${name} ${color}`];
@@ -151,6 +152,7 @@ class ThreeNodesRenderer extends ThreePreview {
     }
 
     updateEnvironment() {
+        ++this.version;
         this.environment_texture = this.hdr_texture || this.getTexture('cube_default', true, true) || null;
         if (this.shows_environment) this.scene.environment = this.environment_texture; // what is compiled before the next frame needs it
     }
@@ -164,7 +166,12 @@ class ThreeNodesRenderer extends ThreePreview {
     }
 
     setPostProcess(shaders) {
+        ++this.version;
         return this.post.set(shaders);
+    }
+
+    getShaders(view) {
+        return [...super.getShaders(view), ...(this.post.is_active && view.show_postprocess ? this.post.shaders : [])];
     }
 
     async createPreview(shader) {
