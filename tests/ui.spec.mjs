@@ -96,8 +96,8 @@ test('the tabs of the right can be minimized', async ({ editor, page }) => {
     await expect(page.locator('#Properties')).toBeVisible();
     await expect(page.locator('.search')).toBeHidden();
     await minimize(page, 'Properties');
-    await expect(page.locator('#Prompt')).toBeVisible();
-    await minimize(page, 'Prompt');
+    await expect(page.locator('#Agent')).toBeVisible();
+    await minimize(page, 'Agent');
     await expect.poll(async () => (await graphBox(page))[2]).toBe(909);
     await visible(page, 'Palette').click();
     await expect(page.locator('.search')).toBeVisible();
