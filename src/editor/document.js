@@ -51,14 +51,14 @@ export class GraphDocument {
      * Opens a file, and reorganizes its graphs. If it can't be opened it throws an error, and what was there stays.
      *
      * With only a post-process it is put over the material that is open, unless the file also has one. With keeps_material it is never
-     * changed. Returns the names of the post-processes that are left out, see readDocument.
+     * changed. With `only`, the name of a graph, the other one stays. Returns the names of the post-processes that are left out, see readDocument.
      */
-    setContent(data, { keeps_places = false, keeps_material = false } = {}) {
+    setContent(data, { keeps_places = false, keeps_material = false, only = null } = {}) {
         const { preview, compiler, history, view, show } = this.#parts;
         const file = readContent(data);
         history.finish();
         const previous = JSON.stringify(this.getContent());
-        const { content, kept, left_out } = readDocument(file, this.#graphs.material._nodes.length ? JSON.parse(previous) : null, keeps_material);
+        const { content, kept, left_out } = readDocument(file, this.#graphs.material._nodes.length ? JSON.parse(previous) : null, { keeps_material, only });
         try {
             preview.setContent(content);
             this.#setGraph(content);
@@ -69,7 +69,7 @@ export class GraphDocument {
             throw error;
         }
         if (!compiler.live_update) compiler.compile(true, true); // a graph just opened is always shown
-        show(hasOnlyPostProcess(file) ? 'postprocess' : 'material');
+        show(only || (hasOnlyPostProcess(file) ? 'postprocess' : 'material'));
         if (!keeps_places) { // before the history, so it is part of opening it and not another step
             for (const name of Object.keys(kinds)) if (!kept.includes(name)) view.arrange(this.#graphs[name]);
         }

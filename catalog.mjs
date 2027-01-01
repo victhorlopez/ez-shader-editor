@@ -42,8 +42,8 @@ export function readCatalog() {
         check(fs.existsSync(file), 'there is no graph with that name');
         const graph = JSON.parse(fs.readFileSync(file, 'utf8'));
         check((graph.kind === 'postprocess') === (kind === 'postprocess'), 'kind is not the one of the graph');
-        if (kind === 'postprocess') return { name, kind, category, tags, material: 'post-process', features: getFeatures(graph) };
+        if (kind === 'postprocess') return { name, kind, category, tags, material: 'post-process', graphs: ['postprocess'], features: getFeatures(graph) };
         check(graph.material, 'the graph does not say its material, save it again with the editor');
-        return { name, kind, category, tags, material: graph.material, features: getFeatures(graph) };
+        return { name, kind, category, tags, material: graph.material, graphs: graph.post_process ? ['material', 'postprocess'] : ['material'], features: getFeatures(graph) };
     });
 }

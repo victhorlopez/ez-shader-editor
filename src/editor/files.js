@@ -40,19 +40,19 @@ export class Files {
 
     // ---- Open
 
-    // One of the files of the person
-    openFile(file) {
+    // One of the files of the person. In these three, `only` is the name of the graph that is taken from it, or nothing for both
+    openFile(file, only) {
         ++this.request;
-        return this.open(file.name, async () => JSON.parse(await file.text()));
+        return this.open(file.name, async () => JSON.parse(await file.text()), { only });
     }
 
     // One of the files of the editor. The ones with only a post-process go over the material that is open
-    async openGraph(file) {
+    async openGraph(file, only) {
         const request = ++this.request;
         await this.open(file, async () => {
             const data = await loadGraphFile(file);
             return request === this.request ? data : null; // another one was chosen in the meantime
-        }, { keeps_material: true });
+        }, { keeps_material: true, only });
     }
 
     // Starts again: everything, or only the post-process
@@ -61,14 +61,14 @@ export class Files {
     }
 
     // A link of createLink, or only its snippet. Returns if it could be opened
-    async openLink(text) {
+    async openLink(text, only) {
         const request = ++this.request;
         let missing = [];
         const is_open = await this.open('The link', async () => {
             const { content, missing: names } = await unpack(text, this.#options.getImages());
             missing = names;
             return request === this.request ? content : null;
-        }, { keeps_address: text === location.hash });
+        }, { keeps_address: text === location.hash, only });
         if (is_open && missing.length) {
             this.missing_images = missing;
             this.#options.onChange();
@@ -77,16 +77,16 @@ export class Files {
     }
 
     // Returns if it was opened. keeps_address is for the graph that is in the address of the page, and keeps_places for the ones
-    // that come back as the person left them. keeps_material is explained in setContent
-    async open(name, read, { keeps_address = false, keeps_places = false, keeps_material = false } = {}) {
+    // that come back as the person left them. keeps_material and only are explained in setContent
+    async open(name, read, { keeps_address = false, keeps_places = false, keeps_material = false, only = null } = {}) {
         try {
             const data = await read();
             if (!data) return false;
-            this.left_out = this.#document.setContent(data, { keeps_places, keeps_material });
+            this.left_out = this.#document.setContent(data, { keeps_places, keeps_material, only });
             this.missing_images = [];
             if (!keeps_address) clearLink();
             this.#options.onChange();
-            if (data.model) await this.#preview.addModel('The model of the graph', () => unpackModel(data.model));
+            if (data.model && only !== 'postprocess') await this.#preview.addModel('The model of the graph', () => unpackModel(data.model));
             return true;
         } catch (error) {
             console.warn(error);

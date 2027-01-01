@@ -44,7 +44,7 @@ With `refraction`, what is behind the object is added to the albedo, like in the
 
 Post-processes
 -----
-A post-process changes the image of the whole scene, like an outline or a vignette. Each document has two graphs, in the tabs Graph and Post-FX Graph: the material, and the post-process that is drawn over it. A new one only has the scene connected to ScreenOutput, that changes nothing, and then it is not drawn. New can start only this graph again, and the post-processes of Load replace it: the material stays.
+A post-process changes the image of the whole scene, like an outline or a vignette. Each document has two graphs, in the tabs Graph and Post-FX Graph: the material, and the post-process that is drawn over it. A new one only has the scene connected to ScreenOutput, that changes nothing, and then it is not drawn. New can start only this graph again, and the post-processes of Load replace it: the material stays. In Load, `Replace` chooses if both graphs are replaced or only one of them, also from a file or a link. Each example says which ones it has. Nebula has both.
 
  * Its output is ScreenOutput. SceneColor and SceneDistance read the image and how far each pixel is, also in other places with their UVs, and ScreenSize helps to move by pixels. The nodes that need a mesh, like its normals, are not in its palette.
  * Blur, Bloom, AmbientOcclusion, DepthOfField, ToneMapping and Antialiasing are the effects that come with three.js. Each one can read what other nodes give.
@@ -293,6 +293,8 @@ They are the graphs listed in `graphs/catalog/list.json`. Each one has:
  * `kind`: `material`, or `demo` if it is more a scene than a material, like `Grass`. Demos are hidden when choosing the graph of a `Material` node, until "Show demos" is checked.
  * `category`: only one, from the list in `catalog.mjs`. They are the buttons of the menu, and the ones without examples are not shown.
  * `tags`: any other words to find it with the search.
+
+A material can also have its own post-process, like `Nebula`: save it with Download, with both graphs. For an example that is only a post-process, save only what is in `post_process`.
 
 Do not write there what the graph already says: its type (Physical, Standard...) and if it is animated, transparent, displaced... `npm run build` reads that from the graph and writes everything in `graphs/catalog/catalog.json`, so build again after changing an example.
 

@@ -45,11 +45,14 @@ export const hasOnlyPostProcess = (content) => getKind(content) === 'postprocess
  *
  * @param {Object} content what readContent returns
  * @param {Object} current the document that is open, or null. A file with only a post-process goes over its material
- * @param {Boolean} keeps_material also if the file says over which one it is seen
+ * @param {Object} options keeps_material: also if the file says over which one it is seen. only: 'material' or 'postprocess', to take
+ *                         only that graph of the file, and the rest is the one of `current`. What is not a graph, like the mesh or the
+ *                         light, goes with the material
  * @return {Object} content, kept: names of the graphs that are still the ones of `current`, and left_out: names of the post-processes
  *                  of a list that are not in it, because now there is only one
  */
-export function readDocument(content, current = null, keeps_material = false) {
+export function readDocument(content, current = null, { keeps_material = false, only = null } = {}) {
+    if (current && only) return readPart(content, current, only);
     if (hasOnlyPostProcess(content)) {
         const post_process = readPostProcess(content);
         if (current && (keeps_material || !content.subject)) return { content: { ...current, post_process }, kept: ['material'], left_out: [] };
@@ -63,4 +66,15 @@ export function readDocument(content, current = null, keeps_material = false) {
         kept: [],
         left_out: list.filter((effect) => effect !== used).map(({ name }) => String(name || 'Post-process')),
     };
+}
+
+// If a file has one of the graphs. The first post-processes could also have the material that is under them
+const hasPart = (content, name) => (name === 'material' ? !hasOnlyPostProcess(content) || !!content.subject?.graph
+    : hasOnlyPostProcess(content) || !!content.post_process || !!content.postprocess?.length);
+
+function readPart(content, current, only) {
+    if (!hasPart(content, only)) throw new Error(only === 'material' ? 'it only has a post-process, and not a material' : 'it does not have a post-process');
+    const file = readDocument(content);
+    return only === 'material' ? { content: { ...file.content, post_process: current.post_process }, kept: ['postprocess'], left_out: [] }
+        : { ...file, content: { ...current, post_process: file.content.post_process }, kept: ['material'] };
 }

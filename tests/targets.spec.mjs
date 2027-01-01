@@ -3,8 +3,8 @@ import { test, expect, exportFile } from './editor.mjs';
 
 const code = (page) => page.locator('#fragment_code, #material_code').textContent();
 
-async function exportShader(page) {
-    const { name, data } = await exportFile(page);
+async function exportShader(page, options) {
+    const { name, data } = await exportFile(page, options);
     return { name, content: data.toString() };
 }
 
@@ -399,7 +399,7 @@ test('the noise of a Volume is the one of the surfaces', async ({ editor, page, 
 test('an exported Volume makes its own pattern', async ({ editor, page, renderer }) => {
     test.skip(renderer !== 'three-nodes');
     await editor.open('nebula.json');
-    const { content } = await exportShader(page);
+    const { content } = await exportShader(page, { postprocess: false }); // only the material
     const colors = await page.evaluate(async (content) => {
         const THREE = await import('three/webgpu');
         const { createMaterial } = await import(URL.createObjectURL(new Blob([content], { type: 'text/javascript' })));

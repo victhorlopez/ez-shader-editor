@@ -7,8 +7,8 @@ import { usePopup } from './PopupProvider.jsx';
 export function GraphChooser({ onClosed }) {
     const editor = useEditor();
     const { pickFile } = usePopup();
-    return <GraphPicker title="Load Graph" onPick={(name) => editor.files.openGraph(`${name.toLowerCase()}.json`)}
-        onLink={(text) => editor.files.openLink(text)} onFile={() => pickFile((file) => editor.files.openFile(file))} onClosed={onClosed} />;
+    return <GraphPicker title="Load Graph" has_parts onPick={(name, only) => editor.files.openGraph(`${name.toLowerCase()}.json`, only)}
+        onLink={(text, only) => editor.files.openLink(text, only)} onFile={(only) => pickFile((file) => editor.files.openFile(file, only))} onClosed={onClosed} />;
 }
 
 // For a Material node
