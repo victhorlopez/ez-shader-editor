@@ -197,7 +197,7 @@ export const tools = [
     {
         name: 'open_graph',
         title: 'Open an example or an empty graph',
-        description: 'Replaces the graph that is open with one of the examples, or with an empty one. The person can go back with Undo, and a copy of theirs is kept in the tab Prompt. Use it for a new material, and not to change the one that is open.',
+        description: 'Replaces the graph that is open with one of the examples, or with an empty one. The person can go back with Undo, and a copy of theirs is kept in the tab Agent. Use it for a new material, and not to change the one that is open.',
         input: object({ example: text('one of the examples of list_assets, or "empty"') }, ['example']),
         async run({ example }, editor) {
             const data = example === 'empty' ? await loadGraphFile('empty_graph.json') : await loadGraph(await needExample(example));
@@ -211,7 +211,7 @@ export const tools = [
     {
         name: 'look_at_preview',
         title: 'Look at the preview',
-        description: 'How the material looks now, seen by the camera of the preview: a small map of its colors, its brightness, and the errors. The image itself is in the tab Prompt of the page and in the panel Preview, take a screenshot if you can. ' +
+        description: 'How the material looks now, seen by the camera of the preview: a small map of its colors, its brightness, and the errors. The image itself is in the tab Agent of the page and in the panel Preview, take a screenshot if you can. ' +
             'With `view`, `zoom` or `mesh` it is seen in another way, without changing what the person sees: look at the back, and closer for the small details. ' +
             '`contrast` is from the dark to the bright parts, `saturation` is 0 for grey, and `detail` is how much the brightness changes between close pixels: under 0.01 is smooth.',
         input: object({
@@ -239,7 +239,7 @@ export const tools = [
         name: 'look_at_nodes',
         title: 'Look at the value of some nodes',
         description: 'The value of any nodes of the graph, before the light: its minimum, average and maximum, how much of it is 0 or 1, and a small map of it, where 0 is black and 9 is white. ' +
-            'To find in which step something goes wrong, or to choose the limits of a mask. Values under 0 are seen as 0, and over 1 as 1: use a Remap to see them. The images are in the tab Prompt of the page.',
+            'To find in which step something goes wrong, or to choose the limits of a mask. Values under 0 are seen as 0, and over 1 as 1: use a Remap to see them. The images are in the tab Agent of the page.',
         input: object({
             nodes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 12, description: 'names of nodes, or of one of their outputs, like ["Stains", "Cells.edge"]' },
         }, ['nodes']),

@@ -264,8 +264,8 @@ test('the input is checked', async ({ editor, page }) => {
 
 test('the tab shows what was done, and undoes it', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await page.getByText('Prompt', { exact: true }).click();
-    await expect(page.locator('#Prompt')).toContainText('Nothing yet');
+    await page.getByText('Agent', { exact: true }).click();
+    await expect(page.locator('#Agent')).toContainText('Nothing yet');
     await run(page, 'edit_graph', { changes: STONE });
     await expect(page.locator('#agent_actions')).toContainText('Change the graph: 5 new, 1 changed');
     await page.locator('#agent_undo').click();
@@ -279,7 +279,7 @@ test('the browser gets the tools', async ({ editor, page }) => {
         Object.defineProperty(document, 'modelContext', { value: { registerTool: async (tool) => { window.given[tool.name] = tool; } } });
     });
     await editor.open('empty_graph.json');
-    await expect(page.locator('#agent_state')).toContainText('ready for an agent');
+    await expect(page.locator('#agent_state')).toContainText('ready for one');
     const tools = await page.evaluate(() => Object.values(given).map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })));
     expect(tools.length).toBeGreaterThan(8);
     for (const { name, description, inputSchema } of tools) {
@@ -421,7 +421,7 @@ test('the graph is given as a link and as a file', async ({ editor, page }) => {
 
 test('the graph that an agent replaces can be restored, also in another visit', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await page.getByText('Prompt', { exact: true }).click();
+    await page.getByText('Agent', { exact: true }).click();
     await run(page, 'open_graph', { example: 'Checkers' });
     await expect(page.locator('#agent_copies')).toHaveCount(0); // there was nothing in it
     await run(page, 'open_graph', { example: 'empty' });
@@ -432,18 +432,56 @@ test('the graph that an agent replaces can be restored, also in another visit', 
     await expect(page.locator('#agent_copies li').first()).toContainText('6 nodes');
 
     await editor.open('empty_graph.json');
-    await page.getByText('Prompt', { exact: true }).click();
+    await page.getByText('Agent', { exact: true }).click();
     await page.locator('#agent_copies li').first().getByRole('button').click();
     await expect.poll(() => getContent(page)).toBe(before);
     await editor.expectCompiled();
 });
 
-test('the tab always says how to connect', async ({ editor, page }) => {
+test('the tab says if there is an agent', async ({ editor, page }) => {
     await page.addInitScript(() => Object.defineProperty(document, 'modelContext', { value: { registerTool: async () => {} } }));
     await editor.open('empty_graph.json');
-    await page.getByText('Prompt', { exact: true }).click();
-    await expect(page.locator('#agent_state')).toContainText('has to be connected');
-    await expect(page.locator('#agent_help')).toContainText('Luna');
+    await page.getByText('Agent', { exact: true }).click();
+    await expect(page.locator('#agent_state')).toContainText('No agent has used');
     await run(page, 'get_graph');
     await expect(page.locator('#agent_state')).toContainText('is using this editor');
+});
+
+test('there are steps to connect each agent', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const setup = page.locator('#agent_setup');
+    await page.locator('#use_agent').click();
+    await expect(setup).toContainText('http://127.0.0.1');
+    await expect(setup).not.toContainText('graph=');
+    const link = await setup.getByRole('link', { name: 'Write it in ChatGPT' }).getAttribute('href');
+    expect(new URL(link).searchParams.get('prompt')).toContain('Open the shader editor http://127.0.0.1');
+
+    await setup.getByRole('button', { name: 'Codex CLI', exact: true }).click();
+    await expect(setup).toContainText('codex mcp add shader-editor -- npx');
+    await setup.getByRole('button', { name: 'Cursor and others', exact: true }).click();
+    const config = JSON.parse(await setup.locator('.font-mono').first().textContent());
+    expect(config.mcpServers['shader-editor'].args).toContain('--categoryExperimentalWebmcp=true');
+    await setup.getByRole('button', { name: 'Claude Code', exact: true }).click();
+    await expect(setup).toContainText('claude mcp add --scope user shader-editor -- npx');
+
+    // it is remembered, and the tab opens the same
+    await page.mouse.click(20, 600);
+    await expect(setup).toHaveCount(0);
+    await page.getByText('Agent', { exact: true }).click();
+    await page.locator('#agent_connect').click();
+    await expect(setup.getByRole('button', { name: 'Claude Code', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the person is told that an agent started', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const notice = page.locator('#agent_started');
+    await expect(notice).toHaveCount(0);
+    await run(page, 'edit_graph', { changes: STONE });
+    await notice.getByRole('button', { name: 'See what it does' }).click();
+    await expect(page.locator('#agent_actions')).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    // only once
+    await page.getByText('Palette', { exact: true }).click();
+    await run(page, 'get_graph');
+    await expect(notice).toHaveCount(0);
 });
