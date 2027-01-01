@@ -29,13 +29,14 @@
         "three": "./js/external/three/three.module.js",
         "three/webgpu": "./js/external/three/three.webgpu.js",
         "three/tsl": "./js/external/three/three.tsl.js",
-        "three/addons/": "./js/external/three/"
+        "three/addons/": "./js/external/three/",
+        "ez-node-shaderlib": "./js/external/ez-node-shaderlib.core.js",
+        "ez-node-shaderlib/litegraph": "./js/external/ez-node-shaderlib.litegraph.js"
     } }
     </script>
 
+    <!-- a plain script: it has to be before the modules, that find it in the page -->
     <script type="text/javascript" src="js/external/litegraph.js"></script>
-    <script type="text/javascript" src="js/external/ez-node-shaderlib.core.js"></script>
-    <script type="text/javascript" src="js/external/ez-node-shaderlib.litegraph.js"></script>
 
     <!-- made from src/ with: npm run build -->
     <script type="module" src="js/editor.bundle.js"></script>

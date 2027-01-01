@@ -11,6 +11,8 @@
  *
  * What is small is also found from a bit farther, because a finger covers it.
  */
+import { LiteGraph } from './libraries.js';
+
 const SLOP = 8; // pixels that a finger can move and still be a tap
 const REACH = 20; // pixels from the finger to what is small
 const HOLD = 500; // milliseconds

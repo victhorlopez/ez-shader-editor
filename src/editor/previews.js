@@ -3,6 +3,7 @@
  * each node. Only what changes is made again: a node has another shader if its code or its images are others. The numbers of the
  * nodes are not in the code, see createLive in the targets of ez-node-shaderlib.
  */
+import { EZShaderLib } from './libraries.js';
 import { createLive } from './renderers.js';
 
 const SIDE = 128; // of each image, in pixels of the page

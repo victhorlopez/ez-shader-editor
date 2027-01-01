@@ -1,6 +1,7 @@
 // three.js with the shader of the graph as it is, in a RawShaderMaterial. See src/editor/renderers.js for what a renderer has to do.
 // The import map of index.html says where three.js is.
 import * as THREE from 'three';
+import { EZShaderLib } from 'ez-node-shaderlib';
 import { ThreePreview, getFaces } from './three-common.js';
 
 const target = EZShaderLib.targets.three;

@@ -164,7 +164,7 @@ test('a Material node without a graph gives nothing', async ({ editor, page }) =
 // A saved graph, made with the nodes that `build` adds
 function makeGraph(page, build) {
     return page.evaluate((source) => {
-        const graph = new ShaderGraph();
+        const graph = new vik.lib.ShaderGraph();
         graph.is_temporary = true;
         const output = LiteGraph.createNode('core/Output');
         graph.add(output);
@@ -226,7 +226,7 @@ test('the outputs of a material can be used by any node', async ({ editor, page 
             if (use !== 'nested height') return null;
             await editor.open('empty_graph.json');
             return page.evaluate((lava) => {
-                const graph = new ShaderGraph();
+                const graph = new vik.lib.ShaderGraph();
                 graph.is_temporary = true;
                 const output = LiteGraph.createNode('core/Output'), node = LiteGraph.createNode('materials/Material'), bump = LiteGraph.createNode('procedural/HeightToNormal');
                 const x = LiteGraph.createNode('gl/Vec3ToComps') || LiteGraph.createNode('math/Dot');
@@ -302,7 +302,7 @@ test('each node has its own values, that change without compiling', async ({ edi
         mix.connect(0, output, slot('material'));
     });
     const values = () => page.evaluate(() => Object.values(testGraph.shader_output.globals)
-        .filter(({ name }) => /inner_speed/i.test(name)).map((global) => EZShaderLib.getGlobalValue(global)).sort());
+        .filter(({ name }) => /inner_speed/i.test(name)).map((global) => vik.lib.EZShaderLib.getGlobalValue(global)).sort());
     expect(await values()).toEqual([0.25, 0.5]);
 
     const before = await page.evaluate(() => {
@@ -421,7 +421,7 @@ test('Update keeps the links and the values that were changed', async ({ editor,
         if (properties.global_name === 'outter speed') properties.value = 0.44;
     });
     await page.route('**/graphs/lava.json', (route) => route.fulfill({ json: changed }));
-    await page.evaluate(() => LGraphMaterial.actions.update(testGraph.findNodesByType('materials/Material')[0]));
+    await page.evaluate(() => vik.lib.LGraphMaterial.actions.update(testGraph.findNodesByType('materials/Material')[0]));
     await expect.poll(() => page.evaluate(() => testGraph.findNodesByType('materials/Material')[0].properties['inner speed'])).toBe(0.33);
     expect(await page.evaluate(() => {
         const node = testGraph.findNodesByType('materials/Material')[0];
@@ -441,7 +441,7 @@ test('a material comes from a file', async ({ editor, page }) => {
     const add = () => page.evaluate(() => { // without a graph yet
         const node = LiteGraph.createNode('materials/Material');
         testGraph.add(node);
-        LGraphMaterial.actions.chooseGraph(node);
+        vik.lib.LGraphMaterial.actions.chooseGraph(node);
     });
     const open = () => page.locator('#material_file').click();
     const titles = () => page.evaluate(() => testGraph.findNodesByType('materials/Material').map(({ title }) => title));
@@ -455,7 +455,7 @@ test('a material comes from a file', async ({ editor, page }) => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // it asks for the file again
-    await choose(() => page.evaluate(() => { LGraphMaterial.actions.update(testGraph.findNodesByType('materials/Material')[0]); }),
+    await choose(() => page.evaluate(() => { vik.lib.LGraphMaterial.actions.update(testGraph.findNodesByType('materials/Material')[0]); }),
         file('mine.json', JSON.stringify(read('wobbly_ball'))));
     await expect.poll(() => page.evaluate(() => testGraph.findNodesByType('materials/Material')[0].outputs.map(({ name }) => name))).toContain('vertex offset');
 
@@ -474,7 +474,7 @@ test('Turn into nodes does not change the shader', async ({ editor, page }) => {
         addMaterial('Material').connect(0, mix, 1);
         mix.connect(0, output, slot('material'));
     });
-    await page.evaluate(() => LGraphMaterial.actions.turnIntoNodes(testGraph.findNodesByType('materials/Material')[0]));
+    await page.evaluate(() => vik.lib.LGraphMaterial.actions.turnIntoNodes(testGraph.findNodesByType('materials/Material')[0]));
     await editor.apply();
     const after = await editor.expectCompiled();
     const count_values = (shader) => getValues(shader).map((lines) => lines.length);
@@ -483,7 +483,7 @@ test('Turn into nodes does not change the shader', async ({ editor, page }) => {
         materials: testGraph.findNodesByType('materials/Material').map(({ title }) => title),
         mixes: testGraph.findNodesByType('materials/MaterialMix').length,
         groups: testGraph._groups.map(({ title }) => title),
-        speed: Object.values(testGraph.shader_output.globals).filter(({ name }) => /inner_speed/i.test(name)).map((global) => EZShaderLib.getGlobalValue(global)),
+        speed: Object.values(testGraph.shader_output.globals).filter(({ name }) => /inner_speed/i.test(name)).map((global) => vik.lib.EZShaderLib.getGlobalValue(global)),
     }))).toEqual({ materials: ['Material'], mixes: 0, groups: ['Lava'], speed: [0.25] });
 });
 
@@ -506,7 +506,7 @@ test('a file can not fill the memory with materials inside of materials', async 
     const message = await page.evaluate((lava) => {
         let data = lava;
         for (let i = 0; i < 12; ++i) {
-            const graph = new ShaderGraph();
+            const graph = new vik.lib.ShaderGraph();
             graph.is_temporary = true;
             const output = LiteGraph.createNode('core/Output');
             const mix = LiteGraph.createNode('materials/MaterialMix');
@@ -522,9 +522,9 @@ test('a file can not fill the memory with materials inside of materials', async 
             mix.connect(0, output, 19);
             data = JSON.parse(JSON.stringify(graph.serialize()));
         }
-        const graph = ShaderGraph.createTemporary(data);
+        const graph = vik.lib.ShaderGraph.createTemporary(data);
         try {
-            graph.generateShader(EZShaderLib.targets.three);
+            graph.generateShader(vik.lib.EZShaderLib.targets.three);
         } catch (error) {
             return error.message;
         }
