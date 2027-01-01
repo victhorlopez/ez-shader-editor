@@ -27,6 +27,8 @@
     { "name": "Chrome", "kind": "material", "category": "Metal", "tags": ["mirror", "steel", "silver"] },
     { "name": "Brushed_metal", "kind": "material", "category": "Metal", "tags": ["steel", "aluminium", "scratches", "procedural"] },
     { "name": "Velvet", "kind": "material", "category": "Fabric", "tags": ["cloth", "soft", "procedural"] },
+    { "name": "Cloth", "kind": "material", "category": "Fabric", "tags": ["cape", "curtain", "folds", "wind", "weave", "animated", "procedural"] },
+    { "name": "Hair", "kind": "material", "category": "Organic", "tags": ["head", "strands", "wig", "shine", "anisotropy", "procedural"] },
     { "name": "Plastic", "kind": "material", "category": "Paint & plastic", "tags": ["toy", "procedural"] },
     { "name": "Marble", "kind": "material", "category": "Stone & ground", "tags": ["veins", "polished", "procedural"] },
     { "name": "Wood", "kind": "material", "category": "Organic", "tags": ["tree", "rings", "brown", "procedural"] },
