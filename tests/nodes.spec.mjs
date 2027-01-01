@@ -114,7 +114,7 @@ test('nodes accept any mix of types they can be wired with', async ({ editor, pa
 });
 
 for (const part of [0, 1, 2, 3, 4]) {
-    test(`nodes compile with inputs left unconnected, part ${part + 1}`, async ({ editor, page }) => {
+    test(`nodes compile with inputs left unconnected, part ${part + 1}`, async ({ editor, page, renderer }) => {
         await editor.open('empty_graph.json');
         const cases = await page.locator('#palette [draggable="true"]:not([id^="material"])').evaluateAll((items) => items.flatMap(({ id }) => {
             const node = LiteGraph.createNode(id);
@@ -127,6 +127,7 @@ for (const part of [0, 1, 2, 3, 4]) {
         for (const item of cases.filter((item, i) => i % 5 === part)) {
             // With no inputs CompsToVec has no type, so it can't be connected to anything.
             if (item.type === 'coordinates/CompsToVec' && Object.keys(item.sources).length === 4) continue;
+            if (renderer !== 'three-nodes' && only_node_materials.includes(item.type)) continue;
             const problem = await page.evaluate(tryNode, item);
             if (problem) failures.push(`${item.type} without ${Object.keys(item.sources)}: ${problem}`);
         }

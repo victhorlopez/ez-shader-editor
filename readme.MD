@@ -110,6 +110,8 @@ The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the text
 
 `Waves` is the surface of the sea, for a flat mesh that looks up, like Floor or Pool. It adds up to 32 waves and gives how they move the vertices, for `vertex offset`, and their exact normal, that does not depend on how many vertices there are. `height` and `crest` are for the color and the foam. It is not in the post-processes, because it needs a mesh. `Ocean` is an example.
 
+`Volume` is for clouds, smoke and nebulae: it goes through the mesh step by step, and what is connected to `density` and `color` is calculated in each step, and not on the surface. It only works in node materials, with Sphere or Cube and the camera outside. It has its own light, not the one of the scene, and `Light_steps` is how well the shadows inside are calculated. With 0 it has no light, for what shines. Use it in a Basic material with `blending` and `alpha_blended`. Inside of it `Noise` reads a pattern that is calculated only once, by the code itself, so an exported file needs no images. It repeats every 16 cells. `Nebula` is an example.
+
 `Triplanar`, in `texture`, puts an image on the mesh from its three axes, so it needs no texture coordinates. It also does it with normal maps. `NormalBlend`, in `math`, joins two normals and keeps the details of both. `Mossy_bricks` is an example: the moss is where the bricks look up, and `RotateUV` turns its image.
 
 The nodes of `color` work with the numbers that the material has. In node materials the colors are linear, so the lightness of `RGBToHSL` is not the one of an image editor.
