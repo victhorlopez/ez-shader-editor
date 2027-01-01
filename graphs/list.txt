@@ -11,6 +11,7 @@ Rim_lighting
 Animated_Material
 Leaf
 Lava_blocks
+Lava_rock
 Wobbly_ball
 Checkers
 Dissolve

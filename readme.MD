@@ -36,6 +36,19 @@ The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the text
 
 `VertexPositionLocal`, in `coordinates`, is the position in the space of the object, so a pattern made with it moves with the object. `VertexPositionWS` is the one in the world. `Wobbly_ball` uses the first one to move the vertices of a sphere.
 
+Materials inside other graphs
+-----
+Any graph can be a node of another one. Drag it from `materials` in the palette, or choose "From file..." for one that you saved. `Lava_rock` is an example: stones with lava in their cracks.
+
+ * Its output `material` has everything, for the `material` input of Output or for `MaterialMix`. The others are the inputs that its Output node uses. What is connected to another input of Output replaces the one of the material.
+ * `MaterialMix` goes from one material to another with a mask. If only one of them uses an input, the other has its default value. `refraction` is the exception: with it the whole object is seen as glass.
+ * `UVs` replaces the texture coordinates of the material, keeping their tiling. What it makes from positions does not change.
+ * The global nodes of the material are the properties of the node, and each node has its own values. They are also in `material.uniforms` of the exported file, with names like `float_Lava_Inner_speed`.
+
+The graph saves a copy of the material, so it also works in another computer, and it does not change if the original does. In the menu of the node, "Update" reads the original again, and "Turn into nodes" replaces the node by the ones of the material, to edit them.
+
+The mesh, the light, the `instances` and the kind of material (Standard, Phong...) are the ones of the graph that is open. If that kind does not have an input, like `specular` in Standard, what the material has there is not used.
+
 Nodes that save work
 -----
 - `Gradient`: a color for each position, up to 6. Its output `value` is how bright the color is, as a number.

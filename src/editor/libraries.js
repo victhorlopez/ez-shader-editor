@@ -1,5 +1,5 @@
 // litegraph and ez-node-shaderlib are plain scripts of index.html. This is the only file that takes them from the page.
-export const { LiteGraph, LGraphCanvas, ShaderGraph, ShaderGraphCanvas, LGraphTexture, LGraphCubemap, EZShaderLib, hljs } = window;
+export const { LiteGraph, LGraphCanvas, ShaderGraph, ShaderGraphCanvas, LGraphTexture, LGraphCubemap, LGraphMaterial, EZShaderLib, hljs } = window;
 
 // Sizes and colors of the graphs saved until now, with others their nodes would overlap
 Object.assign(LiteGraph, {

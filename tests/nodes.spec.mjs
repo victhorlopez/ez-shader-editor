@@ -44,7 +44,7 @@ async function tryNode({ type, slot = 0, sources = {}, rejectedFirst = false }) 
 
 test('every palette node compiles', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    const cases = await page.locator('#palette [draggable="true"]').evaluateAll((items) => items.flatMap(({ id }) =>
+    const cases = await page.locator('#palette [draggable="true"]:not([id^="material"])').evaluateAll((items) => items.flatMap(({ id }) =>
         (LiteGraph.createNode(id).outputs || []).map((output, slot) => ({ type: id, slot, name: output.name, kind: output.type }))));
     expect(new Set(cases.map(({ type }) => type)).size).toBeGreaterThan(30);
 
@@ -60,8 +60,9 @@ test('every palette node compiles', async ({ editor, page }) => {
 test('every Output input works on its own', async ({ editor, page, renderer }) => {
     await editor.open('empty_graph.json');
     const inputs = await page.evaluate(() => testGraph.findNodesByType('core/Output')[0].inputs.map(({ name, type }) => ({ name, type })));
-    expect(inputs).toHaveLength(19);
+    expect(inputs).toHaveLength(20);
     for (const [index, { name, type }] of inputs.entries()) {
+        if (name === 'material') continue; // see material_nodes.spec.mjs
         if (renderer !== 'three-nodes' && index > 8) break; // the ones after `vertex offset` are only for node materials
         await page.evaluate(({ index, source }) => {
             testGraph.clear();
@@ -110,7 +111,7 @@ test('nodes accept any mix of types they can be wired with', async ({ editor, pa
 
 test('nodes compile with inputs left unconnected', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    const cases = await page.locator('#palette [draggable="true"]').evaluateAll((items) => items.flatMap(({ id }) => {
+    const cases = await page.locator('#palette [draggable="true"]:not([id^="material"])').evaluateAll((items) => items.flatMap(({ id }) => {
         const node = LiteGraph.createNode(id);
         const inputs = (node.inputs || []).map((input, index) => index);
         const slot = id.startsWith('texture/') ? 1 : 0; // slot 0 is the image itself
