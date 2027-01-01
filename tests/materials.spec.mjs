@@ -144,8 +144,11 @@ test('works in WebGLRenderer with WebGLNodesHandler', async ({ editor, page, bac
         const content = await exportMaterial(editor, page, graph, material);
         expectLit(await useMaterial(page, content, 'WebGLRenderer'));
     }
-    const subsurface = await useMaterial(page, await exportMaterial(editor, page, 'lee.json', 'subsurface'), 'WebGLRenderer');
-    expect(sum(subsurface.back), JSON.stringify(subsurface)).toBeGreaterThan(sum(subsurface.front)); // the light goes through
+    const [physical, subsurface] = [
+        await useMaterial(page, await exportMaterial(editor, page, 'lee.json', 'physical'), 'WebGLRenderer'),
+        await useMaterial(page, await exportMaterial(editor, page, 'lee.json', 'subsurface'), 'WebGLRenderer'),
+    ];
+    expect(sum(subsurface.back), JSON.stringify({ subsurface, physical })).toBeGreaterThan(sum(physical.back) * 4); // the light goes through
 });
 
 test('the material is saved with the graph', async ({ editor, page }) => {
