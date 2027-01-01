@@ -169,6 +169,95 @@ test('the patterns are the same in every target', async ({ editor, page, rendere
     raw.forEach((value, i) => expect(Math.abs(value - nodes[i]), `${JSON.stringify(cases[i])}: ${value} and ${nodes[i]}`).toBeLessThan(0.03));
 });
 
+// How the waves look from above, as [red, green, blue] in some places: what is connected is seen without light
+async function readWaves(editor, page, slot, properties = {}) {
+    await page.evaluate(({ slot, properties }) => {
+        testGraph.clear();
+        testGraph.material = 'basic';
+        Object.assign(vik.app.preview.view, { mesh: 'floor', camera: [0, 1.7, 0.001] });
+        const add = (type, properties) => {
+            const node = LiteGraph.createNode(type);
+            Object.assign(node.properties, properties);
+            testGraph.add(node);
+            return node;
+        };
+        const output = add('core/Output');
+        const settings = { Size: 1.3, Height: 0.2, Waves: 12, Spread: 0.7, Pull: 0.5, ...properties };
+        const waves = add('procedural/Waves', settings);
+        add('constants/Number', { value: 2.3 }).connect(0, waves, 1);
+        const is_raw = !testGraph.shader_target.materials;
+        let result = [waves, { normal: 1, height: 2, crest: 3, bump: 0 }[slot]];
+        if (slot === 'bump') { // the normal of the same height, calculated with the next pixels
+            result[0] = add('procedural/HeightToNormal', { Strength: settings.Height });
+            waves.connect(2, result[0], 0);
+        }
+        if (slot === 'normal' || slot === 'bump') { // from -1..1 to 0..1
+            const remap = add('math/Remap', { from_min: -1 });
+            result[0].connect(result[1], remap, 0);
+            result = [remap, 0];
+        } else {
+            const grey = add('coordinates/CompsToVec');
+            for (let i = 0; i < 3; ++i) result[0].connect(result[1], grey, i);
+            result = [grey, 0];
+        }
+        if (!result[0].connect(result[1], output, is_raw ? 2 : 0)) throw new Error('not connected');
+        if (is_raw) {
+            add('constants/Color', { color: '#000000' }).connect(0, output, 0);
+            add('constants/Number', { value: 0 }).connect(0, output, 3);
+        }
+        vik.app.compiler.compile(true, true);
+    }, { slot, properties });
+    await editor.expectCompiled();
+    const values = await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
+        const source = document.getElementById('preview_canvas');
+        const copy = document.createElement('canvas');
+        copy.width = source.width;
+        copy.height = source.height;
+        const context = copy.getContext('2d');
+        context.drawImage(source, 0, 0);
+        const side = Math.min(source.width, source.height) * 0.6;
+        const values = [];
+        for (let y = 0; y < 6; ++y) for (let x = 0; x < 6; ++x) {
+            const place = [source.width / 2 + side * (x / 5 - 0.5), source.height / 2 + side * (y / 5 - 0.5)];
+            values.push([...context.getImageData(Math.round(place[0]), Math.round(place[1]), 1, 1).data].slice(0, 3));
+        }
+        resolve(values);
+    })));
+    const linear = (value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    const is_linear = await page.evaluate(() => !!testGraph.shader_target.materials);
+    return values.flat().map((value) => (is_linear ? linear(value / 255) : value / 255));
+}
+
+const getRange = (values) => Math.max(...values) - Math.min(...values);
+
+test('Waves is the same in every target', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three-nodes');
+    editor.changes_renderer = true;
+    await editor.open('empty_graph.json');
+    const measure = async (id) => {
+        await page.locator('#renderer_select').selectOption(id);
+        await expect.poll(() => page.evaluate(() => testGraph.shader_target.label && !!testGraph.shader_target.materials)).toBe(id === 'three-nodes');
+        return { height: await readWaves(editor, page, 'height'), crest: await readWaves(editor, page, 'crest'), normal: await readWaves(editor, page, 'normal') };
+    };
+    const nodes = await measure('three-nodes');
+    const raw = await measure('three');
+    for (const name of ['height', 'crest', 'normal']) {
+        expect(getRange(raw[name]), name).toBeGreaterThan(0.2);
+        raw[name].forEach((value, i) => expect(Math.abs(value - nodes[name][i]), `${name} ${i}: ${value} and ${nodes[name][i]}`).toBeLessThan(0.03));
+    }
+});
+
+test('the normal of Waves is the one of its height', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    // HeightToNormal goes from pixel to pixel, so it is only a good measure if the sharpest waves are not small
+    for (const properties of [{}, { Pull: 0 }, { Pull: 1, Sharpness: 2, Waves: 4 }, { Direction: 140, Spread: 1 }]) {
+        const normal = await readWaves(editor, page, 'normal', properties);
+        const bump = await readWaves(editor, page, 'bump', properties);
+        expect(getRange(normal.filter((value, i) => i % 3 === 0))).toBeGreaterThan(0.1); // it is not flat
+        normal.forEach((value, i) => expect(Math.abs(value - bump[i]), `${JSON.stringify(properties)} ${i}: ${value} and ${bump[i]}`).toBeLessThan(0.04));
+    }
+});
+
 test('HeightToNormal leans away from what is higher', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await page.evaluate(() => {

@@ -108,6 +108,8 @@ The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the text
 
 `Noise` has three types: Smooth, Ridged, with bright lines like veins, and Turbulence, round like smoke. `Bricks`, `Checker`, `Dots` and `Hexagons` repeat in the texture coordinates, and give a mask and a random number for each cell. `Softness` makes their edges round, for `HeightToNormal`. `Shape` is only one circle, box, ring or polygon: with the `coordinate` of `Bricks` it is in each brick. `Brick_wall` and `Hex_panels` are examples.
 
+`Waves` is the surface of the sea, for a flat mesh that looks up, like Floor or Pool. It adds up to 32 waves and gives how they move the vertices, for `vertex offset`, and their exact normal, that does not depend on how many vertices there are. `height` and `crest` are for the color and the foam. It is not in the post-processes, because it needs a mesh. `Ocean` is an example.
+
 `Triplanar`, in `texture`, puts an image on the mesh from its three axes, so it needs no texture coordinates. It also does it with normal maps. `NormalBlend`, in `math`, joins two normals and keeps the details of both. `Mossy_bricks` is an example: the moss is where the bricks look up, and `RotateUV` turns its image.
 
 The nodes of `color` work with the numbers that the material has. In node materials the colors are linear, so the lightness of `RGBToHSL` is not the one of an image editor.
