@@ -8,7 +8,7 @@ export const mesh_names = meshes.map(({ id }) => id);
 
 const LIGHT = ['light_dir_x', 'light_dir_y', 'light_dir_z'];
 const listed = settings.filter(({ agent }) => agent);
-const getObject = (editor, { is_flag }) => (is_flag ? editor.view.flags : editor.scene_properties);
+const getObject = (editor, { is_flag }) => (is_flag ? editor.preview.view.flags : editor.document.scene_properties);
 
 // The schema of a setting, as tools.js needs it
 function getSchema({ value, choices, min, max, agent }) {
@@ -27,14 +27,14 @@ export const scene_input = {
 };
 
 export function getScene(editor) {
-    const { view, scene_properties: scene } = editor;
+    const { preview: { view }, document: { scene_properties: scene } } = editor;
     return {
         mesh: view.mesh,
-        material: editor.materials ? editor.material_id : 'raw shader',
+        material: editor.compiler.material_types ? editor.graph.material : 'raw shader',
         light_color: scene.color,
         light_direction: LIGHT.map((name) => scene[name]),
         environment: editor.textures.environment,
-        ...Object.fromEntries(listed.filter(({ needs_lighting }) => !needs_lighting || editor.has_lighting).map((setting) => [setting.name, getObject(editor, setting)[setting.name]])),
+        ...Object.fromEntries(listed.filter(({ needs_lighting }) => !needs_lighting || editor.preview.has_lighting).map((setting) => [setting.name, getObject(editor, setting)[setting.name]])),
         show_grid: view.show_grid,
         show_skybox: view.show_skybox,
     };
@@ -42,11 +42,11 @@ export function getScene(editor) {
 
 // The changes that an agent asks for, inside of Editor.edit
 export function applyScene(editor, { mesh, material, light_color, light_direction, environment, show_grid, show_skybox, ...values }) {
-    const { scene_properties, view } = editor;
+    const { document: { scene_properties }, preview: { view } } = editor;
     const choose = (value, choices, name) => readValue({ type: 'choice', choices }, value, name);
     if (material !== undefined) {
-        if (!editor.materials) throw new ToolError('Only node materials have a kind, and the editor is showing a raw shader. The person can change it in "Export as"');
-        editor.graph.material = choose(material, editor.materials.map(({ id }) => id), 'material');
+        if (!editor.compiler.material_types) throw new ToolError('Only node materials have a kind, and the editor is showing a raw shader. The person can change it in "Export as"');
+        editor.graph.material = choose(material, editor.compiler.material_types.map(({ id }) => id), 'material');
     }
     if (light_color !== undefined) scene_properties.color = readColor(light_color, 'light_color');
     if (light_direction !== undefined) {
@@ -58,7 +58,7 @@ export function applyScene(editor, { mesh, material, light_color, light_directio
         if (value === undefined) continue;
         const setting = listed.find((setting) => setting.name === name);
         if (!setting) throw new ToolError(`set_scene has nothing called "${name}"`);
-        if (setting.needs_lighting && !editor.has_lighting) throw new ToolError(`${name} is only for node materials, and the editor is showing a raw shader. The person can change it in "Export as"`);
+        if (setting.needs_lighting && !editor.preview.has_lighting) throw new ToolError(`${name} is only for node materials, and the editor is showing a raw shader. The person can change it in "Export as"`);
         const object = getObject(editor, setting);
         object[name] = readValue(describe(object, name, setting), value, name);
     }
@@ -67,8 +67,8 @@ export function applyScene(editor, { mesh, material, light_color, light_directio
         if (!file) throw new ToolError(`environment has to be one of ${(editor.images.cubemap || []).map(withoutExtension).join(', ')}`);
         editor.setEnvironment(file);
     }
-    if (mesh !== undefined) editor.setMesh(choose(mesh, mesh_names, 'mesh'));
-    if (show_grid !== undefined && readValue({ type: 'boolean' }, show_grid, 'show_grid') !== view.show_grid) editor.toggleGrid();
-    if (show_skybox !== undefined && readValue({ type: 'boolean' }, show_skybox, 'show_skybox') !== view.show_skybox) editor.toggleSkybox();
-    editor.reloadSettings();
+    if (mesh !== undefined) editor.preview.setMesh(choose(mesh, mesh_names, 'mesh'));
+    if (show_grid !== undefined && readValue({ type: 'boolean' }, show_grid, 'show_grid') !== view.show_grid) editor.preview.toggle('show_grid');
+    if (show_skybox !== undefined && readValue({ type: 'boolean' }, show_skybox, 'show_skybox') !== view.show_skybox) editor.preview.toggle('show_skybox');
+    editor.inspector.reloadSettings();
 }

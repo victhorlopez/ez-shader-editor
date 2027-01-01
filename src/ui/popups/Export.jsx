@@ -103,14 +103,14 @@ export function Export({ onClosed }) {
     const [selected, setSelected] = useState(null); // path of the file that is shown
     const [is_writing, setWriting] = useState(true);
     const [is_copied, setCopied] = useState(false);
-    const { code, renderer_id } = editor;
+    const { compiler: { code }, preview: { renderer_id } } = editor;
     // the one that was chosen can be missing in this renderer, and it comes back with the other one
     const format = formats.find(({ id, is_available }) => is_available && id === options.format) || formats.find(({ is_available }) => is_available);
 
     async function create(others) {
         if (!format) throw new Error('a post-process only works with node materials');
         const result = await editor.createExport({ ...options, format: format.id, ...others });
-        if (!result) throw new Error(`there is no ${kinds[editor.kind]}`);
+        if (!result) throw new Error(`there is no ${kinds[editor.document.kind]}`);
         return result;
     }
 
@@ -171,8 +171,8 @@ export function Export({ onClosed }) {
         <div id="export" className="absolute inset-x-0 top-[32px] bottom-[42px] flex">
             <div className="scroll-thin w-[220px] shrink-0 overflow-auto border-r border-[#252c39] p-[10px]">
                 <label className="mb-[8px] block border-b border-line pb-[10px]">Kind
-                    <select id="export_kind" className="mt-[4px] w-full bg-button" value={renderer_id ?? ''} onChange={(event) => editor.chooseRenderer(event.target.value)}>
-                        {editor.getRenderers().map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                    <select id="export_kind" className="mt-[4px] w-full bg-button" value={renderer_id ?? ''} onChange={(event) => editor.preview.chooseRenderer(event.target.value)}>
+                        {editor.preview.getRenderers().map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                     </select>
                 </label>
                 <div role="radiogroup" aria-label="What to export" className="mb-[8px] border-b border-line pb-[8px]">
@@ -192,7 +192,7 @@ export function Export({ onClosed }) {
                 {places.filter(([, { help }]) => help).map(([id, { help }]) => <div key={id} className="mt-[8px] border-t border-line pt-[8px] text-[11px] leading-[130%] text-text">{help}</div>)}
             </div>
             <div className="flex min-w-0 grow flex-col">
-                {editor.material_error && <div role="alert" className="bg-[#3a1c1c] px-[8px] py-[5px] text-[11px] text-[#f0b0b0]">The {kinds[editor.kind]} does not compile, so what is exported will not work</div>}
+                {editor.compiler.material_error && <div role="alert" className="bg-[#3a1c1c] px-[8px] py-[5px] text-[11px] text-[#f0b0b0]">The {kinds[editor.document.kind]} does not compile, so what is exported will not work</div>}
                 {result?.error && <div id="export_error" role="alert" className="p-[10px]">{result.error}</div>}
                 {result?.notes?.length > 0 && <ul id="export_notes" className="m-0 bg-title py-[5px] pr-[8px] pl-[22px] text-[11px] wrap-anywhere">{result.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
                 <div id="export_files" role="tablist" className="scroll-thin flex max-h-[84px] shrink-0 flex-wrap overflow-auto border-b border-[#252c39] bg-button">

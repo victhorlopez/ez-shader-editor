@@ -13,7 +13,7 @@ function Part({ id, language, text }) {
 }
 
 export function Code({ hidden }) {
-    const { code } = useEditor();
+    const { code } = useEditor().compiler;
     return <div id="code" className={`scroll-thin h-[calc(100%+6px)] overflow-auto ${hidden ? 'hidden' : ''}`}>
         {code && <div className="font-row text-[11px] text-text">
             {code.parts.map((part) => <div key={part.id}>

@@ -16,7 +16,7 @@ const withImage = (image) => ({ ...empty, format: 1, mesh: 'sphere', nodes: [
 
 const getImages = (page) => page.evaluate(() => testGraph._nodes.filter(({ properties }) => 'texture_url' in properties)
     .map(({ properties: { name, texture_url } }) => ({ name, texture_url })));
-const open = (page, text) => page.evaluate((text) => vik.app.openLink(text), text);
+const open = (page, text) => page.evaluate((text) => vik.app.files.openLink(text), text);
 const alert = (page) => page.getByRole('dialog', { name: 'Notification' });
 
 for (const [part, files] of inParts(listed, 4)) {
@@ -30,14 +30,14 @@ for (const [part, files] of inParts(listed, 4)) {
                     const shader = testGraph.generateShader(testGraph.shader_target);
                     return shader.material_code || shader.vertex_code + shader.fragment_code;
                 };
-                await app.openGraph(file);
-                const before = { code: getCode(), mesh: app.view.mesh, scene: JSON.stringify(app.scene_properties), flags: JSON.stringify(app.view.flags) };
-                const link = await app.createLink();
-                await app.clear();
+                await app.files.openGraph(file);
+                const before = { code: getCode(), mesh: app.preview.view.mesh, scene: JSON.stringify(app.document.scene_properties), flags: JSON.stringify(app.preview.view.flags) };
+                const link = await app.files.createLink();
+                await app.files.clear();
                 if (getCode() === before.code) throw new Error('nothing was cleared');
-                const is_open = await app.openLink(link.url);
-                const after = { code: getCode(), mesh: app.view.mesh, scene: JSON.stringify(app.scene_properties), flags: JSON.stringify(app.view.flags) };
-                return { before, after, is_open, length: link.url.length, missing: link.missing, missing_images: app.missing_images };
+                const is_open = await app.files.openLink(link.url);
+                const after = { code: getCode(), mesh: app.preview.view.mesh, scene: JSON.stringify(app.document.scene_properties), flags: JSON.stringify(app.preview.view.flags) };
+                return { before, after, is_open, length: link.url.length, missing: link.missing, missing_images: app.files.missing_images };
             }, file);
             expect(result.is_open, file).toBe(true);
             expect(result.after, file).toEqual(result.before);
@@ -60,13 +60,13 @@ test('Share copies the link, and it opens the graph in another page', async ({ e
     const other = await context.newPage();
     await other.goto(url.replace('/#', `/${query}#`));
     await expect.poll(() => other.evaluate(() => window.vik?.app.graph._nodes.length)).toBe(12);
-    await expect.poll(() => other.evaluate(() => vik.app.view.mesh)).toBe('box');
+    await expect.poll(() => other.evaluate(() => vik.app.preview.view.mesh)).toBe('box');
     // the same page with another link
     await other.evaluate((hash) => { location.hash = hash; }, `#graph=${pack(withImage({ name: 'lava' }))}`);
     await expect.poll(() => other.evaluate(() => vik.app.graph._nodes.length)).toBe(2);
     expect(await other.evaluate(() => location.hash)).not.toBe('');
     // the address does not say something that is not there
-    await other.evaluate(() => vik.app.openGraph('checkers.json'));
+    await other.evaluate(() => vik.app.files.openGraph('checkers.json'));
     expect(await other.evaluate(() => location.hash)).toBe('');
     await other.close();
 });
@@ -101,14 +101,14 @@ const broken = [
 for (const [part, cases] of inParts(broken, 5)) {
     test(`a link that is broken, too big or newer does not change the graph, part ${part}`, async ({ editor, page, renderer }) => {
         await editor.open('checkers.json');
-        const before = await page.evaluate(() => JSON.stringify(vik.app.getContent()));
+        const before = await page.evaluate(() => JSON.stringify(vik.app.document.getContent()));
         for (const [text, message] of cases) {
             expect(await open(page, text)).toBe(false);
             await expect(alert(page)).toContainText(message);
             await alert(page).getByRole('button', { name: 'Ok' }).dispatchEvent('click');
             await expect(alert(page)).toHaveCount(0);
         }
-        expect(await page.evaluate(() => JSON.stringify(vik.app.getContent()))).toBe(before);
+        expect(await page.evaluate(() => JSON.stringify(vik.app.document.getContent()))).toBe(before);
     });
 }
 
@@ -145,7 +145,7 @@ test('the addresses inside a link are never used', async ({ editor, page, shared
     expect(await open(page, pack(graph))).toBe(true);
     expect(await getImages(page)).toEqual([{ name: 'lava', texture_url: 'assets/textures/texture/lava.jpg' }, { name: 'mine', texture_url: '' }, { name: '../../secret', texture_url: '' }]);
     await expect(page.locator('#missing_images')).toContainText('mine');
-    expect(await page.evaluate(() => vik.app.missing_images.toSorted())).toEqual(['../../secret', 'inside', 'mine', 'value']);
+    expect(await page.evaluate(() => vik.app.files.missing_images.toSorted())).toEqual(['../../secret', 'inside', 'mine', 'value']);
     await editor.apply();
     await page.waitForTimeout(500);
     expect(asked.filter((url) => url.includes('example.com') || url.includes('list.json'))).toEqual([]);
@@ -155,7 +155,7 @@ test('the addresses inside a link are never used', async ({ editor, page, shared
     await expect(page.locator('#missing_images')).toHaveCount(0);
     await open(page, pack(graph));
     await expect(page.locator('#missing_images')).toBeVisible();
-    await page.evaluate(() => vik.app.openGraph('checkers.json')); // it has all of its images
+    await page.evaluate(() => vik.app.files.openGraph('checkers.json')); // it has all of its images
     await expect(page.locator('#missing_images')).toHaveCount(0);
 });
 
@@ -172,7 +172,7 @@ test('Share says what is not in the link before copying it', async ({ editor, pa
         const file = (name) => new File([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))], name, { type: 'image/png' });
         first.onDropFile(file('lava.png'));
         second.onDropFile(file('my photo.png'));
-        vik.app.view.mesh = 'drop_mesh';
+        vik.app.preview.view.mesh = 'drop_mesh';
     });
     await page.locator('#share').click();
     const share = page.getByRole('dialog', { name: 'Share' });
@@ -189,7 +189,7 @@ test('Share says what is not in the link before copying it', async ({ editor, pa
     expect(content.mesh).toBe('lee');
     // the one of the editor would be seen instead of it
     expect(content.nodes.filter(({ type }) => type.startsWith('texture/')).map(({ properties }) => [properties.name, properties.texture_url])).toEqual([['lava_2', ''], ['my photo', '']]);
-    expect(await page.evaluate(() => [vik.app.view.mesh, testGraph.findNodesByType('texture/TextureSample')[0].properties.name])).toEqual(['drop_mesh', 'lava']); // here it is the same
+    expect(await page.evaluate(() => [vik.app.preview.view.mesh, testGraph.findNodesByType('texture/TextureSample')[0].properties.name])).toEqual(['drop_mesh', 'lava']); // here it is the same
 });
 
 test('the link can be copied by hand if the browser does not let the page do it', async ({ editor, page }) => {
@@ -211,7 +211,7 @@ test('the mouse over a preview says its exact color', async ({ editor, page, ren
         testGraph.add(copy);
         copy.pos = [200, 300];
         color.connect(0, copy, 0);
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
         return copy.id;
     });
     await expect.poll(() => page.evaluate((id) => !!vik.app.previews.getImage(testGraph.getNodeById(id)), id)).toBe(true);
@@ -234,7 +234,7 @@ test('the mouse over a preview says its exact color', async ({ editor, page, ren
     await page.mouse.move(...await point(0.5, 0.5));
     await page.evaluate((id) => {
         testGraph.getNodeById(id).properties.B = 0;
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
     }, id);
     await expect(page.locator('#pixel_value')).toHaveText('0, 0, 0');
     await page.mouse.down();
@@ -250,11 +250,11 @@ test('the light and the environment can be turned off, only in the preview', asy
         return;
     }
     await page.evaluate(() => {
-        vik.app.setMesh('sphere');
-        vik.app.toggleGrid();
-        vik.app.toggleSkybox();
+        vik.app.preview.setMesh('sphere');
+        vik.app.preview.toggle('show_grid');
+        vik.app.preview.toggle('show_skybox');
     });
-    const getState = () => page.evaluate(() => [decodeURIComponent(vik.app.exportShader().url), JSON.stringify(vik.app.getContent())]);
+    const getState = () => page.evaluate(() => [decodeURIComponent(vik.app.exportShader().url), JSON.stringify(vik.app.document.getContent())]);
     const isBlack = async () => (await editor.previewColor()).every((value) => value < 3);
     for (const material of ['standard', 'phong']) {
         await page.locator('#material_select').selectOption(material);

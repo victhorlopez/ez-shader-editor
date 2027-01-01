@@ -7,7 +7,7 @@ import { useEditor } from '../useEditor.js';
 // The nodes, to drag them to the graph. With a finger they are added with a tap
 export function Palette({ hidden, onAdd }) {
     const editor = useEditor();
-    const categories = useMemo(() => getPalette(editor.kind), [editor.kind]);
+    const categories = useMemo(() => getPalette(editor.document.kind), [editor.document.kind]);
     const [text, setText] = useState('');
     const matches = ({ title, desc }) => [title, desc].some((value) => value.toLowerCase().includes(text.trim().toLowerCase()));
     return <div id="palette" className={`h-full flex-col ${hidden ? 'hidden' : 'flex'}`}>
@@ -19,7 +19,7 @@ export function Palette({ hidden, onAdd }) {
                 {nodes.map((node) => <ActionRow key={node.id} name={node.title} hidden={!matches(node)} id={node.id} title={node.desc} draggable
                     onClick={({ nativeEvent }) => {
                         if (!['touch', 'pen'].includes(nativeEvent.pointerType)) return;
-                        editor.addNode(node.id);
+                        editor.graph_view.addNode(node.id);
                         onAdd();
                     }}
                     onDragStart={(event) => event.dataTransfer.setData('text', node.id)} />)}

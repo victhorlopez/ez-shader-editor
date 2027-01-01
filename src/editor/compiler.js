@@ -38,6 +38,12 @@ export class Compiler {
         return !!this.#request;
     }
 
+    setLiveUpdate(value) {
+        this.live_update = value;
+        if (value) this.compile();
+        else this.#options.onChange();
+    }
+
     compile(force, draw) {
         const renderer = this.#options.getRenderer();
         if (renderer && (this.live_update || force)) this.#compile(renderer, draw);
@@ -152,7 +158,7 @@ export class Compiler {
 
     // ---- The material of the graph, only the node materials have it
 
-    get materials() {
+    get material_types() {
         if (this.#graph.shader_target !== node_target || getKind(this.#graph) !== 'material') return null;
         return Object.entries(node_target.materials).map(([id, { label }]) => ({ id, label }));
     }

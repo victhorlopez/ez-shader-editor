@@ -182,7 +182,7 @@ test('the inputs of Output depend on the material', async ({ editor, page }) => 
 test('the material is a property of Output, saved in the graph', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const read = () => page.evaluate(() => {
-        const { graph, output } = { graph: vik.app.getContent(), output: vik.app.output };
+        const { graph, output } = { graph: vik.app.document.getContent(), output: vik.app.graph.getOutputNode() };
         const { title, properties } = graph.nodes.find(({ type }) => type === 'core/Output');
         return { seen: output.getTitle(), title: title ?? 'Output', material: graph.material, is_twice: 'material' in properties };
     });
@@ -192,7 +192,7 @@ test('the material is a property of Output, saved in the graph', async ({ editor
     await page.evaluate(() => {
         const node = LiteGraph.createNode('constants/Number');
         testGraph.add(node);
-        vik.app.select(node);
+        vik.app.inspector.select(node);
     });
     await expect(page.locator('#material_select')).toHaveCount(0);
 });
@@ -208,9 +208,9 @@ test('a graph can not run its own code', async ({ editor, page }) => {
             testGraph.add(node);
             node.properties.value = { toFixed: () => value };
             node.connect(0, output, 5);
-            vik.app.compile(true, true);
-            await vik.app.ready;
-            errors.push(vik.app.material_error);
+            vik.app.compiler.compile(true, true);
+            await vik.app.compiler.ready;
+            errors.push(vik.app.compiler.material_error);
             testGraph.remove(node);
         }
         return { errors, hacked: window.hacked };
@@ -269,9 +269,9 @@ test('the shadows of the preview are as dark as in the raw shader', async ({ edi
     await editor.open('empty_graph.json'); // white
     await page.locator('#material_select').selectOption('lambert');
     await page.evaluate(() => {
-        vik.app.view.mesh = 'sphere';
-        vik.app.scene_properties.light_dir_x = vik.app.scene_properties.light_dir_y = 0;
-        vik.app.scene_properties.light_dir_z = -1; // from behind
+        vik.app.preview.view.mesh = 'sphere';
+        vik.app.document.scene_properties.light_dir_x = vik.app.document.scene_properties.light_dir_y = 0;
+        vik.app.document.scene_properties.light_dir_z = -1; // from behind
     });
     await expect.poll(async () => Math.abs((await editor.previewColor())[0] - 0.2 * 255)).toBeLessThan(4);
 });
@@ -300,7 +300,7 @@ test('the color space of an image can be chosen', async ({ editor, page }) => {
 for (const graph of ['water.json', 'glass.json']) {
     test(`${graph} is as bright as in the raw shader`, async ({ editor, page }) => {
         await editor.open(graph);
-        await page.evaluate(() => { vik.app.view.show_grid = false; }); // the raw shader only refracts the skybox
+        await page.evaluate(() => { vik.app.preview.view.show_grid = false; }); // the raw shader only refracts the skybox
         const brightness = async () => sum(await editor.previewColor(120)); // the water moves, so a small part of it is not enough
         await waitForMaterial(page);
         const nodes = await brightness();
@@ -319,7 +319,7 @@ test('SceneDepth is the distance to what is behind', async ({ editor, page }) =>
         await page.evaluate((material) => {
             testGraph.clear();
             testGraph.material = material;
-            vik.app.view.mesh = 'pool';
+            vik.app.preview.view.mesh = 'pool';
             const [output, depth, half, grey, black] = ['core/Output', 'coordinates/SceneDepth', 'math/Mul', 'coordinates/CompsToVec', 'constants/Color'].map((type) => {
                 const node = LiteGraph.createNode(type);
                 testGraph.add(node);
@@ -337,7 +337,7 @@ test('SceneDepth is the distance to what is behind', async ({ editor, page }) =>
                 none.properties.value = 0;
                 none.connect(0, output, 3); // no reflections
             }
-            vik.app.compile(true, true);
+            vik.app.compiler.compile(true, true);
         }, material);
         await editor.expectCompiled();
         // from the center of the water, in the direction of the camera, until the sand of createPool

@@ -4,7 +4,7 @@ import { test, expect } from './editor.mjs';
 // What is seen and what is saved
 function look(page) {
     return page.evaluate(async () => {
-        vik.app.view.show_grid = false;
+        vik.app.preview.view.show_grid = false;
         await vik.app.settle();
         for (let i = 0; i < 5; ++i) await new Promise(requestAnimationFrame);
         const copy = document.createElement('canvas');
@@ -18,9 +18,9 @@ function look(page) {
         return {
             pixels: [...context.getImageData(0, 0, 32, 32).data],
             state: {
-                content: vik.app.getContent(), view: vik.app.view, renderer: vik.app.renderer_id, live_update: vik.app.live_update,
-                previews: vik.app.show_previews, model: [vik.app.has_model, vik.app.shows_model, vik.app.model_size], undo: [vik.app.history.can_undo, vik.app.history.can_redo], actions: vik.agent.actions.length,
-                copies: vik.app.copies.length, saved: vik.app.saved_content, storage: { ...localStorage }, images: Object.keys(vik.app.textures.entries).sort(),
+                content: vik.app.document.getContent(), view: vik.app.preview.view, renderer: vik.app.preview.renderer_id, live_update: vik.app.compiler.live_update,
+                previews: vik.app.previews.enabled, model: [vik.app.preview.has_model, vik.app.preview.shows_model, vik.app.preview.model_size], undo: [vik.app.history.can_undo, vik.app.history.can_redo], actions: vik.agent.actions.length,
+                copies: vik.app.files.copies.length, saved: vik.app.files.saved_content, storage: { ...localStorage }, images: Object.keys(vik.app.textures.entries).sort(),
                 text: document.getElementById('layout').innerText, elements: names(document.getElementById('layout')),
             },
         };
@@ -43,20 +43,20 @@ test('starting again is the same as loading the page', async ({ editor, page, sh
     await page.getByText('Code', { exact: true }).click();
     await page.evaluate(async () => {
         vik.app.setEnvironment('studio.jpg');
-        Object.assign(vik.app.scene_properties, { environment_intensity: 2, environment_rotation: 90, tone_mapping: 'AgX' });
-        vik.app.toggleSkybox();
-        vik.app.toggleGrid();
-        vik.app.toggleLight();
-        vik.app.toggleEnvironment();
-        vik.app.setLiveUpdate(false);
-        if (vik.app.has_previews) vik.app.togglePreviews();
-        await vik.app.addModel(new File(['v 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 1\nvt 0 0\nf 1/1/1 2/1/1 3/1/1\n'], 'mine.obj'));
-        vik.app.keepCopy(vik.app.getContent());
+        Object.assign(vik.app.document.scene_properties, { environment_intensity: 2, environment_rotation: 90, tone_mapping: 'AgX' });
+        vik.app.preview.toggle('show_skybox');
+        vik.app.preview.toggle('show_grid');
+        vik.app.preview.toggle('show_light');
+        vik.app.preview.toggle('show_environment');
+        vik.app.compiler.setLiveUpdate(false);
+        if (vik.app.preview.has_node_previews) vik.app.togglePreviews();
+        await vik.app.preview.addModelFile(new File(['v 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 1\nvt 0 0\nf 1/1/1 2/1/1 3/1/1\n'], 'mine.obj'));
+        vik.app.files.keepCopy(vik.app.document.getContent());
         vik.app.graph.add(LiteGraph.createNode('constants/Color'));
         vik.app.history.finish();
         await vik.agent.run('get_graph');
     });
-    expect(await page.evaluate(() => vik.app.shows_model)).toBe(true);
+    expect(await page.evaluate(() => vik.app.preview.shows_model)).toBe(true);
     await page.locator('#clean_graph').click(); // a popup is left open
     await shared.clean(page.viewportSize());
     expect(shared.must_load).toBe(false);
@@ -66,4 +66,15 @@ test('starting again is the same as loading the page', async ({ editor, page, sh
     expect(started.state).toEqual(loaded.state);
     const difference = started.pixels.reduce((sum, value, i) => sum + Math.abs(value - loaded.pixels[i]), 0) / started.pixels.length;
     expect(difference).toBeLessThan(0.5);
+});
+
+test('the search of nodes does not stay after stopping', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const { x, y } = await editor.graphPoint([150, 300]);
+    await page.mouse.dblclick(x, y);
+    await expect(page.locator('.litesearchbox')).toBeVisible();
+    await editor.open('empty_graph.json');
+    await expect(page.locator('.litesearchbox')).toHaveCount(0);
+    await page.locator('.search').fill('fresnel');
+    await expect(page.locator('.search')).toHaveValue('fresnel');
 });

@@ -60,5 +60,5 @@ export async function chooseModel(page, name, buffer) {
 
 export async function addModel(page, buffer, name = 'mine.glb') {
     await chooseModel(page, name, buffer);
-    await expect.poll(() => page.evaluate(() => vik.app.shows_model)).toBe(true);
+    await expect.poll(() => page.evaluate(() => vik.app.preview.shows_model)).toBe(true);
 }

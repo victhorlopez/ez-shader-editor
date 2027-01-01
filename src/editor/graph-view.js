@@ -59,6 +59,7 @@ export class GraphView {
     }
 
     dispose() {
+        this.canvas?.search_box?.close(); // it is in the page and not in the canvas, and it does not let others have the focus
         this.canvas?.stopRendering();
         this.canvas?.unbindEvents();
     }

@@ -2,7 +2,7 @@
 import { test, expect } from './editor.mjs';
 
 const run = (page, name, input = {}) => page.evaluate(async ([name, input]) => (await vik.agent.run(name, input)).result, [name, input]);
-const getContent = (page) => page.evaluate(() => JSON.stringify(vik.app.getContent().nodes.map(({ id, type, properties, title, inputs }) => [id, type, properties, title, inputs])));
+const getContent = (page) => page.evaluate(() => JSON.stringify(vik.app.document.getContent().nodes.map(({ id, type, properties, title, inputs }) => [id, type, properties, title, inputs])));
 
 const STONE = [
     { do: 'add', name: 'Stains', type: 'procedural/Noise', properties: { Scale: 6 } },
@@ -32,7 +32,7 @@ test('every node of the palette is explained', async ({ editor, page }) => {
 
 test('the explanation is in Node Details', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await page.evaluate(() => vik.app.select(vik.app.graph.findNodesByType('core/Output')[0]));
+    await page.evaluate(() => vik.app.inspector.select(vik.app.graph.findNodesByType('core/Output')[0]));
     await expect(page.locator('#node_help')).toContainText('metalness');
 });
 
@@ -333,7 +333,7 @@ test('the nodes are put in groups', async ({ editor, page }) => {
 test('a group that is not valid changes nothing', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await run(page, 'edit_graph', { changes: [...STONE, ...LAYERS] });
-    const before = await page.evaluate(() => JSON.stringify(vik.app.getContent()));
+    const before = await page.evaluate(() => JSON.stringify(vik.app.document.getContent()));
     for (const [change, text] of [
         [{ do: 'group', nodes: ['Dark'] }, 'name'],
         [{ do: 'group', name: 'X' }, 'needs its nodes'],
@@ -342,7 +342,7 @@ test('a group that is not valid changes nothing', async ({ editor, page }) => {
         [{ do: 'ungroup', name: 'X' }, '"Pattern"'],
     ]) expect((await run(page, 'edit_graph', { changes: [change] })).error, JSON.stringify(change)).toContain(text);
     expect((await run(page, 'edit_graph', { changes: [{ do: 'group', name: 'X', nodes: ['Dark'] }, { do: 'group', name: 'Y', nodes: ['Dark'] }] })).error).toContain('only be in one');
-    expect(await page.evaluate(() => JSON.stringify(vik.app.getContent()))).toBe(before);
+    expect(await page.evaluate(() => JSON.stringify(vik.app.document.getContent()))).toBe(before);
 });
 
 // Left is red, right is green, up is blue
@@ -382,7 +382,7 @@ test('the preview is seen from other sides, and the person does not notice it', 
     expect((await run(page, 'look_at_preview', { zoom: 90 })).error).toContain('from 1 to 6');
     expect((await run(page, 'look_at_preview', { view: 'inside' })).error).toContain('front');
 
-    expect(await page.evaluate(() => vik.app.view.mesh)).toBe('sphere');
+    expect(await page.evaluate(() => vik.app.preview.view.mesh)).toBe('sphere');
     expect(await getContent(page)).toBe(content);
     const after = await editor.previewColor();
     expect(Math.max(...after.map((value, i) => Math.abs(value - before[i])))).toBeLessThan(5);
@@ -414,10 +414,10 @@ test('the graph is given as a link and as a file', async ({ editor, page }) => {
     expect(left_out).toEqual({});
     const { graph } = await run(page, 'save_graph');
     await run(page, 'open_graph', { example: 'empty' });
-    expect(await page.evaluate((url) => vik.app.openLink(url), url)).toBe(true);
+    expect(await page.evaluate((url) => vik.app.files.openLink(url), url)).toBe(true);
     expect(await getContent(page)).toBe(before);
     await run(page, 'open_graph', { example: 'empty' });
-    await page.evaluate((graph) => vik.app.setContent(graph), graph);
+    await page.evaluate((graph) => vik.app.document.setContent(graph), graph);
     expect(await getContent(page)).toBe(before);
 });
 

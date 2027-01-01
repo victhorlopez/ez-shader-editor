@@ -19,7 +19,7 @@ const countPrograms = (page) => page.evaluate(() => {
 test('changing a number does not compile anything, and it is seen and exported', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const id = await page.evaluate(() => {
-        vik.app.view.mesh = 'plane';
+        vik.app.preview.view.mesh = 'plane';
         const [number, mul, color] = ['constants/Number', 'math/Mul', 'constants/Color'].map((type) => {
             const node = LiteGraph.createNode(type);
             testGraph.add(node);
@@ -41,7 +41,7 @@ test('changing a number does not compile anything, and it is seen and exported',
         color.connect(0, mul, 0);
         number.connect(0, mul, 1);
         mul.connect(0, output, 2); // emission
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
         return number.id;
     });
     await editor.expectCompiled();
@@ -51,7 +51,7 @@ test('changing a number does not compile anything, and it is seen and exported',
     for (const value of [0.123, -0.25, 0.875]) {
         await page.evaluate(([id, value]) => {
             testGraph.getNodeById(id).properties.value = value;
-            vik.app.compile(true, true);
+            vik.app.compiler.compile(true, true);
         }, [id, value]);
         // the code that people see has the number
         expect((await editor.expectCompiled()).fragment).toContain(value.toFixed(3));
@@ -82,7 +82,7 @@ test('the numbers inside of a material do not compile anything either', async ({
                 if (['Scale', 'B', 'alpha', 'UTiling'].includes(name) && typeof value === 'number') node.properties[name] = value * 1.1;
             }
         }
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
     });
     await editor.expectCompiled();
     await waitForPreviews(page);
@@ -92,7 +92,7 @@ test('the numbers inside of a material do not compile anything either', async ({
 test('the previous material and images are seen while the new ones are compiled', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const ids = await page.evaluate(() => {
-        vik.app.view.mesh = 'plane';
+        vik.app.preview.view.mesh = 'plane';
         const [color, noise, mix] = ['constants/Color', 'procedural/Noise', 'math/Mul'].map((type) => {
             const node = LiteGraph.createNode(type);
             testGraph.add(node);
@@ -102,7 +102,7 @@ test('the previous material and images are seen while the new ones are compiled'
         color.connect(0, mix, 0);
         noise.connect(0, mix, 1);
         mix.connect(0, testGraph.findNodesByType('core/Output')[0], 2);
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
         return [noise.id, mix.id];
     });
     await editor.expectCompiled();
@@ -113,13 +113,13 @@ test('the previous material and images are seen while the new ones are compiled'
         // several changes, faster than they can be compiled
         for (let i = 0; i < 12; ++i) {
             noise.properties.Octaves = 1 + i % 6;
-            vik.app.compile(true, true);
+            vik.app.compiler.compile(true, true);
             await new Promise(requestAnimationFrame);
             if (!vik.app.previews.getImage(noise) || !vik.app.previews.getImage(mix)) ++missing;
         }
-        const was_compiling = vik.app.is_compiling;
-        await vik.app.ready;
-        return { missing, was_compiling, is_compiling: vik.app.is_compiling, error: vik.app.material_error };
+        const was_compiling = vik.app.compiler.is_compiling;
+        await vik.app.compiler.ready;
+        return { missing, was_compiling, is_compiling: vik.app.compiler.is_compiling, error: vik.app.compiler.material_error };
     }, ids);
     expect(result).toEqual({ missing: 0, was_compiling: true, is_compiling: false, error: null });
 });
@@ -147,7 +147,7 @@ test('each node gives the same image as with its numbers in the code', async ({ 
                 }
             });
         }
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
     }, types);
     const read = async () => {
         await waitForPreviews(page);
@@ -168,7 +168,7 @@ test('each node gives the same image as with its numbers in the code', async ({ 
         testGraph.shader_target.createLive = null;
         vik.app.togglePreviews(); // all of them are made again
         vik.app.togglePreviews();
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
     });
     const plain = await read();
     const different = live.filter(([type, pixels], i) => type !== plain[i]?.[0] || pixels.some((value, j) => Math.abs(value - plain[i][1][j]) > 2)).map(([type]) => type);
@@ -185,9 +185,9 @@ test('an error is still told, and it can be fixed', async ({ editor, page, rende
         const errors = [];
         for (const value of [{ toFixed: () => 'missing' }, 0.5]) {
             node.properties.value = value;
-            vik.app.compile(true, true);
-            await vik.app.ready;
-            errors.push(vik.app.material_error);
+            vik.app.compiler.compile(true, true);
+            await vik.app.compiler.ready;
+            errors.push(vik.app.compiler.material_error);
         }
         return errors;
     });

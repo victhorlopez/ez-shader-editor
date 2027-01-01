@@ -21,7 +21,18 @@ export class GraphDocument {
         graph.scene_properties = this.scene_properties;
     }
 
-    // As `set` reads it
+    // material or postprocess, see `kinds` in postprocess.js
+    get kind() {
+        return getKind(this.#graph);
+    }
+
+    // Whose work it comes from, as it is written in its Output node
+    get based_on() {
+        const value = this.#graph.getOutputNode()?.properties.based_on;
+        return typeof value === 'string' ? value.trim() : '';
+    }
+
+    // As setContent reads it
     getContent() {
         const { preview, effects } = this.#parts;
         const content = this.#graph.serialize();

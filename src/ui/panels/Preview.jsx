@@ -1,15 +1,17 @@
-import { meshes, model_mesh } from '../../editor/scene.js';
+import { meshes } from '../../editor/scene.js';
+import { preview_tools } from '../commands.js';
+import { useCommands } from '../useCommands.js';
 import { useEditor } from '../useEditor.js';
 
-function Button({ id, icon, title, is_off, onClick }) {
+function Button({ id, icon, title, is_on, onClick }) {
     return <div className="float-left mr-[7px] cursor-pointer font-bar text-[16px] font-bold text-text hover:text-bright">
-        <a id={id} title={title} aria-pressed={is_off === undefined ? undefined : !is_off} className={is_off ? 'opacity-40' : ''} onClick={onClick}><i className={`fa ${icon}`} /></a>
+        <a id={id} title={title} aria-pressed={is_on} className={is_on === false ? 'opacity-40' : ''} onClick={onClick}><i className={`fa ${icon}`} /></a>
     </div>;
 }
 
 // Whose work the graph is based on. Graphs are files that people share, so only the addresses of web pages are links.
 export function Credits() {
-    const { based_on } = useEditor();
+    const { based_on } = useEditor().document;
     if (!based_on) return null;
     return <div id="credits" className="absolute bottom-[12px] left-[12px] max-w-[calc(100%-24px)] rounded-[3px] bg-back/80 px-[7px] py-[4px] font-row text-[11px] text-light wrap-anywhere">
         based on: {/^https?:\/\//i.test(based_on)
@@ -18,20 +20,11 @@ export function Credits() {
     </div>;
 }
 
-// What goes over the preview. Its canvas is next to it, the editor puts it there. `onOpen` is to choose a file with a mesh
-export function PreviewButtons({ onOpen }) {
+// What goes over the preview. Its canvas is next to it, the editor puts it there
+export function PreviewButtons() {
     const editor = useEditor();
     return <div id="mesh-changer" className="absolute top-[15px] right-[15px]">
-        {meshes.map(({ id, icon, label }) => <Button key={id} id={id} icon={icon} title={label} onClick={() => editor.setMesh(id)} />)}
-        <Button id="grid" icon="fa-th" title="Toggle Grid" onClick={() => editor.toggleGrid()} />
-        <Button id="cubemap" icon="fa-file-image-o" title="Toggle Skybox" onClick={() => editor.toggleSkybox()} />
-        {editor.has_lighting && <>
-            <Button id="light" icon="fa-lightbulb-o" title="Light, only for the preview" is_off={!editor.view.show_light} onClick={() => editor.toggleLight()} />
-            <Button id="environment" icon="fa-cloud" title="Environment, only for the preview" is_off={!editor.view.show_environment} onClick={() => editor.toggleEnvironment()} />
-        </>}
-        {(editor.kind === 'postprocess' || editor.postprocess.length > 0) && editor.has_postprocess
-            && <Button id="postprocess" icon="fa-adjust" title="Post-process, only for the preview" is_off={!editor.view.show_postprocess} onClick={() => editor.togglePostProcess()} />}
-        <Button id="drop_mesh" icon="fa-folder-open" title="Your model" onClick={() => editor.has_model ? editor.setMesh(model_mesh) : onOpen()} />
-        <Button id="open_mesh" icon="fa-upload" title="Open your model (.glb or .obj)" onClick={onOpen} />
+        {meshes.map(({ id, icon, label }) => <Button key={id} id={id} icon={icon} title={label} onClick={() => editor.preview.setMesh(id)} />)}
+        {useCommands(preview_tools).map(({ id, icon, title, is_on, run }) => <Button key={id} id={id} icon={icon} title={title} is_on={is_on} onClick={run} />)}
     </div>;
 }
