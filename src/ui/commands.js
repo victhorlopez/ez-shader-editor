@@ -84,6 +84,10 @@ const list = [
     },
     { id: 'zoom_fit', title: 'See everything, or what is selected (F)', icon: 'fa-arrows-alt', keys: ['f'], needs_graph: true, run: ({ editor }) => editor.graph_view.zoomToFit() },
     { id: 'arrange', title: 'Reorganize the nodes', icon: 'fa-sitemap', run: ({ editor }) => editor.arrange() },
+    {
+        id: 'all_links', title: 'Show all wires, also the ones of Time, UV, positions and normals', icon: 'fa-code-fork',
+        is_on: ({ editor }) => editor.graph_view.shows_all_links, run: ({ editor }) => editor.toggleAllLinks(),
+    },
     { id: 'find_node', title: 'Find a node (Ctrl+F)', icon: 'fa-search', run: ({ find }) => find.toggle() },
     { id: 'find_again', keys: ['ctrl+f'], needs_graph: true, run: ({ find }) => find.open() }, // the code has the search of the browser
 
@@ -121,7 +125,7 @@ const list = [
 // Where the buttons are, in order
 export const top_bar = ['load_graph', 'download_code', 'export_code', 'share', 'use_agent', 'live_update', 'apply', 'node_previews', 'clean_graph',
     'change_layout', 'about', 'contact'];
-export const graph_tools = ['undo', 'redo', 'zoom_fit', 'arrange', 'find_node'];
+export const graph_tools = ['undo', 'redo', 'zoom_fit', 'arrange', 'all_links', 'find_node'];
 export const touch_tools = ['select_nodes', 'copy_nodes', 'paste_nodes', 'clone_nodes', 'delete_nodes'];
 export const preview_tools = ['grid', 'cubemap', 'light', 'environment', 'postprocess', 'drop_mesh', 'open_mesh'];
 

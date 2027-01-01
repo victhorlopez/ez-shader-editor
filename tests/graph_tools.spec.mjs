@@ -287,3 +287,50 @@ test('the palette says what the nodes do, and it is also searched', async ({ edi
     await expect(page.locator('#palette [id="math/Mul"]')).toBeVisible();
     await expect(page.locator('#palette [id="math/Sin"]')).toBeHidden();
 });
+
+test('The links of Time, UV... are labels, but not with one of their nodes selected or with all the wires', async ({ editor, page }) => {
+    await editor.open('stylized_water.json');
+    // what is drawn now, without drawing it here: it has to be done by itself
+    const look = () => page.evaluate(async () => {
+        for (let i = 0; i < 3; ++i) await new Promise(requestAnimationFrame);
+        const canvas = testGraph.list_of_graphcanvas[0];
+        return { chips: canvas.link_chips.map(({ link }) => link.id), wires: [...new Set(canvas.visible_links.map(({ id }) => id))] };
+    });
+    const before = await code(page);
+    const saved = await page.evaluate(() => JSON.stringify(testGraph.serialize()));
+    const start = await look();
+    expect(start.chips.length).toBeGreaterThan(10);
+    expect(start.wires.filter((id) => start.chips.includes(id))).toEqual([]);
+
+    // they fit in the space between the columns
+    expect(await page.evaluate(() => Math.max(...testGraph.list_of_graphcanvas[0].link_chips.map(({ width }) => width)))).toBeLessThan(51);
+
+    // the node where they start, and one where they end
+    const [chip] = start.chips;
+    for (const end of ['origin_id', 'target_id']) {
+        await page.evaluate(([id, end]) => {
+            const canvas = testGraph.list_of_graphcanvas[0];
+            canvas.processNodeSelected(testGraph.getNodeById(testGraph.links[id][end]), {});
+        }, [chip, end]);
+        const selected = await look();
+        expect(selected.chips).not.toContain(chip);
+        expect(selected.wires).toContain(chip);
+    }
+    await page.evaluate(() => testGraph.list_of_graphcanvas[0].deselectAllNodes());
+    expect((await look()).chips).toEqual(start.chips);
+
+    await page.locator('#all_links').click();
+    const all = await look();
+    expect(all.chips).toEqual([]);
+    expect(all.wires).toEqual(expect.arrayContaining(start.chips));
+
+    // it is only how they are drawn
+    expect(await code(page)).toBe(before);
+    expect(await page.evaluate(() => JSON.stringify(testGraph.serialize()))).toBe(saved);
+
+    // and it is remembered
+    await editor.open('stylized_water.json');
+    expect((await look()).chips).toEqual([]);
+    await page.locator('#all_links').click();
+    expect((await look()).chips.length).toBe(start.chips.length);
+});

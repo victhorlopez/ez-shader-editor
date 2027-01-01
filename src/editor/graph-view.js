@@ -7,6 +7,7 @@ import { Touch } from './touch.js';
 export class GraphView {
     uses_touch = matchMedia('(pointer: coarse)').matches; // or since the first finger
     canvas = null; // the one of litegraph, after start
+    shows_all_links = false; // without it, the ones of Time, UV... are only a label in the input
     #graph;
     #options;
     #touch = null; // the fingers
@@ -34,6 +35,7 @@ export class GraphView {
         const canvas = this.canvas = new ShaderGraphCanvas(html_canvas, this.#graph);
         canvas.background_image = 'img/grid.png';
         canvas.getPreviewImage = getPreviewImage;
+        canvas.show_link_chips = !this.shows_all_links;
         this.resize(...getSize(element));
 
         // double click on the background to search a node, without the ones that are not in the palette
@@ -146,6 +148,12 @@ export class GraphView {
     arrange() {
         this.#graph.arrange();
         this.canvas.showArea(this.#graph.getArea());
+        this.draw();
+    }
+
+    setAllLinks(shows_all_links) {
+        this.shows_all_links = shows_all_links;
+        if (this.canvas) this.canvas.show_link_chips = !shows_all_links;
         this.draw();
     }
 

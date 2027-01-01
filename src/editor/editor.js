@@ -78,6 +78,7 @@ export class Editor {
             onDropFile: (name, text) => this.files.open(name, () => JSON.parse(text)),
             signal,
         });
+        this.graph_view.shows_all_links = readChoice('all_links', { on: 1, off: 1 }) === 'on';
         this.inspector = new Inspector(graph, {
             onChange,
             compile: () => this.compiler.compile(false, true),
@@ -273,6 +274,12 @@ export class Editor {
         this.previews.setEnabled(!this.previews.enabled);
         saveChoice('previews', this.previews.enabled ? 'on' : 'off');
         this.graph_view.draw();
+        this.#notify();
+    }
+
+    toggleAllLinks() {
+        this.graph_view.setAllLinks(!this.graph_view.shows_all_links);
+        saveChoice('all_links', this.graph_view.shows_all_links ? 'on' : 'off');
         this.#notify();
     }
 
