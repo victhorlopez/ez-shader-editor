@@ -18,7 +18,7 @@ import { PhoneFrame } from './phone/PhoneFrame.jsx';
 import { usePhone } from './phone/usePhone.js';
 import { About } from './popups/About.jsx';
 import { AgentSetup } from './popups/AgentSetup.jsx';
-import { Alert, Confirm } from './popups/dialogs.jsx';
+import { Alert, New } from './popups/dialogs.jsx';
 import { Download } from './popups/Download.jsx';
 import { Export } from './popups/Export.jsx';
 import { GraphPicker, ImagePicker } from './popups/pickers.jsx';
@@ -116,10 +116,14 @@ export function App({ editor, agent }) {
     const popups = {
         graph: () => <GraphPicker title="Load Graph" onPick={(name) => editor.openGraph(`${name.toLowerCase()}.json`)}
             onLink={(text) => editor.openLink(text)} onFile={() => pickFile((file) => editor.openFile(file))} onClosed={closePopup} />,
-        material: ({ node }) => <GraphPicker title="Choose Material" only_materials onPick={(name) => editor.setMaterial(node, name)}
+        material: ({ node }) => <GraphPicker title="Choose Material" kind="material" only_materials onPick={(name) => editor.setMaterial(node, name)}
             onFile={() => pickFile((file) => editor.setMaterialFromFile(node, file))} onClosed={closePopup} />,
         image: ({ kind, onPick }) => <ImagePicker kind={kind} onPick={onPick} onClosed={closePopup} />,
-        clear: () => <Confirm message="Are you sure you want to delete the graph?" onYes={() => editor.clear()} onClosed={closePopup} />,
+        effect: () => <GraphPicker title="Add Post-process" kind="postprocess" onPick={(name) => editor.addEffect(name)}
+            onFile={() => pickFile((file) => editor.addEffectFromFile(file))} onClosed={closePopup} />,
+        subject: () => <GraphPicker title="Material of the Preview" kind="material" only_materials onPick={(name) => editor.chooseSubject(name)}
+            onFile={() => pickFile((file) => editor.chooseSubjectFromFile(file))} onClosed={closePopup} />,
+        new: () => <New onPick={(kind) => editor.clear(kind)} onClosed={closePopup} />,
         download: () => <Download onClosed={closePopup} />,
         export: () => <Export onClosed={closePopup} />,
         agent: () => <AgentSetup onClosed={closePopup} />,
@@ -131,11 +135,11 @@ export function App({ editor, agent }) {
     const actions = {
         onLoad: () => setPopup({ type: 'graph' }),
         onDownload: () => setPopup({ type: 'download' }),
-        onExport: () => setPopup({ type: 'export' }),
+        onExport: () => setPopup(editor.can_export ? { type: 'export' } : { type: 'alert', message: 'A post-process can not be exported yet. Download saves its graph.' }),
         onShare: share,
         onAgent: () => setPopup({ type: 'agent' }),
         has_agent: agent.actions.length > 0,
-        onClear: () => setPopup({ type: 'clear' }),
+        onNew: () => setPopup({ type: 'new' }),
         onAbout: () => setPopup({ type: 'about' }),
     };
 
@@ -169,7 +173,8 @@ export function App({ editor, agent }) {
         </Panel>
         <Panel {...layout.panels.side}>
             <Palette hidden={layout.side_tab !== 'Palette'} onAdd={layout.onAdd} />
-            <Properties hidden={layout.side_tab !== 'Properties'} onEnvironment={() => setPopup({ type: 'image', kind: 'cubemap', onPick: (file) => editor.setEnvironment(file) })} />
+            <Properties hidden={layout.side_tab !== 'Properties'} onEffect={() => setPopup({ type: 'effect' })} onSubject={() => setPopup({ type: 'subject' })}
+                onUpdateEffect={(effect) => effect.source ? editor.updateEffect(effect) : pickFile((file) => editor.updateEffect(effect, file))} onEnvironment={() => setPopup({ type: 'image', kind: 'cubemap', onPick: (file) => editor.setEnvironment(file) })} />
             <Agent agent={agent} hidden={layout.side_tab !== 'Agent'} onSetup={() => setPopup({ type: 'agent' })} />
             {phone && <Code hidden={layout.side_tab !== 'Code'} />}
         </Panel>

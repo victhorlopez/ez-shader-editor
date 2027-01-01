@@ -154,7 +154,7 @@ export class Previews {
             const shader = item.material_shader;
             // the globals are uniforms, they change without another shader
             let values = JSON.stringify([shader.values, Object.values(shader.globals).map((global) => EZShaderLib.getGlobalValue(global))]);
-            if (shader.shape === 'scene' || shader.shape === 'screen') {
+            if (['scene', 'screen', 'image'].includes(shader.shape)) {
                 if (item.values && !is_step) continue; // the camera can move in every frame, and these are slower
                 values += this.#renderer.getSceneState();
             }

@@ -9,7 +9,7 @@ export class ToolError extends Error {}
 const isNumber = (name) => /^#?\d+$/.test(name);
 const getOwnTitle = (node) => (node.title && node.title !== LiteGraph.registered_node_types[node.type]?.title ? node.title.trim() : '');
 
-export const getOutput = (graph) => graph.findNodesByType('core/Output')[0];
+export const getOutput = (graph) => graph.getOutputNode();
 
 export function getNodeName(node) {
     if (node === getOutput(node.graph)) return 'Output';

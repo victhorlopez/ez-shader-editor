@@ -16,7 +16,7 @@ const upgrades = {
 };
 
 const fields = ['last_node_id', 'last_link_id', 'nodes', 'links', 'groups', 'config', 'extra', 'version', 'material', 'materials',
-    'mesh', 'camera', 'show_grid', 'show_skybox', 'node_flags', 'scene_properties'];
+    'mesh', 'camera', 'kind', 'postprocess', 'subject', 'show_grid', 'show_skybox', 'node_flags', 'scene_properties'];
 
 function isObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -37,6 +37,9 @@ export function readContent(data) {
         for (let from = format; from < FORMAT; ++from) upgrades[from](graph);
         for (const { type } of graph.nodes) if (!Object.hasOwn(LiteGraph.registered_node_types, type)) unknown.add(String(type));
         for (const material of Object.values(graph.materials || {})) read(material?.graph);
+        if (graph.postprocess !== undefined && !Array.isArray(graph.postprocess)) throw new Error('Its post-processes are not valid');
+        for (const effect of graph.postprocess || []) read(effect?.graph);
+        if (graph.subject) read(graph.subject.graph);
     };
     read(data);
     // The graphs from before the format can have nodes that were removed long ago. They are opened without them, and when they are

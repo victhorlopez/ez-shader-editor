@@ -4,8 +4,8 @@ import fs from 'node:fs';
 
 const graphs = new URL('graphs/', import.meta.url);
 
-export const KINDS = ['material', 'demo'];
-export const CATEGORIES = ['Metal', 'Glass & liquid', 'Stone & ground', 'Fabric', 'Paint & plastic', 'Organic', 'Stylized', 'Effects'];
+export const KINDS = ['material', 'demo', 'postprocess'];
+export const CATEGORIES = ['Metal', 'Glass & liquid', 'Stone & ground', 'Fabric', 'Paint & plastic', 'Organic', 'Stylized', 'Effects', 'Post-process'];
 
 // What a material has if something is connected to one of these inputs of Output
 const FEATURES = {
@@ -41,6 +41,8 @@ export function readCatalog() {
         const file = new URL(`${name.toLowerCase()}.json`, graphs);
         check(fs.existsSync(file), 'there is no graph with that name');
         const graph = JSON.parse(fs.readFileSync(file, 'utf8'));
+        check((graph.kind === 'postprocess') === (kind === 'postprocess'), 'kind is not the one of the graph');
+        if (kind === 'postprocess') return { name, kind, category, tags, material: 'post-process', features: getFeatures(graph) };
         check(graph.material, 'the graph does not say its material, save it again with the editor');
         return { name, kind, category, tags, material: graph.material, features: getFeatures(graph) };
     });

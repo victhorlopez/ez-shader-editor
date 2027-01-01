@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { ThreePreview, getFaces } from './three-common.js';
+import { PostProcess } from './three-post.js';
 
 const target = EZShaderLib.targets['three-nodes'];
 
@@ -64,6 +65,8 @@ class ThreeNodesRenderer extends ThreePreview {
         this.screen.visible = false;
         this.screen.renderOrder = 2;
         this.scene.add(this.screen);
+
+        this.post = new PostProcess(renderer, this.scene, this.camera, (shader) => this.getTextures(shader));
         this.resize(width, height);
     }
 
@@ -77,6 +80,7 @@ class ThreeNodesRenderer extends ThreePreview {
         else if (source) this.sources[name] = { image: source, cube: !!cube };
         if (name === this.environment) this.updateEnvironment();
         if (this.getShader()?.samplers.some((sampler) => this.getName(sampler.name) === name)) this.resetMaterial();
+        if (this.post.shaders.some(({ samplers }) => samplers.some((sampler) => this.getName(sampler.name) === name))) this.post.reset();
     }
 
     getTextureNames() {
@@ -118,6 +122,7 @@ class ThreeNodesRenderer extends ThreePreview {
             this.updateEnvironment();
         });
         if (this.getShader()?.samplers.some((sampler) => sampler.name === 'cube_default')) this.resetMaterial();
+        if (this.post.shaders.some(({ samplers }) => samplers.some(({ name }) => name === 'cube_default'))) this.post.reset();
     }
 
     // null if it can't be read, and the cubemap stays
@@ -133,9 +138,15 @@ class ThreeNodesRenderer extends ThreePreview {
     }
 
     async reset() {
+        this.post.dispose();
         await super.reset();
         for (const loading of Object.values(this.hdrs)) (await loading)?.dispose();
         this.hdrs = {};
+    }
+
+    dispose() {
+        this.post.dispose();
+        super.dispose();
     }
 
     updateEnvironment() {
@@ -143,10 +154,30 @@ class ThreeNodesRenderer extends ThreePreview {
         if (this.shows_environment) this.scene.environment = this.environment_texture; // what is compiled before the next frame needs it
     }
 
+    getTextures(shader) {
+        return Object.fromEntries(shader.samplers.map(({ uniform, name, cube, color }) => [uniform, this.getTexture(name, cube, color)]));
+    }
+
     createMaterial(shader) {
-        const textures = {};
-        for (const { uniform, name, cube, color } of shader.samplers) textures[uniform] = this.getTexture(name, cube, color);
-        return target.createMaterial(shader, THREE, TSL, textures);
+        return target.createMaterial(shader, THREE, TSL, this.getTextures(shader));
+    }
+
+    setPostProcess(shaders) {
+        return this.post.set(shaders);
+    }
+
+    async createPreview(shader) {
+        if (shader.shape !== 'image') return super.createPreview(shader);
+        try {
+            return this.post.createPreview(shader);
+        } catch { // the graph has the same error
+            return null;
+        }
+    }
+
+    disposePreview(material) {
+        if (material.render) material.dispose();
+        else super.disposePreview(material);
     }
 
     // The errors of WebGPU are written in the console
@@ -235,23 +266,42 @@ class ThreeNodesRenderer extends ThreePreview {
     }
 
     drawPreview(material, shader, side) {
+        if (shader.shape === 'image') return this.drawImagePreview(material, shader, side);
         this.updateGlobals(material, shader);
         if (shader.shape === 'scene' || shader.shape === 'screen') return this.drawScenePreview(material, shader.shape, side);
         return super.drawPreview(material, shader, side);
     }
 
-    // What has to be drawn again when it changes: the camera and the meshes
+    // The middle of the scene after a part of the post-process, in the whole canvas
+    drawImagePreview(preview, shader, side) {
+        const area = this.getSquare(side);
+        if (!area) return null;
+        this.updateUniforms(); // the material can be new, without its values
+        preview.render((effect) => this.updateGlobals(effect, shader));
+        return area;
+    }
+
+    getSquare(side) {
+        const { width, height } = this.canvas;
+        const square = Math.min(width, height);
+        if (square < 16) return null;
+        return { canvas: this.canvas, x: Math.floor((width - square) / 2), y: Math.floor((height - square) / 2), side: square,
+            size: Math.min(square, Math.round(side * this.renderer.getPixelRatio())) };
+    }
+
+    // What has to be drawn again when it changes: the camera, the meshes, and what gives them their color
     getSceneState() {
         const { width, height } = this.canvas;
-        return [width, height, this.main.geometry.uuid, this.main.visible, this.grid.visible, this.pool.visible, ...this.camera.matrixWorld.elements].join();
+        return [width, height, this.main.geometry.uuid, this.main.visible, this.grid.visible, this.pool.visible, ...this.camera.matrixWorld.elements,
+            this.main.material.uuid, this.shader?.values, this.scene.background?.uuid, this.scene.environment?.uuid, this.scene.environmentIntensity,
+            this.scene.environmentRotation.y, this.light.intensity, this.light.color.getHex(), ...this.light.position].join();
     }
 
     // The value with the depth of the real scene, seen by its camera. Everything else is drawn without color, only for its depth.
     // The whole canvas is used, because the depth is read by the position in the screen, and the middle of it is the image.
     drawScenePreview(material, shape, side) {
-        const { width, height } = this.canvas;
-        const square = Math.min(width, height);
-        if (square < 16) return null;
+        const area = this.getSquare(side);
+        if (!area) return null;
         const is_screen = shape === 'screen';
         const { background } = this.scene;
         const changed = [];
@@ -283,8 +333,7 @@ class ThreeNodesRenderer extends ThreePreview {
             mesh.material = previous;
             for (const [object, own] of changed) object.material = own;
         }
-        return { canvas: this.canvas, x: Math.floor((width - square) / 2), y: Math.floor((height - square) / 2), side: square,
-            size: Math.min(square, Math.round(side * this.renderer.getPixelRatio())) };
+        return area;
     }
 
     updateGlobals(material, { globals, values }) {
@@ -323,7 +372,8 @@ class ThreeNodesRenderer extends ThreePreview {
         this.scene.environmentRotation.y = this.scene.backgroundRotation.y = rotation;
         // only here: the images of the nodes and the textures of the .glb are values
         this.renderer.toneMapping = THREE[TONE_MAPPINGS[tone_mapping]] ?? THREE.NoToneMapping;
-        this.renderer.render(this.scene, this.camera);
+        if (this.post.is_active && view.show_postprocess) this.post.render((effect, shader) => this.updateGlobals(effect, shader));
+        else this.renderer.render(this.scene, this.camera);
         this.renderer.toneMapping = THREE.NoToneMapping;
     }
 }

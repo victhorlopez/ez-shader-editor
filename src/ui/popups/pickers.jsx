@@ -48,12 +48,13 @@ const field = 'rounded-[3px] border border-line bg-back px-[8px] text-light outl
 /**
  * To choose one of the examples. The images are made with: npm run thumbnails
  *
+ *   kind            only the ones of this kind, see `kinds` in postprocess.js. Without it there are all of them
  *   only_materials  hides the ones that are more a scene than a material, until the person asks for them
  *   onPick          gets its name
  *   onLink          gets the link of a graph that was pasted, without it there is no place for that
  *   onFile          when the person wants one of their files, without it there is no button for that
  */
-export function GraphPicker({ title, only_materials, onPick, onLink, onFile, onClosed }) {
+export function GraphPicker({ title, kind, only_materials, onPick, onLink, onFile, onClosed }) {
     const { uses_touch } = useEditor();
     const [catalog, setCatalog] = useState([]);
     const [text, setText] = useState('');
@@ -62,7 +63,8 @@ export function GraphPicker({ title, only_materials, onPick, onLink, onFile, onC
     const [has_demos, setHasDemos] = useState(!only_materials);
     useEffect(() => { loadCatalog().then(setCatalog, console.error); }, []);
 
-    const available = has_demos ? catalog : catalog.filter(({ kind }) => kind !== 'demo');
+    const of_kind = catalog.filter((example) => !kind || (example.kind === 'postprocess') === (kind === 'postprocess'));
+    const available = has_demos ? of_kind : of_kind.filter((example) => example.kind !== 'demo');
     const found = findExamples(available, { text, category, material });
     return <Popup title={title} width={640} height={560} onClosed={onClosed}>
         {(close) => <div className="flex h-full w-full flex-col pt-[42px]">
@@ -83,7 +85,7 @@ export function GraphPicker({ title, only_materials, onPick, onLink, onFile, onC
                         value={text} onChange={(event) => setText(event.target.value)} className={`search min-w-0 flex-1 py-[4px] ${field}`} />
                     <select aria-label="Type of material" value={material} onChange={(event) => setMaterial(event.target.value)} className={field}>
                         <option value="">Any type</option>
-                        {getTypes(catalog).map((type) => <option key={type} value={type}>{capitalize(type)}</option>)}
+                        {getTypes(of_kind).map((type) => <option key={type} value={type}>{capitalize(type)}</option>)}
                     </select>
                     {only_materials && <label className="flex cursor-pointer items-center gap-[4px] text-[11px] whitespace-nowrap">
                         <input type="checkbox" checked={has_demos} onChange={(event) => {

@@ -1,12 +1,13 @@
 // Every saved graph must load completely and generate the same, valid shader.
 import fs from 'node:fs';
-import { test, expect } from './editor.mjs';
+import { test, expect, canDraw } from './editor.mjs';
 
 const folder = new URL('../graphs/', import.meta.url);
 
 for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.json'))) {
     test(`graph ${file}`, async ({ editor, page, renderer }) => {
         const saved = JSON.parse(fs.readFileSync(new URL(file, folder), 'utf8'));
+        test.skip(!canDraw(renderer, file), 'only the node materials can draw it');
         await editor.open(file);
 
         expect(await editor.nodeTypes()).toEqual(saved.nodes.map((node) => node.type).sort());

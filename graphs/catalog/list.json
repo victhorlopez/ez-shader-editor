@@ -36,5 +36,9 @@
     { "name": "Marble", "kind": "material", "category": "Stone & ground", "tags": ["veins", "polished", "procedural"] },
     { "name": "Wood", "kind": "material", "category": "Organic", "tags": ["tree", "rings", "brown", "procedural"] },
     { "name": "Brick_wall", "kind": "material", "category": "Stone & ground", "tags": ["bricks", "wall", "mortar", "procedural"] },
-    { "name": "Hex_panels", "kind": "material", "category": "Stylized", "tags": ["hexagons", "honeycomb", "science fiction", "animated", "procedural"] }
+    { "name": "Hex_panels", "kind": "material", "category": "Stylized", "tags": ["hexagons", "honeycomb", "science fiction", "animated", "procedural"] },
+    { "name": "Vignette", "kind": "postprocess", "category": "Post-process", "tags": ["film", "grain", "old", "border"] },
+    { "name": "Pixelate", "kind": "postprocess", "category": "Post-process", "tags": ["retro", "blocks", "8-bit"] },
+    { "name": "Chromatic_aberration", "kind": "postprocess", "category": "Post-process", "tags": ["lens", "colors", "border"] },
+    { "name": "Outline", "kind": "postprocess", "category": "Post-process", "tags": ["edges", "comic", "toon", "depth"] }
 ]

@@ -20,7 +20,8 @@
  *                                   shader.instances is how many copies of the mesh have to be drawn
  *                                   If the target has createLive, shader comes from it: with the same code and other `values`
  *                                   nothing has to be compiled
- *   render(view)                    view is {mesh, flags, camera, show_grid, show_skybox, environment}. camera is where it starts, or null,
+ *   setPostProcess(shaders)         optional, the post-processes over the preview, in order. Returns null, or the errors
+ *   render(view)                    view is {mesh, flags, camera, show_grid, show_skybox, show_postprocess, environment}. camera is where it starts, or null,
  *                                   and environment is {intensity, rotation, tone_mapping}, see getEnvironment in src/editor/environment.js
  *   environment_result              optional, a promise that ends when the .hdr is loaded
  *   has_lighting                    optional, true if render also reads view.show_light, view.show_environment and view.environment

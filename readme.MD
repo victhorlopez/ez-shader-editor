@@ -42,6 +42,18 @@ With `refraction`, what is behind the object is added to the albedo, like in the
 
 **Raw shader (expert)** is a `RawShaderMaterial` with all the GLSL code, for `WebGLRenderer`. It has its own light, in its uniforms, so it ignores the ones of the scene.
 
+Post-processes
+-----
+A post-process changes the image of the whole scene, like an outline or a vignette. It is another graph, with its own file, so the same one works over any material. New makes an empty one, and Load has some examples.
+
+ * Its output is ScreenOutput. SceneColor and SceneDistance read the image and how far each pixel is, also in other places with their UVs, and ScreenSize helps to move by pixels. The nodes that need a mesh, like its normals, are not in its palette.
+ * Properties chooses which material is seen under it.
+ * A material has a list of them in Properties, and they are drawn in that order. They are copies, inside of the file of the material: the arrows in a circle get the last version of an example. The material itself, and what it exports, is the same with or without them.
+
+They only work with node materials, and they can not be exported yet.
+
+What kinds of graphs there are, and which nodes each one accepts, is in `src/litegraph/graph_kinds.js` of ez-node-shaderlib. `js/renderers/three-post.js` draws them.
+
 Making materials with an agent
 -----
 An agent, like ChatGPT or Claude, can make a material in the graph that is open. It uses the AI that the person already has, in its own chat, so the editor does not need a key or a server. The AI Agent button has the steps to connect each agent, and the Agent tab has ideas to copy and lists what the agent did, with an Undo.

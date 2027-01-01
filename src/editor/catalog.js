@@ -1,5 +1,5 @@
 // What the nodes are: the texts of node_help.js in ez-node-shaderlib, with the slots and the properties that they really have.
-import { LiteGraph } from './libraries.js';
+import { LiteGraph, ShaderGraph } from './libraries.js';
 import { getPalette } from './palette.js';
 import { describeNode } from './properties.js';
 
@@ -7,9 +7,9 @@ const NO_HELP = { use: '', inputs: [], outputs: [], properties: {} };
 
 export const getHelp = (type) => LiteGraph.registered_node_types[type]?.help || NO_HELP;
 
-// The types for an agent. The palette does not have Output, because every graph has one already, and a Reroute is only to move links
-export function getTypes() {
-    return ['core/Output', ...getPalette().flatMap(({ nodes }) => nodes.map(({ id }) => id)).filter((id) => id !== 'tools/Reroute')];
+// The types for an agent. The palette does not have the output, because every graph has one already, and a Reroute is only to move links
+export function getTypes(kind) {
+    return [ShaderGraph.getOutputType(kind), ...getPalette(kind).flatMap(({ nodes }) => nodes.map(({ id }) => id)).filter((id) => id !== 'tools/Reroute')];
 }
 
 // The name of a slot, as it is seen in the node. Some are called A, B or C inside

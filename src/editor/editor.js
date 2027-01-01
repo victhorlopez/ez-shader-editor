@@ -10,6 +10,7 @@ import { getModelSize, packModel, readModelFile, unpackModel } from './model.js'
 import { known, readChoice, saveChoice } from './preferences.js';
 import { describeNode } from './properties.js';
 import { createLive, renderers } from './renderers.js';
+import { CopyShaders, createCopy, getKind, hasPostProcess, kinds, readEffects, readSubject } from './postprocess.js';
 import { clearLink, createLink, hasLink, pack, unpack } from './share.js';
 import { Previews } from './previews.js';
 import { Textures } from './textures.js';
@@ -35,7 +36,8 @@ export class Editor {
         flags: { flip_normals: false, depth_test: true, depth_write: true, blending: false, blending_mode: 'additive', two_sided: false },
         show_grid: true,
         show_skybox: true,
-        show_light: true, // these two are only to look at the material: they are not saved, and not all the renderers have them
+        show_postprocess: true,
+        show_light: true, // these three are only to look at the material: they are not saved, and not all the renderers have them
         show_environment: true,
     }, 'environment', { enumerable: true, get: () => getEnvironment(this.scene_properties) });
 
@@ -61,6 +63,8 @@ export class Editor {
     details = { id: 0, node: null, rows: [] };
     globals = [];
     settings_id = 0;
+    postprocess = []; // the ones over the material, see postprocess.js
+    subject = null; // the material under the post-process that is open, without it there is a grey one
     has_no_uvs = false; // the mesh that the person just added has no texture coordinates
     missing_images = []; // names of the ones that were not in the link of the graph
     saved_content = null; // the graph of the last visit, until the person says what to do with it
@@ -74,6 +78,7 @@ export class Editor {
     #autosave = new Autosave(() => this.getContent(), this.#end.signal);
     #copies = new Copies();
     #open_request = 0;
+    #copy_shaders = new CopyShaders();
 
     #listeners = new Set();
     #handlers = {};
@@ -233,7 +238,7 @@ export class Editor {
 
         // double click on the background to search a node, without the ones that are not in the palette
         graph_canvas.onSearchBox = (helper, text) => Object.keys(LiteGraph.registered_node_types).filter((type) =>
-            !LiteGraph.registered_node_types[type].skip_list && type.toLowerCase().includes(text.toLowerCase()));
+            !LiteGraph.registered_node_types[type].skip_list && ShaderGraph.acceptsNode(this.kind, type) && type.toLowerCase().includes(text.toLowerCase()));
 
         graph_canvas.onNodeSelected = (node) => this.select(node);
         // also without a click on a node: with a rectangle, or when nothing is selected any more
@@ -454,7 +459,7 @@ export class Editor {
 
     // The material of the graph, only the node materials have it
     get materials() {
-        if (this.graph.shader_target !== node_target) return null;
+        if (this.graph.shader_target !== node_target || this.kind !== 'material') return null;
         return Object.entries(node_target.materials).map(([id, { label }]) => ({ id, label }));
     }
 
@@ -496,13 +501,21 @@ export class Editor {
 
             const shader = this.graph.shader_output;
             if (shader) this.#addSceneGlobals(shader);
-            const result = this.#renderer.setMaterial(shader && createLive(this.graph.shader_target, shader));
+            // what goes with it. Without the shader of the graph the preview shows that there is an error
+            const is_material = this.kind === 'material';
+            const copy_errors = [];
+            const material = is_material ? shader : this.#getCopyShader(this.subject, copy_errors);
+            const effects = is_material ? this.#getEffectShaders(copy_errors) : [shader].filter(Boolean);
+            const { shader_target } = this.graph;
+            const effects_error = this.#renderer.setPostProcess?.(effects.map((effect) => createLive(shader_target, effect))) || null;
+            error ||= effects_error || (is_material || shader ? null : 'There is no ScreenOutput') || copy_errors.join('\n') || null;
+            const result = this.#renderer.setMaterial(material && createLive(shader_target, material));
             const request = this.#material_request = {};
             const finish = (material_error) => {
                 if (request !== this.#material_request) return; // there is another one after it
                 this.#material_request = null;
                 const previous = this.material_error;
-                this.material_error = error || material_error;
+                this.material_error = error || (is_material || this.subject ? material_error : null); // without a subject there is no shader
                 if (this.material_error !== previous) this.#notify();
                 if (error) console.error(error);
                 if (shader && this.material_error) {
@@ -517,6 +530,24 @@ export class Editor {
             if (draw) this.draw();
         }
         this.#notify();
+    }
+
+    // null if it can't be written, and `errors` says why
+    #getCopyShader(copy, errors = []) {
+        if (!copy) return null;
+        try {
+            const shader = this.#copy_shaders.get(copy, this.graph.shader_target, this.scene_properties);
+            if (shader) this.#addSceneGlobals(shader);
+            return shader;
+        } catch (error) {
+            errors.push(`${copy.name}: ${error.message || error}`);
+            return null;
+        }
+    }
+
+    #getEffectShaders(errors) {
+        if (!this.has_postprocess) return [];
+        return this.postprocess.filter(({ is_on }) => is_on).map((effect) => this.#getCopyShader(effect, errors)).filter(Boolean);
     }
 
     draw() {
@@ -655,6 +686,8 @@ export class Editor {
         for (const name of Object.keys(this.#background)) if (!this.view[name]) content[name] = false;
         content.node_flags = this.view.flags;
         content.scene_properties = this.graph.scene_properties;
+        if (this.postprocess.length) content.postprocess = this.postprocess;
+        if (this.subject) content.subject = this.subject;
         return content;
     }
 
@@ -686,7 +719,11 @@ export class Editor {
         this.#readBackground(content);
     }
 
-    #setGraph(content) {
+    #setGraph({ postprocess, subject, ...content }) {
+        const is_material = getKind(content) === 'material';
+        this.postprocess = is_material && postprocess ? this.#keepCopies(this.postprocess, readEffects({ postprocess })) : [];
+        this.subject = !is_material && subject ? this.#keepCopies([this.subject], [readSubject({ subject })])[0] : null;
+        content.kind = getKind(content);
         if (content.node_flags) this.view.flags = readValues(this.view.flags, content.node_flags);
         this.scene_properties = this.graph.scene_properties = content.scene_properties
             ? readValues({ ...this.default_scene_properties, ...default_environment_properties }, content.scene_properties) : this.default_scene_properties;
@@ -695,6 +732,11 @@ export class Editor {
         this.#updateEnvironment();
         this.#updateMaterial();
         this.#resetProperties(this.graph._nodes);
+    }
+
+    // The ones that did not change are the same objects, so their shaders are not written again
+    #keepCopies(previous, copies) {
+        return copies.map((copy) => previous.find((other) => JSON.stringify(other) === JSON.stringify(copy)) || copy);
     }
 
     // A step of the history. In the same graph, the person keeps looking at the same place
@@ -771,8 +813,99 @@ export class Editor {
         }
     }
 
-    clear() {
-        return this.openGraph('empty_graph.json');
+    // A new graph, one of `kinds`
+    clear(kind = 'material') {
+        return this.openGraph(kind === 'postprocess' ? 'empty_postprocess.json' : 'empty_graph.json');
+    }
+
+    // ---- Post-process: the ones over a material, and the material under one
+
+    get kind() {
+        return getKind(this.graph);
+    }
+
+    // Only the node materials can draw them
+    get has_postprocess() {
+        return hasPostProcess(this.graph.shader_target) && !!this.#renderer?.setPostProcess;
+    }
+
+    togglePostProcess() {
+        this.view.show_postprocess = !this.view.show_postprocess;
+        this.#notify();
+    }
+
+    // `name` is one of the examples
+    addEffect(name) {
+        return this.#tryCopy(name, 'postprocess', async () => this.#createCopy(name), (copy) => { this.postprocess = [...this.postprocess, { ...copy, is_on: true }]; });
+    }
+
+    addEffectFromFile(file) {
+        return this.#tryCopy(file.name, 'postprocess', async () => [LiteGraph.removeExtension(file.name), '', JSON.parse(await file.text())],
+            (copy) => { this.postprocess = [...this.postprocess, { ...copy, is_on: true }]; });
+    }
+
+    // Reads the original again. The ones of a file have to be given
+    updateEffect(effect, file) {
+        return this.#tryCopy(effect.name, 'postprocess', async () => (file ? [effect.name, '', JSON.parse(await file.text())] : this.#createCopy(effect.source)),
+            (copy) => { this.postprocess = this.postprocess.map((other) => (other === effect ? { ...copy, name: effect.name, is_on: effect.is_on } : other)); });
+    }
+
+    toggleEffect(effect) {
+        this.#setEffects(this.postprocess.map((other) => (other === effect ? { ...effect, is_on: !effect.is_on } : other)));
+    }
+
+    removeEffect(effect) {
+        this.#setEffects(this.postprocess.filter((other) => other !== effect));
+    }
+
+    // `steps` is -1 to draw it before the previous one
+    moveEffect(effect, steps) {
+        const effects = this.postprocess.filter((other) => other !== effect);
+        effects.splice(Math.max(0, this.postprocess.indexOf(effect) + steps), 0, effect);
+        this.#setEffects(effects);
+    }
+
+    #setEffects(effects) {
+        this.postprocess = effects;
+        this.compile(true, true);
+    }
+
+    // The material that is seen under the post-process, with its mesh and its light
+    chooseSubject(name) {
+        return this.#tryCopy(name, 'material', async () => this.#createCopy(name), (copy, content) => this.#setSubject(copy, content));
+    }
+
+    chooseSubjectFromFile(file) {
+        return this.#tryCopy(file.name, 'material', async () => [LiteGraph.removeExtension(file.name), '', JSON.parse(await file.text())],
+            (copy, content) => this.#setSubject(copy, content));
+    }
+
+    #setSubject(copy, content) {
+        this.subject = copy;
+        this.#setView(content);
+        if (content.node_flags) this.view.flags = readValues(this.view.flags, content.node_flags);
+        this.scene_properties = this.graph.scene_properties = readValues({ ...this.default_scene_properties, ...default_environment_properties }, content.scene_properties);
+        this.#updateEnvironment();
+        ++this.settings_id;
+    }
+
+    async #createCopy(name) {
+        return [name.replace(/_/g, ' '), name, await loadGraph(name)];
+    }
+
+    async #tryCopy(name, kind, read, use) {
+        const document = this.#open_request;
+        try {
+            const [title, source, data] = await read();
+            const content = readContent(data);
+            const copy = createCopy(title, source, content, kind);
+            if (document !== this.#open_request) return; // another graph was opened in the meantime
+            use(copy, content);
+            this.compile(true, true);
+        } catch (error) {
+            console.warn(error);
+            this.#handlers.error?.(`${name} could not be used as a ${kinds[kind]}: ${error.message || error}`);
+        }
     }
 
     // A graph can hide the grid and the skybox
@@ -805,6 +938,11 @@ export class Editor {
         return result && { name: result.file.name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(result.file.content)}` };
     }
 
+    // A post-process can not be exported yet
+    get can_export() {
+        return this.kind === 'material';
+    }
+
     // What can be exported with this renderer, see export/index.js
     getExportFormats() {
         return this.#renderer ? describeFormats(this.#renderer) : [];
@@ -820,7 +958,7 @@ export class Editor {
 
     #writeShader() {
         let shader = this.graph.shader_output;
-        if (!shader) return null;
+        if (!shader || !this.can_export) return null;
         if (this.live_update) { // the globals can have other values since it was compiled
             shader = this.graph.generateShader(this.graph.shader_target);
             this.#addSceneGlobals(shader);
@@ -929,7 +1067,8 @@ export class Editor {
     // When the material is seen with all its images, or after a few seconds if something does not load
     async settle() {
         await this.ready;
-        const names = (this.graph.shader_output?.samplers || []).map(({ name }) => name);
+        const shaders = [this.graph.shader_output, this.#getCopyShader(this.subject), ...this.#getEffectShaders()];
+        const names = shaders.flatMap((shader) => shader?.samplers || []).map(({ name }) => name);
         if (await this.textures.wait(names)) await this.#renderer.material_result;
         await this.#renderer?.environment_result;
     }
@@ -967,7 +1106,7 @@ export class Editor {
     // ---- Properties
 
     get output() {
-        return this.graph.findNodesByType('core/Output')[0] || null;
+        return this.graph.getOutputNode();
     }
 
     // Shows the properties of a node. Without it, the ones of Output: they are the ones of the whole material
@@ -1052,7 +1191,7 @@ function getSize(element) {
 
 function describeCode(shader, label) {
     const parts = shader.material_code
-        ? [{ id: 'material_code', title: 'Material Code', language: 'javascript' }]
+        ? [{ id: 'material_code', title: shader.is_postprocess ? 'Post-process Code' : 'Material Code', language: 'javascript' }]
         : [{ id: 'vertex_code', title: 'Vertex Code', language: 'glsl' }, { id: 'fragment_code', title: 'Fragment Code', language: 'glsl' }];
     return { label, parts: parts.map((part) => ({ ...part, text: shader[part.id] })) };
 }

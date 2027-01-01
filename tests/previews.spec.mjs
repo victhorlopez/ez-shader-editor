@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { test, expect } from './editor.mjs';
+import { test, expect, canDraw } from './editor.mjs';
 
 // The images inside the nodes. ez-render does not draw them.
 test.beforeEach(({ renderer }) => test.skip(renderer === 'ez', 'it has no previews'));
@@ -196,7 +196,7 @@ test('the modes of SceneDepth compile in both shaders, and the older graphs have
 test('the preview of every palette node compiles', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const missing = await page.evaluate(async () => {
-        const types = Object.keys(LiteGraph.registered_node_types).filter((type) => !LiteGraph.registered_node_types[type].skip_list);
+        const types = Object.keys(LiteGraph.registered_node_types).filter((type) => !LiteGraph.registered_node_types[type].skip_list && ShaderGraph.acceptsNode('material', type));
         const nodes = [];
         types.forEach((type) => {
             const node = LiteGraph.createNode(type);
@@ -223,7 +223,8 @@ test('the preview of every palette node compiles', async ({ editor, page }) => {
 });
 
 for (const file of fs.readdirSync('graphs').filter((name) => name.endsWith('.json'))) {
-    test(`there is space for the previews: ${file}`, async ({ editor, page }) => {
+    test(`there is space for the previews: ${file}`, async ({ editor, page, renderer }) => {
+        test.skip(!canDraw(renderer, file), 'only the node materials can draw it');
         await editor.open(file);
         const overlaps = await page.evaluate(() => {
             vik.app.draw();

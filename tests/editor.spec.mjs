@@ -135,10 +135,10 @@ test('Load menu works without the image of a graph', async ({ editor, page }) =>
     await expect.poll(() => editor.nodeTypes()).toContain('texture/TextureSampleCube');
 });
 
-test('Clean Up empties the graph', async ({ editor, page }) => {
+test('New starts an empty material', async ({ editor, page }) => {
     await editor.open();
     await page.locator('#clean_graph').click();
-    await page.getByRole('button', { name: 'Yes' }).click();
+    await page.locator('#new_material').click();
     await expect.poll(() => editor.nodeTypes()).toEqual([output]);
     await editor.expectCompiled();
 });

@@ -37,7 +37,7 @@ function openHere(event, onOpen) {
     onOpen();
 }
 
-export function TopBar({ is_full_screen, onFullScreen, onLoad, onDownload, onExport, onShare, onAgent, has_agent, onClear, onAbout }) {
+export function TopBar({ is_full_screen, onFullScreen, onLoad, onDownload, onExport, onShare, onAgent, has_agent, onNew, onAbout }) {
     const editor = useEditor();
     const { live_update } = editor;
     return <div className="absolute inset-x-0 top-0 h-[44px] overflow-hidden rounded-[4px] bg-panel text-light">
@@ -55,7 +55,7 @@ export function TopBar({ is_full_screen, onFullScreen, onLoad, onDownload, onExp
             <Button id="live_update" icon={`fa-refresh ${live_update ? 'fa-spin' : ''}`} active={live_update} onClick={() => editor.setLiveUpdate(!live_update)}>Live Update</Button>
             <Button id="apply" icon="fa-check-circle" onClick={() => editor.compile(true)}>Apply</Button>
             {editor.has_previews && <Button id="node_previews" icon={editor.show_previews ? 'fa-eye' : 'fa-eye-slash'} active={editor.show_previews} onClick={() => editor.togglePreviews()}>Previews</Button>}
-            <Button id="clean_graph" icon="fa-trash-o" onClick={onClear}>Clean Up</Button>
+            <Button id="clean_graph" icon="fa-file-o" title="Start a new graph" onClick={onNew}>New</Button>
             <Button id="change_layout" icon="fa-desktop" onClick={onFullScreen}>{is_full_screen ? 'Edit Graph' : 'Full Screen'}</Button>
             <Button id="about" icon="fa-info" href="about.html" onClick={(event) => openHere(event, onAbout)}>About</Button>
             <Button id="contact" icon="fa-linkedin-square" href="https://www.linkedin.com/in/victhorlopez/">Contact</Button>

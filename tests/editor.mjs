@@ -7,6 +7,14 @@ export const expect = new Proxy(baseExpect, {
         : (read, options) => target.poll(read, { intervals: [20, 50, 100], ...(typeof options === 'string' ? { message: options } : options) })),
 });
 
+// Only the node materials can draw a post-process
+export const canDraw = (renderer, file) => renderer === 'three-nodes'
+    || JSON.parse(fs.readFileSync(new URL(`../graphs/${file}`, import.meta.url), 'utf8')).kind !== 'postprocess';
+
+// The files of the examples that a renderer can draw
+export const listExamples = (renderer) => JSON.parse(fs.readFileSync(new URL('../graphs/catalog/list.json', import.meta.url), 'utf8'))
+    .map(({ name }) => `${name.toLowerCase()}.json`).filter((file) => canDraw(renderer, file));
+
 // Until something of the page is true, looking at each frame
 async function waitFor(page, condition) {
     await page.evaluate(async () => { for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame); });

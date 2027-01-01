@@ -1,8 +1,6 @@
 // What helps with big graphs: Reroute, the layout, the view, and finding nodes.
-import fs from 'node:fs';
-import { test, expect, waitForHistory as settle } from './editor.mjs';
+import { test, expect, listExamples, waitForHistory as settle } from './editor.mjs';
 
-const listed = JSON.parse(fs.readFileSync(new URL('../graphs/catalog/list.json', import.meta.url), 'utf8')).map(({ name }) => `${name.toLowerCase()}.json`);
 
 const code = (page) => page.evaluate(() => {
     const shader = testGraph.generateShader(testGraph.shader_target);
@@ -28,10 +26,10 @@ function divideLinks(page, times = 1) {
     }, times);
 }
 
-test('the shader is the same with a Reroute in every link', async ({ editor, page }) => {
+test('the shader is the same with a Reroute in every link', async ({ editor, page, renderer }) => {
     test.setTimeout(90000);
     await editor.open('empty_graph.json');
-    for (const graph of listed) {
+    for (const graph of listExamples(renderer)) {
         await page.evaluate((graph) => vik.app.openGraph(graph), graph);
         const before = await code(page);
         const links = await page.evaluate(() => testGraph._nodes.flatMap(({ inputs }) => inputs || []).filter(({ link }) => link != null && testGraph.links[link]).length);
@@ -154,7 +152,7 @@ test('the menu of a link adds a Reroute', async ({ editor, page }) => {
     expect(await editor.nodeTypes()).not.toContain('tools/Reroute');
 });
 
-test('Reorganize leaves nothing over something else, and the groups keep their nodes', async ({ editor, page }) => {
+test('Reorganize leaves nothing over something else, and the groups keep their nodes', async ({ editor, page, renderer }) => {
     test.setTimeout(90000);
     await editor.open('empty_graph.json');
     const read = () => page.evaluate(() => {
@@ -171,7 +169,7 @@ test('Reorganize leaves nothing over something else, and the groups keep their n
             if (testGraph.getNodeById(link.origin_id) && testGraph.getNodeById(link.target_id) && testGraph.getNodeById(link.origin_id).pos[0] >= testGraph.getNodeById(link.target_id).pos[0]) ++backwards;
         return { overlaps, backwards, groups, out };
     });
-    for (const graph of listed) {
+    for (const graph of listExamples(renderer)) {
         await page.evaluate((graph) => vik.app.openGraph(graph), graph);
         const before = await read();
         const shader = await code(page);
@@ -179,6 +177,11 @@ test('Reorganize leaves nothing over something else, and the groups keep their n
         expect(await read(), graph).toEqual({ overlaps: 0, backwards: 0, groups: before.groups, out: 0 });
         expect(await code(page), graph).toBe(shader);
     }
+    await page.evaluate(() => {
+        testGraph._nodes[0].pos[0] += 500; // the last example can be in its place already
+        vik.app.history.finish();
+        vik.app.arrange();
+    });
     await settle(page);
     const moved = await page.evaluate(() => testGraph._nodes[0].pos.join());
     await page.locator('#undo').click();

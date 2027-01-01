@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { getPalette } from '../../editor/palette.js';
 import { Folder, RowList } from '../controls/Folder.jsx';
 import { ActionRow } from '../controls/Row.jsx';
@@ -7,7 +7,7 @@ import { useEditor } from '../useEditor.js';
 // The nodes, to drag them to the graph. With a finger they are added with a tap
 export function Palette({ hidden, onAdd }) {
     const editor = useEditor();
-    const [categories] = useState(getPalette);
+    const categories = useMemo(() => getPalette(editor.kind), [editor.kind]);
     const [text, setText] = useState('');
     const matches = ({ title, desc }) => [title, desc].some((value) => value.toLowerCase().includes(text.trim().toLowerCase()));
     return <div id="palette" className={`h-full flex-col ${hidden ? 'hidden' : 'flex'}`}>

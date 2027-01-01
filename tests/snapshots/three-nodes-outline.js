@@ -1,0 +1,43 @@
+const input = convertToTexture(color);
+const depth = scenePass.getTextureNode('depth');
+const projection_inverse = uniform(camera.projectionMatrixInverse);
+const screenColor = (p) => input.sample(vec2(p.x, p.y.oneMinus()));
+const screenPixels = () => vec2(screenSize);
+// from the camera to what is seen, straight ahead
+const screenDistance = (p) => {
+    const point = vec2(p.x, p.y.oneMinus());
+    return getViewPosition(point, depth.sample(point).x, projection_inverse).z.negate();
+};
+const v_coord = vec2(screenUV.x, screenUV.y.oneMinus()); // from the bottom
+const screen_size_Size = screenPixels().toVar();
+const screen_size_Size_x = div(vec2(1.0, 1.0), screen_size_Size);
+const screen_size_Size_y = div(screen_size_Size.x, screen_size_Size.y);
+const float_Zero = float(0.000).toVar();
+const scene_distance_Distance = screenDistance(v_coord);
+const scene_color_Scene = screenColor(v_coord);
+const float_Width_inB = float(2.000).toVar();
+const vec4_Line_color = vec4(0.020, 0.020, 0.050, 1.000).toVar();
+const mul_Width = mul(screen_size_Size_x, float_Width_inB);
+const vec2_Step_right = vec2(mul_Width.x, float_Zero);
+const vec2_Step_up = vec2(float_Zero, mul_Width.y);
+const add_Right_UV = add(v_coord, vec2_Step_right);
+const sub_Left_UV = sub(v_coord, vec2_Step_right);
+const add_Up_UV = add(v_coord, vec2_Step_up);
+const sub_Down_UV = sub(v_coord, vec2_Step_up);
+const scene_distance_Right_distance = screenDistance(add_Right_UV);
+const scene_distance_Left_distance = screenDistance(sub_Left_UV);
+const scene_distance_Up_distance = screenDistance(add_Up_UV);
+const scene_distance_Down_distance = screenDistance(sub_Down_UV);
+const add_Sides = add(scene_distance_Right_distance, scene_distance_Left_distance);
+const add_Ends = add(scene_distance_Up_distance, scene_distance_Down_distance);
+const float_Average_inB = float(0.250).toVar();
+const add_Around = add(add_Sides, add_Ends);
+const mul_Average = mul(add_Around, float_Average_inB);
+const sub_Step = sub(mul_Average, scene_distance_Distance);
+const abs_Size_of_step = abs(sub_Step);
+const div_Relative = div(abs_Size_of_step, scene_distance_Distance);
+const float_Edge_in1 = float(0.050).toVar();
+const float_Edge_in0 = float(0.020).toVar();
+const smoothstep_Edge = smoothstep(float_Edge_in0, float_Edge_in1, div_Relative);
+const mix_Drawing = mix(scene_color_Scene, vec4_Line_color, smoothstep_Edge);
+const effect = vec4(mix_Drawing.xyz, input.a);

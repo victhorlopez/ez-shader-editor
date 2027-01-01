@@ -337,13 +337,13 @@ test('About can be maximized', async ({ editor, page }) => {
     await expect(popup).toHaveCount(0);
 });
 
-test('Clean Up can be refused', async ({ editor, page }) => {
+test('New can be refused', async ({ editor, page }) => {
     await editor.open();
     await page.locator('#clean_graph').click();
     await expect(page.locator('#w2ui-popup')).toHaveCSS('opacity', '1');
     await page.mouse.click(50, 650); // outside, it has to be answered
-    await expect(page.getByText('Are you sure you want to delete the graph?')).toBeVisible();
-    await page.getByRole('button', { name: 'No', exact: true }).click();
+    await expect(page.locator('#new_material')).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(page.locator('#w2ui-popup')).toHaveCount(0);
     expect(await editor.nodeTypes()).toHaveLength(14);
 });

@@ -147,13 +147,13 @@ export class History {
 }
 
 // What the person can change. The rest of what is saved is calculated, or it is only the order in which the nodes are drawn
-function describe({ nodes, links, groups, material, materials, node_flags, scene_properties }) {
+function describe({ nodes, links, groups, material, materials, node_flags, scene_properties, kind, postprocess, subject }) {
     const sorted = nodes.toSorted((a, b) => a.id - b.id);
     return {
         key: JSON.stringify([
             sorted.map(({ id, type, pos, title, flags, properties }) => [id, type, pos, title, flags, properties]),
             links.map(([, ...ends]) => ends.slice(0, 4)).toSorted((a, b) => a[2] - b[2] || a[3] - b[3]),
-            groups, material, materials, node_flags, scene_properties,
+            groups, material, materials, node_flags, scene_properties, kind, postprocess, subject,
         ]),
         sizes: JSON.stringify(sorted.map(({ size }) => size)),
     };

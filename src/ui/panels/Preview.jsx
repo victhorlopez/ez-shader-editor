@@ -41,6 +41,8 @@ export function PreviewButtons({ onOpen }) {
             <Button id="light" icon="fa-lightbulb-o" title="Light, only for the preview" is_off={!editor.view.show_light} onClick={() => editor.toggleLight()} />
             <Button id="environment" icon="fa-cloud" title="Environment, only for the preview" is_off={!editor.view.show_environment} onClick={() => editor.toggleEnvironment()} />
         </>}
+        {(editor.kind === 'postprocess' || editor.postprocess.length > 0) && editor.has_postprocess
+            && <Button id="postprocess" icon="fa-adjust" title="Post-process, only for the preview" is_off={!editor.view.show_postprocess} onClick={() => editor.togglePostProcess()} />}
         <Button id="drop_mesh" icon="fa-folder-open" title="Your model" onClick={() => editor.has_model ? editor.setMesh('drop_mesh') : onOpen()} />
         <Button id="open_mesh" icon="fa-upload" title="Open your model (.glb or .obj)" onClick={onOpen} />
     </div>;

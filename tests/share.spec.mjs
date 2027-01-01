@@ -1,9 +1,8 @@
 // A graph as a link, and what is opened from one. Also what is only to look at it: the exact colors and the lights.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { test, expect } from './editor.mjs';
+import { test, expect, listExamples } from './editor.mjs';
 
-const listed = JSON.parse(fs.readFileSync(new URL('../graphs/catalog/list.json', import.meta.url), 'utf8')).map(({ name }) => `${name.toLowerCase()}.json`);
 const empty = JSON.parse(fs.readFileSync(new URL('../graphs/empty_graph.json', import.meta.url), 'utf8'));
 const pack = (content) => zlib.deflateRawSync(typeof content === 'string' ? content : JSON.stringify(content)).toString('base64url');
 const unpack = (url) => JSON.parse(zlib.inflateRawSync(Buffer.from(url.split('#graph=')[1], 'base64url')));
@@ -19,10 +18,10 @@ const getImages = (page) => page.evaluate(() => testGraph._nodes.filter(({ prope
 const open = (page, text) => page.evaluate((text) => vik.app.openLink(text), text);
 const alert = (page) => page.getByRole('dialog', { name: 'Notification' });
 
-test('every example goes to a link and back with the same shader', async ({ editor, page }) => {
+test('every example goes to a link and back with the same shader', async ({ editor, page, renderer }) => {
     test.slow();
     await editor.open('empty_graph.json');
-    for (const file of listed) {
+    for (const file of listExamples(renderer)) {
         const result = await page.evaluate(async (file) => {
             const { app } = vik;
             const getCode = () => {

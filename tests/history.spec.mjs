@@ -1,6 +1,6 @@
 // Opening and saving graphs, Undo and Redo, and what is kept in the browser.
 import fs from 'node:fs';
-import { test, expect, waitForHistory as settle } from './editor.mjs';
+import { test, expect, canDraw, waitForHistory as settle } from './editor.mjs';
 
 const graphs = fs.readdirSync(new URL('../graphs', import.meta.url)).filter((file) => file.endsWith('.json'));
 const undo = '#undo', redo = '#redo';
@@ -139,22 +139,22 @@ test('the light, the flags and the material can be undone', async ({ editor, pag
     await expect(page.locator(undo)).toBeDisabled();
 });
 
-test('Clean Up can be undone', async ({ editor, page }) => {
+test('New can be undone', async ({ editor, page }) => {
     await editor.open('lava.json');
     await settle(page);
     const before = await content(page);
     await page.locator('#clean_graph').click();
-    await page.getByRole('button', { name: 'Yes' }).click();
+    await page.locator('#new_material').click();
     await expect.poll(() => editor.nodeTypes()).toEqual(['core/Output']);
     await expect(page.locator('#w2ui-popup')).toHaveCount(0);
     await page.locator(undo).click();
     expect(await content(page)).toEqual(before);
 });
 
-test('looking at a graph is not a step, in any of the examples', async ({ editor, page }) => {
+test('looking at a graph is not a step, in any of the examples', async ({ editor, page, renderer }) => {
     test.setTimeout(90000);
     await editor.open('empty_graph.json');
-    for (const graph of graphs) {
+    for (const graph of graphs.filter((file) => canDraw(renderer, file))) {
         await page.evaluate((graph) => vik.app.openGraph(graph), graph);
         const steps = () => page.evaluate(() => vik.app.history.getVersion());
         const before = await steps();

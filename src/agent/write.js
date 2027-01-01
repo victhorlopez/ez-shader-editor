@@ -1,5 +1,5 @@
 // The changes that an agent asks for. They throw a ToolError if something is not valid, and Editor.edit leaves the graph as it was.
-import { EZShaderLib, LiteGraph } from '../editor/libraries.js';
+import { EZShaderLib, LiteGraph, ShaderGraph } from '../editor/libraries.js';
 import { loadExamples, loadGraph, paths } from '../editor/assets.js';
 import { getInputName, getRows, getSlotType, getTypes } from '../editor/catalog.js';
 import { tone_mappings } from '../editor/environment.js';
@@ -119,13 +119,14 @@ function readInputs(node, inputs) {
 
 function addNode(graph, { name, type }, pos) {
     checkNewName(graph, name);
-    if (type === 'core/Output') {
+    const is_output = type === ShaderGraph.getOutputType(graph.kind);
+    if (is_output) {
         if (getOutput(graph)) throw new ToolError('The graph already has its Output');
-    } else if (!getTypes().includes(type)) {
+    } else if (!getTypes(graph.kind).includes(type)) {
         throw new ToolError(`There is no type "${type}", see list_nodes. They are like "math/Mix"`);
     }
     const node = LiteGraph.createNode(type);
-    if (type !== 'core/Output') node.title = name.trim();
+    if (!is_output) node.title = name.trim();
     node.pos = pos;
     graph.add(node);
     node.size[0] = Math.max(node.size[0], node.computeSize()[0]);
@@ -171,7 +172,7 @@ export function applyChanges(editor, changes, materials) {
         ++count;
     });
 
-    const getNode = (change) => needNode(graph, change.do === 'set' ? change.node : change.type === 'core/Output' ? 'Output' : change.name);
+    const getNode = (change) => needNode(graph, change.do === 'set' ? change.node : change.type === ShaderGraph.getOutputType(graph.kind) ? 'Output' : change.name);
     each(['add', 'set'], (change) => {
         const node = getNode(change);
         if (change.properties !== undefined) setProperties(editor, node, change.properties, materials);

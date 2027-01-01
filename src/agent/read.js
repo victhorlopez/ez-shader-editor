@@ -43,7 +43,7 @@ export function getSources(graph, node, found = new Set()) {
 export function getWarnings(editor) {
     const { graph } = editor;
     const output = getOutput(graph);
-    if (!output) return ['There is no Output node, so there is no material'];
+    if (!output) return ['There is no Output node, so there is nothing to see'];
     const used = getSources(graph, output);
     const warnings = [];
     const unused = graph._nodes.filter((node) => !used.has(node));
@@ -54,7 +54,7 @@ export function getWarnings(editor) {
             const link = input.link != null && graph.links[input.link];
             if (link?.color) warnings.push(`${name} takes ${getSlotType(node, input)} and what is connected to it is of another type now`);
             if (!link && getHelp(node.type).inputs[i]?.[2]) warnings.push(`${name} has nothing connected, and "${getNodeName(node)}" gives nothing without it`);
-            if (link && node === output && !output.isInputUsed(i)) {
+            if (link && node === output && output.isInputUsed?.(i) === false) {
                 const label = editor.materials?.find(({ id }) => id === editor.material_id)?.label || 'this kind of';
                 warnings.push(`${name} is ignored by a ${label} material. Use set_scene to change the kind of material`);
             }

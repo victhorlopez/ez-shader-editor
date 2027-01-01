@@ -42,6 +42,12 @@ const GUIDE = [
     'Give each node a short name that says what it is, like "Moss mask": the person reads them, and they are in the exported code.',
     'The numbers of the nodes have three decimals.',
 ];
+const POSTPROCESS_GUIDE = [
+    'The graph that is open is a post-process: it changes the image of the whole scene, and it ends in the node Output, that here only has a color. It has no mesh, so there are no normals, positions or materials.',
+    'Almost all of them start with SceneColor, that gives the image. Change its UVs to move, repeat or blur it, use TextureCoords for the position in the screen, and SceneDistance for fog and outlines.',
+    'The colors are linear and the light can be more than 1. The tone mapping comes after it.',
+    ...GUIDE.slice(1, 2), ...GUIDE.slice(-2),
+];
 
 const object = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const text = (description) => ({ type: 'string', description });
@@ -88,9 +94,11 @@ export const tools = [
         description: 'Start here. How to make a material in this shader editor, and all the types of nodes with what each one does.',
         input: object({}),
         reads: true,
-        run() {
-            const categories = getPalette().filter(({ name }) => name !== 'tools').map(({ name, nodes }) => [name, Object.fromEntries(nodes.map(({ id, desc }) => [id, desc]))]);
-            return { guide: GUIDE, nodes: { core: { 'core/Output': LiteGraph.registered_node_types['core/Output'].desc }, ...Object.fromEntries(categories) } };
+        run(_, editor) {
+            const { kind } = editor.graph;
+            const output = ShaderGraph.getOutputType(kind);
+            const categories = getPalette(kind).filter(({ name }) => name !== 'tools').map(({ name, nodes }) => [name, Object.fromEntries(nodes.map(({ id, desc }) => [id, desc]))]);
+            return { guide: kind === 'postprocess' ? POSTPROCESS_GUIDE : GUIDE, nodes: { core: { [output]: LiteGraph.registered_node_types[output].desc }, ...Object.fromEntries(categories) } };
         },
     },
     {
@@ -100,7 +108,7 @@ export const tools = [
         input: object({ types: { type: 'array', items: { type: 'string' }, minItems: 1, description: 'like ["core/Output", "procedural/Noise", "math/SmoothStep"]' } }, ['types']),
         reads: true,
         run({ types }, editor) {
-            const known = getTypes();
+            const known = getTypes(editor.graph.kind);
             const unknown = types.filter((type) => !known.includes(type));
             if (unknown.length) throw new ToolError(`There are no types ${unknown.join(', ')}. See list_nodes, they are like "math/Mix"`);
             return {
