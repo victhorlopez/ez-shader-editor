@@ -41,11 +41,11 @@ export function Agent({ agent, hidden }) {
         <p id="agent_state" className="my-[6px]">{getState(agent)}</p>
         <button type="button" id="agent_connect" className="my-[4px] w-full cursor-pointer rounded-[3px] px-[8px] py-[7px] text-[12px]" onClick={() => popups.open('agent')}>How to connect your agent</button>
 
-        {editor.copies.length > 0 && <>
+        {editor.files.copies.length > 0 && <>
             <Title>Graphs that the agent replaced</Title>
-            <ul id="agent_copies" className="m-0 list-none p-0">{editor.copies.map(({ id, date, count }) => <li key={id} className="flex items-center justify-between gap-[8px] py-[3px]">
+            <ul id="agent_copies" className="m-0 list-none p-0">{editor.files.copies.map(({ id, date, count }) => <li key={id} className="flex items-center justify-between gap-[8px] py-[3px]">
                 <span>{new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}, {count} nodes</span>
-                <button type="button" className="shrink-0 cursor-pointer rounded-[3px] px-[8px] py-[3px] text-[11px]" onClick={() => editor.restoreCopy(id)}>Restore</button>
+                <button type="button" className="shrink-0 cursor-pointer rounded-[3px] px-[8px] py-[3px] text-[11px]" onClick={() => editor.files.restoreCopy(id)}>Restore</button>
             </li>)}</ul>
         </>}
 

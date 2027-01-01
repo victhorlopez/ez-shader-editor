@@ -9,7 +9,7 @@ export function useShare(editor) {
     // what is not in the link is said before it is copied
     async function start() {
         setCopied(false);
-        const link = await editor.createLink();
+        const link = await editor.files.createLink();
         if (link.missing.length || link.has_mesh) popups.open('share', { link, onCopy: copy });
         else copy(link);
     }

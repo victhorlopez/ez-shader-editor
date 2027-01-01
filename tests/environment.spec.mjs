@@ -1,7 +1,7 @@
 // The environments with a .hdr, and how strong they are, where they look at and the tone mapping
 import { test, expect } from './editor.mjs';
 
-const set = (page, values) => page.evaluate((values) => Object.assign(vik.app.scene_properties, values), values);
+const set = (page, values) => page.evaluate((values) => Object.assign(vik.app.document.scene_properties, values), values);
 const choose = (page, name) => page.evaluate(async (name) => {
     vik.app.setEnvironment(`${name}.jpg`);
     await vik.app.settle();
@@ -69,12 +69,12 @@ test.describe('node materials', () => {
         await editor.open('wood.json');
         await page.getByText('Properties', { exact: true }).first().click();
         await page.locator('#Properties').getByText('tone_mapping').locator('..').locator('select').selectOption('Neutral');
-        const get = () => page.evaluate(() => vik.app.getContent().scene_properties.tone_mapping);
+        const get = () => page.evaluate(() => vik.app.document.getContent().scene_properties.tone_mapping);
         expect(await get()).toBe('Neutral');
-        const file = await page.evaluate(() => JSON.stringify(vik.app.getContent()));
+        const file = await page.evaluate(() => JSON.stringify(vik.app.document.getContent()));
         await page.evaluate(() => vik.app.history.undo());
         await expect.poll(get).toBe('None');
-        await page.evaluate((file) => vik.app.setContent(JSON.parse(file)), file);
+        await page.evaluate((file) => vik.app.document.setContent(JSON.parse(file)), file);
         expect(await get()).toBe('Neutral');
     });
 });
@@ -82,10 +82,10 @@ test.describe('node materials', () => {
 test('a graph that does not say it has the normal light, and wrong values are ignored', async ({ editor, page }) => {
     await editor.open('wood.json');
     await set(page, { environment_intensity: 2, environment_rotation: 45, tone_mapping: 'AgX' });
-    await page.evaluate(async () => vik.app.setContent(await (await fetch('graphs/lee.json')).json()));
-    expect(await page.evaluate(() => vik.app.view.environment)).toEqual({ intensity: 1, rotation: 0, tone_mapping: 'None' });
+    await page.evaluate(async () => vik.app.document.setContent(await (await fetch('graphs/lee.json')).json()));
+    expect(await page.evaluate(() => vik.app.preview.view.environment)).toEqual({ intensity: 1, rotation: 0, tone_mapping: 'None' });
     await set(page, { environment_intensity: -3, environment_rotation: null, tone_mapping: 'Other' });
-    expect(await page.evaluate(() => vik.app.view.environment)).toEqual({ intensity: 0, rotation: 0, tone_mapping: 'None' });
+    expect(await page.evaluate(() => vik.app.preview.view.environment)).toEqual({ intensity: 0, rotation: 0, tone_mapping: 'None' });
 });
 
 test('an agent can change it, only with node materials', async ({ editor, page, renderer }) => {

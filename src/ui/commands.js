@@ -23,7 +23,7 @@
 import { model_mesh } from '../editor/scene.js';
 
 const pickMesh = ({ editor, popups }) =>
-    popups.pickFile((file) => editor.addModel(file), ''); // some phones do not know what these files are and would not let them be chosen
+    popups.pickFile((file) => editor.preview.addModelFile(file), ''); // some phones do not know what these files are and would not let them be chosen
 
 const list = [
     // ---- The graph
@@ -32,12 +32,12 @@ const list = [
         id: 'download_code', label: 'Download', icon: 'fa-download',
         // its link saves the file, that is written when it is clicked
         run({ editor, popups }, event) {
-            if (editor.shows_model) {
+            if (editor.preview.shows_model) {
                 event.preventDefault();
                 popups.open('download');
                 return;
             }
-            const { name, url } = editor.saveGraph();
+            const { name, url } = editor.files.saveGraph();
             event.currentTarget.download = name;
             event.currentTarget.href = url;
         },
@@ -55,13 +55,13 @@ const list = [
         is_on: ({ agent }) => agent.actions.length > 0, run: ({ popups }) => popups.open('agent'),
     },
     {
-        id: 'live_update', label: 'Live Update', icon: ({ editor }) => `fa-refresh ${editor.live_update ? 'fa-spin' : ''}`,
-        is_on: ({ editor }) => editor.live_update, run: ({ editor }) => editor.setLiveUpdate(!editor.live_update),
+        id: 'live_update', label: 'Live Update', icon: ({ editor }) => `fa-refresh ${editor.compiler.live_update ? 'fa-spin' : ''}`,
+        is_on: ({ editor }) => editor.compiler.live_update, run: ({ editor }) => editor.compiler.setLiveUpdate(!editor.compiler.live_update),
     },
-    { id: 'apply', label: 'Apply', icon: 'fa-check-circle', run: ({ editor }) => editor.compile(true) },
+    { id: 'apply', label: 'Apply', icon: 'fa-check-circle', run: ({ editor }) => editor.compiler.compile(true) },
     {
-        id: 'node_previews', label: 'Previews', icon: ({ editor }) => (editor.show_previews ? 'fa-eye' : 'fa-eye-slash'),
-        is_on: ({ editor }) => editor.show_previews, is_hidden: ({ editor }) => !editor.has_previews, run: ({ editor }) => editor.togglePreviews(),
+        id: 'node_previews', label: 'Previews', icon: ({ editor }) => (editor.previews.enabled ? 'fa-eye' : 'fa-eye-slash'),
+        is_on: ({ editor }) => editor.previews.enabled, is_hidden: ({ editor }) => !editor.preview.has_node_previews, run: ({ editor }) => editor.togglePreviews(),
     },
     { id: 'clean_graph', label: 'New', icon: 'fa-file-o', title: 'Start a new graph', run: ({ popups }) => popups.open('new') },
     {
@@ -88,7 +88,7 @@ const list = [
         id: 'redo', title: 'Redo (Ctrl+Shift+Z)', icon: 'fa-repeat', keys: ['ctrl+shift+z', 'ctrl+y'],
         is_disabled: ({ editor }) => !editor.history.can_redo, run: ({ editor }) => editor.history.redo(),
     },
-    { id: 'zoom_fit', title: 'See everything, or what is selected (F)', icon: 'fa-arrows-alt', keys: ['f'], needs_graph: true, run: ({ editor }) => editor.zoomToFit() },
+    { id: 'zoom_fit', title: 'See everything, or what is selected (F)', icon: 'fa-arrows-alt', keys: ['f'], needs_graph: true, run: ({ editor }) => editor.graph_view.zoomToFit() },
     { id: 'arrange', title: 'Reorganize the nodes', icon: 'fa-sitemap', run: ({ editor }) => editor.arrange() },
     { id: 'find_node', title: 'Find a node (Ctrl+F)', icon: 'fa-search', run: ({ find }) => find.toggle() },
     { id: 'find_again', keys: ['ctrl+f'], needs_graph: true, run: ({ find }) => find.open() }, // the code has the search of the browser
@@ -96,31 +96,31 @@ const list = [
     // what needs the keyboard without them
     {
         id: 'select_nodes', title: 'Select several nodes', icon: 'fa-check-square-o',
-        is_on: ({ editor }) => editor.is_selecting, run: ({ editor }) => editor.setSelecting(!editor.is_selecting),
+        is_on: ({ editor }) => editor.graph_view.is_selecting, run: ({ editor }) => editor.graph_view.setSelecting(!editor.graph_view.is_selecting),
     },
-    { id: 'copy_nodes', title: 'Copy', icon: 'fa-files-o', is_disabled: ({ editor }) => !editor.selected_count, run: ({ editor }) => editor.copySelected() },
-    { id: 'paste_nodes', title: 'Paste', icon: 'fa-clipboard', run: ({ editor }) => editor.paste() },
-    { id: 'clone_nodes', title: 'Clone', icon: 'fa-plus-square-o', is_disabled: ({ editor }) => !editor.selected_count, run: ({ editor }) => editor.cloneSelected() },
-    { id: 'delete_nodes', title: 'Delete', icon: 'fa-trash-o', is_disabled: ({ editor }) => !editor.selected_count, run: ({ editor }) => editor.deleteSelected() },
+    { id: 'copy_nodes', title: 'Copy', icon: 'fa-files-o', is_disabled: ({ editor }) => !editor.graph_view.selected_count, run: ({ editor }) => editor.graph_view.copySelected() },
+    { id: 'paste_nodes', title: 'Paste', icon: 'fa-clipboard', run: ({ editor }) => editor.graph_view.paste() },
+    { id: 'clone_nodes', title: 'Clone', icon: 'fa-plus-square-o', is_disabled: ({ editor }) => !editor.graph_view.selected_count, run: ({ editor }) => editor.graph_view.cloneSelected() },
+    { id: 'delete_nodes', title: 'Delete', icon: 'fa-trash-o', is_disabled: ({ editor }) => !editor.graph_view.selected_count, run: ({ editor }) => editor.graph_view.deleteSelected() },
 
     // ---- The preview
-    { id: 'grid', title: 'Toggle Grid', icon: 'fa-th', run: ({ editor }) => editor.toggleGrid() },
-    { id: 'cubemap', title: 'Toggle Skybox', icon: 'fa-file-image-o', run: ({ editor }) => editor.toggleSkybox() },
+    { id: 'grid', title: 'Toggle Grid', icon: 'fa-th', run: ({ editor }) => editor.preview.toggle('show_grid') },
+    { id: 'cubemap', title: 'Toggle Skybox', icon: 'fa-file-image-o', run: ({ editor }) => editor.preview.toggle('show_skybox') },
     {
         id: 'light', title: 'Light, only for the preview', icon: 'fa-lightbulb-o',
-        is_on: ({ editor }) => editor.view.show_light, is_hidden: ({ editor }) => !editor.has_lighting, run: ({ editor }) => editor.toggleLight(),
+        is_on: ({ editor }) => editor.preview.view.show_light, is_hidden: ({ editor }) => !editor.preview.has_lighting, run: ({ editor }) => editor.preview.toggle('show_light'),
     },
     {
         id: 'environment', title: 'Environment, only for the preview', icon: 'fa-cloud',
-        is_on: ({ editor }) => editor.view.show_environment, is_hidden: ({ editor }) => !editor.has_lighting, run: ({ editor }) => editor.toggleEnvironment(),
+        is_on: ({ editor }) => editor.preview.view.show_environment, is_hidden: ({ editor }) => !editor.preview.has_lighting, run: ({ editor }) => editor.preview.toggle('show_environment'),
     },
     {
         id: 'postprocess', title: 'Post-process, only for the preview', icon: 'fa-adjust',
-        is_on: ({ editor }) => editor.view.show_postprocess,
-        is_hidden: ({ editor }) => !editor.has_postprocess || (editor.kind !== 'postprocess' && !editor.postprocess.length),
-        run: ({ editor }) => editor.togglePostProcess(),
+        is_on: ({ editor }) => editor.preview.view.show_postprocess,
+        is_hidden: ({ editor }) => !editor.has_postprocess || (editor.document.kind !== 'postprocess' && !editor.effects.list.length),
+        run: ({ editor }) => editor.preview.toggle('show_postprocess'),
     },
-    { id: 'drop_mesh', title: 'Your model', icon: 'fa-folder-open', run: (context) => (context.editor.has_model ? context.editor.setMesh(model_mesh) : pickMesh(context)) },
+    { id: 'drop_mesh', title: 'Your model', icon: 'fa-folder-open', run: (context) => (context.editor.preview.has_model ? context.editor.preview.setMesh(model_mesh) : pickMesh(context)) },
     { id: 'open_mesh', title: 'Open your model (.glb or .obj)', icon: 'fa-upload', run: pickMesh },
 ];
 

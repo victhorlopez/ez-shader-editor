@@ -5,7 +5,7 @@ import { test, expect } from './editor.mjs';
 test('the shader ball can be chosen', async ({ editor, page }) => {
     await editor.open('checkers.json');
     await page.locator('#shaderball').click();
-    expect(await page.evaluate(() => vik.app.view.mesh)).toBe('shaderball');
+    expect(await page.evaluate(() => vik.app.preview.view.mesh)).toBe('shaderball');
     await editor.expectCompiled();
 });
 

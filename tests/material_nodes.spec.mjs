@@ -309,7 +309,7 @@ test('each node has its own values, that change without compiling', async ({ edi
         window.before = testGraph.shader_output;
         const node = testGraph.findNodesByType('materials/Material')[0];
         const row = { name: 'inner speed' };
-        vik.app.setNodeProperty(node, row, 0.75);
+        vik.app.inspector.setNodeProperty(node, row, 0.75);
         return window.before === testGraph.shader_output;
     });
     expect(before).toBe(true);

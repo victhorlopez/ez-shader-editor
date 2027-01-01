@@ -11,16 +11,16 @@ import { Notice } from './Notice.jsx';
  */
 const notices = [
     {
-        id: 'saved_graph', is_shown: ({ editor }) => editor.saved_content, text: () => 'The graph of your last visit is saved',
-        action: { label: 'Restore', run: ({ editor }) => editor.restoreSaved() }, close: ({ editor }) => editor.forgetSaved(),
+        id: 'saved_graph', is_shown: ({ editor }) => editor.files.saved_content, text: () => 'The graph of your last visit is saved',
+        action: { label: 'Restore', run: ({ editor }) => editor.files.restoreSaved() }, close: ({ editor }) => editor.files.forgetSaved(),
     },
     {
-        id: 'missing_images', is_shown: ({ editor }) => editor.missing_images.length > 0,
-        text: ({ editor }) => `The link does not have some images: ${editor.missing_images.join(', ')}`, close: ({ editor }) => editor.forgetMissing(),
+        id: 'missing_images', is_shown: ({ editor }) => editor.files.missing_images.length > 0,
+        text: ({ editor }) => `The link does not have some images: ${editor.files.missing_images.join(', ')}`, close: ({ editor }) => editor.files.forgetMissing(),
     },
     {
-        id: 'no_uvs', is_shown: ({ editor }) => editor.has_no_uvs,
-        text: () => 'Your model has no texture coordinates: use Triplanar for the images', close: ({ editor }) => editor.forgetUvs(),
+        id: 'no_uvs', is_shown: ({ editor }) => editor.preview.has_no_uvs,
+        text: () => 'Your model has no texture coordinates: use Triplanar for the images', close: ({ editor }) => editor.preview.forgetUvs(),
     },
     {
         id: 'agent_started', is_shown: ({ agent, layout, closed }) => agent.actions.length > 0 && !closed.includes('agent_started') && layout.side_tab !== 'Agent',

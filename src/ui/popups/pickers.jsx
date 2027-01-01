@@ -55,7 +55,7 @@ const field = 'rounded-[3px] border border-line bg-back px-[8px] text-light outl
  *   onFile          when the person wants one of their files, without it there is no button for that
  */
 export function GraphPicker({ title, kind, only_materials, onPick, onLink, onFile, onClosed }) {
-    const { uses_touch } = useEditor();
+    const { uses_touch } = useEditor().graph_view;
     const [catalog, setCatalog] = useState([]);
     const [text, setText] = useState('');
     const [category, setCategory] = useState(''); // all of them

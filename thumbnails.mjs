@@ -51,7 +51,7 @@ async function capture(browser, name) {
         // WebGL, so the images do not depend on the browser having WebGPU
         await page.goto(`${origin}/?renderer=three-nodes&backend=webgl&graph=${name}.json`);
         await page.waitForFunction(() => document.querySelector('#material_code'));
-        await page.evaluate(() => { vik.app.view.show_grid = vik.app.view.show_skybox = false; });
+        await page.evaluate(() => { vik.app.preview.view.show_grid = vik.app.preview.view.show_skybox = false; });
         await page.waitForLoadState('networkidle');
         await page.waitForTimeout(1000); // the textures are given to the material, and the animated ones start to move
         const { image, error } = await page.evaluate((size) => new Promise((resolve) => requestAnimationFrame(() => {
@@ -63,7 +63,7 @@ async function capture(browser, name) {
             const context = copy.getContext('2d');
             context.imageSmoothingQuality = 'high';
             context.drawImage(source, (source.width - side) / 2, (source.height - side) / 2, side, side, 0, 0, size, size);
-            resolve({ image: copy.toDataURL('image/jpeg', 0.85), error: vik.app.material_error });
+            resolve({ image: copy.toDataURL('image/jpeg', 0.85), error: vik.app.compiler.material_error });
         })), size);
         if (error) errors.push(error);
         if (errors.length) throw new Error(`${name}: ${errors.join('\n')}`);

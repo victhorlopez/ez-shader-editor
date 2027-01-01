@@ -75,11 +75,11 @@ function Layout({ editor, agent }) {
         editor.on('error', (message) => popups.open('alert', { message }));
         editor.on('pick', (request) => popups.open('image', { kind: request.kind, onPick: (file) => editor.setTexture(request, file) }));
         editor.on('graph', ({ node }) => popups.open('material', { node }));
-        editor.on('file', ({ node }) => popups.pickFile((file) => editor.updateMaterialFromFile(node, file)));
+        editor.on('file', ({ node }) => popups.pickFile((file) => editor.materials.updateFromFile(node, file)));
         editor.start(graph.current, preview.current);
     }, []);
-    useSize(graph, (width, height) => editor.resizeGraph(width, height));
-    useSize(preview, (width, height) => editor.resizePreview(width, height));
+    useSize(graph, (width, height) => editor.graph_view.resize(width, height));
+    useSize(preview, (width, height) => editor.preview.resize(width, height));
 
     const context = { editor, agent, popups, layout, share, find };
     useShortcuts(getShortcuts(context), popups.is_open);
@@ -87,7 +87,7 @@ function Layout({ editor, agent }) {
     return <CommandContext value={context}>
         {phone ? <PhoneFrame layout={phone} /> : <DesktopFrame layout={desktop} />}
 
-        <Panel {...layout.panels.preview} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.addModel(event.dataTransfer.files[0]); }}>
+        <Panel {...layout.panels.preview} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.preview.addModelFile(event.dataTransfer.files[0]); }}>
             {phone ? <Menu id="phone_mesh" icon="fa-cube" title="Mesh and scene" className="mesh-menu"><PreviewButtons /></Menu> : <PreviewButtons />}
             <Credits />
             <MaterialError />

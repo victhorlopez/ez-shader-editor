@@ -203,9 +203,9 @@ three.js is in `js/external/three`, without changes. It comes from npm, and its 
 
 Structure of the editor
 -----
- * `src/editor`: the graph, compiling, files, textures and the choice of renderer. It does not know about the UI: it only notifies that something changed.
- * `src/agent`: what an agent can do, with the methods of the editor.
- * `src/ui`: the UI, made with React and Tailwind. It calls the methods of the editor and draws its state again when notified. The colors and fonts are in `theme.css`, and the generic controls in `controls`.
+ * `src/editor`: the graph, compiling, files, textures and the choice of renderer. It does not know about the UI: it only notifies that something changed. `editor.js` connects its parts, that are used directly (`editor.files.openLink()`), and says what each one does. The settings of the light and the material, and the meshes, are in `scene.js`.
+ * `src/agent`: what an agent can do, with the parts of the editor.
+ * `src/ui`: the UI, made with React and Tailwind. It uses the parts of the editor and draws its state again when notified. Every button and shortcut is in `commands.js`, and every window in `popups/index.js`. The colors and fonts are in `theme.css`, and the generic controls in `controls`.
  * `js/renderers`: the engines of the preview, loaded only when they are used.
 
 `npm run build` makes `js/editor.bundle.js` and `css/editor.css` from `src`, so don't edit those two. They are not in git.

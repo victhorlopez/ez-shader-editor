@@ -54,7 +54,7 @@ function SheetHeader({ layout }) {
 export function PhoneFrame({ layout }) {
     const editor = useEditor();
     const { areas, sheet } = layout;
-    const names = { Details: editor.selected_count ? editor.details.node?.title : null };
+    const names = { Details: editor.graph_view.selected_count ? editor.inspector.details.node?.title : null };
     return <>
         <Bar />
         {areas.grip && <Splitter area={areas.grip} horizontal={!areas.is_turned} limits={layout.grip_limits} onMove={layout.moveGrip} />}

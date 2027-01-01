@@ -30,7 +30,7 @@ export async function waitForMaterial(page) {
 
 // The nodes that are seen have the image of what they are now. Some never have one, without something in their inputs
 export async function waitForPreviews(page) {
-    await page.evaluate(() => vik.app.ready);
+    await page.evaluate(() => vik.app.compiler.ready);
     await waitFor(page, () => vik.app.previews.isDone(testGraph.list_of_graphcanvas[0]));
 }
 
@@ -156,7 +156,7 @@ class Editor {
         await this.#wait(() => Object.values(vik.app.textures.entries).every(({ source }) => source), 15000, () => true);
         const has_images = !this.errors.length; // without one of them, settle waits for it until its limit
         await this.page.evaluate(async ([is_empty, has_images]) => {
-            await (has_images ? vik.app.settle() : vik.app.ready);
+            await (has_images ? vik.app.settle() : vik.app.compiler.ready);
             for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame); // it is seen
             window.testGraph = vik.app.graph;
             window.test_names ||= new Set([...Object.keys(window), 'test_names', 'test_kept']);
@@ -176,7 +176,7 @@ class Editor {
     // The app shows a plain material when the generated shader does not compile. A node material has only one code.
     shader() {
         return this.page.evaluate(() => ({
-            compiled: vik.app.material_error === null,
+            compiled: vik.app.compiler.material_error === null,
             vertex: testGraph.shader_output.material_code || testGraph.shader_output.vertex_code,
             fragment: testGraph.shader_output.material_code || testGraph.shader_output.fragment_code,
         }));
@@ -185,7 +185,7 @@ class Editor {
     // three.js builds a node material when it is drawn, and then writes the errors in the console.
     async expectCompiled() {
         await this.page.evaluate(async () => {
-            await vik.app.ready;
+            await vik.app.compiler.ready;
             await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         });
         const shader = await this.shader();

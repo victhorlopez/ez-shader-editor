@@ -33,7 +33,7 @@ export function TopBar() {
         <div id="top-buttons" className="ml-[10px]">
             {useCommands(top_bar).map(({ id, label, title, icon, href, is_on, run }) => <Fragment key={id}>
                 <Button id={id} icon={icon} active={is_on} title={title} href={href} onClick={run}>{label}</Button>
-                {id === 'export_code' && <Options id="renderer_select" title="Export as" value={editor.renderer_id} options={editor.getRenderers()} onChange={(id) => editor.chooseRenderer(id)} />}
+                {id === 'export_code' && <Options id="renderer_select" title="Export as" value={editor.preview.renderer_id} options={editor.preview.getRenderers()} onChange={(id) => editor.preview.chooseRenderer(id)} />}
             </Fragment>)}
         </div>
     </div>;

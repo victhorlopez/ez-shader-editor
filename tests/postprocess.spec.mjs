@@ -4,8 +4,8 @@ import { test, expect, waitForHistory, waitForPreviews } from './editor.mjs';
 test.beforeEach(({ renderer }) => test.skip(renderer !== 'three-nodes', 'only the node materials can draw them'));
 
 const EFFECTS = ['Vignette', 'Pixelate', 'Chromatic_aberration', 'Outline'];
-const content = (page) => page.evaluate(() => JSON.parse(JSON.stringify(vik.app.getContent())));
-const names = (page) => page.evaluate(() => vik.app.postprocess.map(({ name, is_on }) => `${name} ${is_on}`));
+const content = (page) => page.evaluate(() => JSON.parse(JSON.stringify(vik.app.document.getContent())));
+const names = (page) => page.evaluate(() => vik.app.effects.list.map(({ name, is_on }) => `${name} ${is_on}`));
 
 // All the pixels of the preview, kept in the page. The time does not move
 async function look(page, name) {
@@ -46,7 +46,7 @@ test('New makes a post-process, with its own nodes, that does not change the ima
     await expect(page.locator('#palette [id="math/Mix"]')).toHaveCount(1);
     for (const type of ['math/Fresnel', 'coordinates/PixelNormalWS', 'materials/Material', 'postprocess/ScreenOutput']) await expect(page.locator(`#palette [id="${type}"]`)).toHaveCount(0);
 
-    await page.evaluate(() => vik.app.chooseSubject('Lee'));
+    await page.evaluate(() => vik.app.effects.chooseSubject('Lee'));
     await look(page, 'scene');
     expect(await compare(page, 'material', 'scene')).toBeLessThan(0.05);
     await editor.expectCompiled();
@@ -82,7 +82,7 @@ test('each example changes the image, and can be turned off', async ({ editor, p
     await editor.open('lee.json');
     await look(page, 'material');
     for (const name of EFFECTS) {
-        await editor.page.evaluate((name) => vik.app.openGraph(`${name.toLowerCase()}.json`), name);
+        await editor.page.evaluate((name) => vik.app.files.openGraph(`${name.toLowerCase()}.json`), name);
         await editor.expectCompiled();
         await look(page, name);
         expect(await compare(page, 'material', name), name).toBeGreaterThan(0.2);
@@ -96,8 +96,8 @@ test('each example changes the image, and can be turned off', async ({ editor, p
 test('the distance is the one to the camera', async ({ editor, page }) => {
     await editor.open('empty_postprocess.json');
     await page.evaluate(async () => {
-        vik.app.setMesh('box'); // from -0.5 to 0.5, seen from 2
-        vik.app.view.show_grid = vik.app.view.show_skybox = false;
+        vik.app.preview.setMesh('box'); // from -0.5 to 0.5, seen from 2
+        vik.app.preview.view.show_grid = vik.app.preview.view.show_skybox = false;
         const [distance, number, step] = ['postprocess/SceneDistance', 'constants/Number', 'math/If'].map((type) => LiteGraph.createNode(type));
         const colors = [1, 0].map((value) => Object.assign(LiteGraph.createNode('constants/Number'), { title: `Color ${value}` }));
         for (const node of [distance, number, step, ...colors]) vik.app.graph.add(node);
@@ -113,7 +113,7 @@ test('the distance is the one to the camera', async ({ editor, page }) => {
     });
     await editor.expectCompiled();
     await expect.poll(() => editor.previewColor()).toEqual([0, 0, 0]);
-    await page.evaluate(() => { limit.properties.value = 1.45; vik.app.compile(true, true); });
+    await page.evaluate(() => { limit.properties.value = 1.45; vik.app.compiler.compile(true, true); });
     await expect.poll(() => editor.previewColor()).toEqual([255, 255, 255]);
 });
 
@@ -150,9 +150,9 @@ test('a material has a list of post-processes, in order', async ({ editor, page 
 test('what goes with a graph is in its file, its link and Undo', async ({ editor, page }) => {
     await editor.open('lee.json');
     await waitForHistory(page);
-    await page.evaluate(() => vik.app.addEffect('Vignette'));
+    await page.evaluate(() => vik.app.effects.add('Vignette'));
     await waitForHistory(page);
-    await page.evaluate(() => vik.app.addEffect('Pixelate'));
+    await page.evaluate(() => vik.app.effects.add('Pixelate'));
     await waitForHistory(page);
     const two = ['Vignette true', 'Pixelate true'];
     await page.evaluate(() => vik.app.history.undo());
@@ -161,16 +161,16 @@ test('what goes with a graph is in its file, its link and Undo', async ({ editor
     expect(await names(page)).toEqual(two);
     const saved = await content(page);
 
-    const { url } = await page.evaluate(() => vik.app.createLink());
-    await page.evaluate(() => vik.app.openGraph('outline.json'));
+    const { url } = await page.evaluate(() => vik.app.files.createLink());
+    await page.evaluate(() => vik.app.files.openGraph('outline.json'));
     expect(await names(page)).toEqual([]);
     const effect = await content(page);
     expect(effect).toMatchObject({ kind: 'postprocess', subject: { name: 'Lee' } });
-    expect(await page.evaluate((url) => vik.app.openLink(url), url)).toBe(true);
+    expect(await page.evaluate((url) => vik.app.files.openLink(url), url)).toBe(true);
     expect(await names(page)).toEqual(two);
     expect((await content(page)).postprocess).toEqual(saved.postprocess);
 
-    await page.evaluate((effect) => vik.app.setContent(effect), effect);
+    await page.evaluate((effect) => vik.app.document.setContent(effect), effect);
     expect((await content(page)).subject).toEqual(effect.subject);
     await editor.expectCompiled();
     await page.evaluate(() => vik.app.history.undo());
@@ -179,17 +179,17 @@ test('what goes with a graph is in its file, its link and Undo', async ({ editor
 
 test('the wrong kind of graph is refused', async ({ editor, page }) => {
     await editor.open('lee.json');
-    await page.evaluate(() => vik.app.addEffect('Lava'));
+    await page.evaluate(() => vik.app.effects.add('Lava'));
     await expect(page.getByText('it is a material, and not a post-process')).toBeVisible();
     expect(await names(page)).toEqual([]);
     await page.getByRole('button', { name: 'Ok' }).click();
-    await page.evaluate(() => vik.app.openGraph('empty_postprocess.json'));
-    await page.evaluate(() => vik.app.chooseSubject('Outline'));
+    await page.evaluate(() => vik.app.files.openGraph('empty_postprocess.json'));
+    await page.evaluate(() => vik.app.effects.chooseSubject('Outline'));
     await expect(page.getByText('it is a post-process, and not a material')).toBeVisible();
     await page.getByRole('button', { name: 'Ok' }).click();
     const broken = await page.evaluate(() => {
         try {
-            vik.app.setContent({ ...vik.app.getContent(), kind: 'material', postprocess: [{ graph: { nodes: 'x' } }] });
+            vik.app.document.setContent({ ...vik.app.document.getContent(), kind: 'material', postprocess: [{ graph: { nodes: 'x' } }] });
         } catch (error) {
             return error.message;
         }
@@ -214,7 +214,7 @@ test('the numbers change without making it again', async ({ editor, page }) => {
         number.connect(0, vik.app.graph.getOutputNode(), 0);
     });
     await expect.poll(() => editor.previewColor()).toEqual([0, 0, 0]);
-    const text = await page.evaluate(() => { number.properties.value = 1; vik.app.compile(true, true); return vik.app.code.parts[0].title; });
+    const text = await page.evaluate(() => { number.properties.value = 1; vik.app.compiler.compile(true, true); return vik.app.compiler.code.parts[0].title; });
     expect(text).toBe('Post-process Code');
     await expect.poll(() => editor.previewColor()).toEqual([255, 255, 255]);
 });

@@ -138,7 +138,7 @@ test('two taps make a link, and the view can be moved between them', async ({ ed
 test('a link that was started is forgotten when the graph changes', async ({ editor, page }) => {
     const fingers = await openSmall(editor, page);
     await fingers.tap(await editor.graphPoint({ type: 'constants/Color', output: 0 }));
-    await page.evaluate(() => vik.app.openGraph('gold.json'));
+    await page.evaluate(() => vik.app.files.openGraph('gold.json'));
     const links = await countLinks(page);
     await fingers.tap(await editor.graphPoint({ type: 'core/Output' }));
     expect(await countLinks(page)).toBe(links);

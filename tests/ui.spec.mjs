@@ -162,20 +162,20 @@ test('a slider follows the mouse', async ({ editor, page }) => {
     const slider = light.locator('.slider');
     const { x, y, width, height } = await slider.boundingBox();
     await page.mouse.click(x + width / 4, y + height / 2);
-    const value = await page.evaluate(() => vik.app.scene_properties.light_dir_x);
+    const value = await page.evaluate(() => vik.app.document.scene_properties.light_dir_x);
     expect(value).toBeCloseTo(-0.5, 1);
     await expect(light.locator('input')).toHaveValue('-0.5');
     await drag(page, [x + 5, y + 5], [x + width + 200, y + 5]);
-    expect(await page.evaluate(() => vik.app.scene_properties.light_dir_x)).toBe(1); // the maximum
+    expect(await page.evaluate(() => vik.app.document.scene_properties.light_dir_x)).toBe(1); // the maximum
     await light.locator('input').fill('-7');
     await light.locator('input').press('Enter');
-    expect(await page.evaluate(() => vik.app.scene_properties.light_dir_x)).toBe(-1);
+    expect(await page.evaluate(() => vik.app.document.scene_properties.light_dir_x)).toBe(-1);
 });
 
 test('the flags of the material can be changed', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await visible(page, 'Properties').first().click();
-    const flags = () => page.evaluate(() => [vik.app.view.flags.blending, vik.app.view.flags.blending_mode, vik.app.view.flags.two_sided]);
+    const flags = () => page.evaluate(() => [vik.app.preview.view.flags.blending, vik.app.preview.view.flags.blending_mode, vik.app.preview.view.flags.two_sided]);
     const before = await flags();
     await row(page, '#Properties', 'blending').getByText('blending').click(); // the whole row can be clicked
     await row(page, '#Properties', 'two_sided').locator('input').click();
@@ -289,7 +289,7 @@ test('the environment is chosen in a popup', async ({ editor, page }) => {
     await expect(page.getByText('Load Cubemap')).toBeVisible();
     await page.locator('#popup-list').getByText('grimmnight_large.jpg').click();
     await expect(row(page, '#Properties', 'environment_name').locator('input')).toHaveValue('grimmnight_large');
-    expect(await page.evaluate(() => vik.app.scene_properties.environment_name)).toBe('grimmnight_large');
+    expect(await page.evaluate(() => vik.app.document.scene_properties.environment_name)).toBe('grimmnight_large');
 });
 
 test('a popup can be moved, and closes outside of it', async ({ editor, page }) => {
@@ -356,11 +356,11 @@ test('a mesh dropped on the preview is shown', async ({ editor, page }) => {
         data.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'mine.obj'));
         document.getElementById('preview_canvas').dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
     }, mesh);
-    await expect.poll(() => page.evaluate(() => vik.app.view.mesh)).toBe('drop_mesh');
+    await expect.poll(() => page.evaluate(() => vik.app.preview.view.mesh)).toBe('drop_mesh');
     await page.locator('#box').click();
-    expect(await page.evaluate(() => vik.app.view.mesh)).toBe('box');
+    expect(await page.evaluate(() => vik.app.preview.view.mesh)).toBe('box');
     await page.locator('#drop_mesh').click();
-    expect(await page.evaluate(() => vik.app.view.mesh)).toBe('drop_mesh');
+    expect(await page.evaluate(() => vik.app.preview.view.mesh)).toBe('drop_mesh');
 });
 
 test('the search box brings the folders back', async ({ editor, page }) => {
@@ -387,7 +387,7 @@ test('the search of nodes is over the panels, and adds the one clicked', async (
 test('the work that a graph is based on is shown, and saved with it', async ({ editor, page }) => {
     const url = 'https://www.donmccurdy.com/2019/03/17/three-nodematerial-introduction/';
     const credits = page.locator('#credits');
-    const getSaved = () => page.evaluate(() => JSON.parse(decodeURIComponent(vik.app.saveGraph().url.split(',').slice(1).join(',')))
+    const getSaved = () => page.evaluate(() => JSON.parse(decodeURIComponent(vik.app.files.saveGraph().url.split(',').slice(1).join(',')))
         .nodes.find((node) => node.type === 'core/Output').properties.based_on);
     await editor.open('wobbly_ball.json');
     await expect(credits).toHaveText(`based on: ${url}`);
@@ -396,7 +396,7 @@ test('the work that a graph is based on is shown, and saved with it', async ({ e
     expect(await getSaved()).toBe(url);
 
     // it can be written, and only web pages are links
-    const selectOutput = () => page.evaluate(() => vik.app.select(vik.app.graph.findNodesByType('core/Output')[0]));
+    const selectOutput = () => page.evaluate(() => vik.app.inspector.select(vik.app.graph.findNodesByType('core/Output')[0]));
     await selectOutput();
     const field = row(page, '#Details', 'based_on').locator('input');
     await expect(field).toHaveValue(url);
@@ -410,7 +410,7 @@ test('the work that a graph is based on is shown, and saved with it', async ({ e
 
     // another graph does not keep it
     await field.fill('someone');
-    await page.evaluate(() => vik.app.openGraph('glass.json'));
+    await page.evaluate(() => vik.app.files.openGraph('glass.json'));
     await expect(credits).toHaveCount(0);
     await selectOutput();
     await expect(field).toHaveValue(''); // it was saved before this property
@@ -425,14 +425,14 @@ test('the work that a graph is based on is shown, and saved with it', async ({ e
 });
 
 test('a graph can hide the grid and the skybox', async ({ editor, page }) => {
-    const shown = () => page.evaluate(() => [vik.app.view.show_grid, vik.app.view.show_skybox]);
+    const shown = () => page.evaluate(() => [vik.app.preview.view.show_grid, vik.app.preview.view.show_skybox]);
     const open = async (name) => {
-        await page.evaluate((name) => vik.app.openGraph(name), name);
-        await expect.poll(() => page.evaluate(() => vik.app.view.mesh)).toBe(name === 'hologram.json' ? 'suzanne' : 'box');
+        await page.evaluate((name) => vik.app.files.openGraph(name), name);
+        await expect.poll(() => page.evaluate(() => vik.app.preview.view.mesh)).toBe(name === 'hologram.json' ? 'suzanne' : 'box');
     };
     await editor.open('hologram.json');
     expect(await shown()).toEqual([false, false]);
-    const saved = await page.evaluate(() => JSON.parse(decodeURIComponent(vik.app.saveGraph().url.split(',').slice(1).join(','))));
+    const saved = await page.evaluate(() => JSON.parse(decodeURIComponent(vik.app.files.saveGraph().url.split(',').slice(1).join(','))));
     expect([saved.show_grid, saved.show_skybox]).toEqual([false, false]);
 
     // the next one has what the person chose

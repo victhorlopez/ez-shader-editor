@@ -11,7 +11,7 @@ function Button({ id, icon, title, is_on, onClick }) {
 
 // Whose work the graph is based on. Graphs are files that people share, so only the addresses of web pages are links.
 export function Credits() {
-    const { based_on } = useEditor();
+    const { based_on } = useEditor().document;
     if (!based_on) return null;
     return <div id="credits" className="absolute bottom-[12px] left-[12px] max-w-[calc(100%-24px)] rounded-[3px] bg-back/80 px-[7px] py-[4px] font-row text-[11px] text-light wrap-anywhere">
         based on: {/^https?:\/\//i.test(based_on)
@@ -24,7 +24,7 @@ export function Credits() {
 export function PreviewButtons() {
     const editor = useEditor();
     return <div id="mesh-changer" className="absolute top-[15px] right-[15px]">
-        {meshes.map(({ id, icon, label }) => <Button key={id} id={id} icon={icon} title={label} onClick={() => editor.setMesh(id)} />)}
+        {meshes.map(({ id, icon, label }) => <Button key={id} id={id} icon={icon} title={label} onClick={() => editor.preview.setMesh(id)} />)}
         {useCommands(preview_tools).map(({ id, icon, title, is_on, run }) => <Button key={id} id={id} icon={icon} title={title} is_on={is_on} onClick={run} />)}
     </div>;
 }

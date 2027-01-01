@@ -24,7 +24,7 @@ const IMAGE_WIDTH = 512;
 const VIEWS = { front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0], top: [0, 1, 0.001] };
 
 function getPlace({ view = 'front', zoom = 1, mesh }, editor) {
-    mesh ??= editor.view.mesh;
+    mesh ??= editor.preview.view.mesh;
     const [x, y, z] = VIEWS[view];
     const is_flat = !!meshes.find(({ id }) => id === mesh)?.is_flat;
     const distance = is_flat ? 2.6 : 2;
@@ -53,8 +53,8 @@ const text = (description) => ({ type: 'string', description });
 
 function getState(editor) {
     return {
-        compiles: !editor.material_error,
-        ...(editor.material_error && { error: String(editor.material_error).slice(0, 2000) }),
+        compiles: !editor.compiler.material_error,
+        ...(editor.compiler.material_error && { error: String(editor.compiler.material_error).slice(0, 2000) }),
         warnings: getWarnings(editor),
     };
 }
@@ -94,7 +94,7 @@ export const tools = [
             if (unknown.length) throw new ToolError(`There are no types ${unknown.join(', ')}. See list_nodes, they are like "math/Mix"`);
             return {
                 nodes: types.map(describeType),
-                ...(types.includes('core/Output') && editor.materials && { inputs_of_each_material: editor.getMaterialInputs() }),
+                ...(types.includes('core/Output') && editor.compiler.material_types && { inputs_of_each_material: editor.compiler.getMaterialInputs() }),
             };
         },
     },
@@ -153,7 +153,7 @@ export const tools = [
         }, ['changes']),
         async run({ changes, arrange = true }, editor) {
             const materials = await loadMaterials(editor.graph, changes);
-            editor.edit(() => {
+            editor.document.edit(() => {
                 const has_to_arrange = applyChanges(editor, changes, materials);
                 if (has_to_arrange && arrange) editor.arrange();
             });
@@ -167,7 +167,7 @@ export const tools = [
         description: 'Changes the kind of material, the mesh of the preview, the light, the environment and how it is blended. Only what is given is changed.',
         input: object(scene_input),
         async run(input, editor) {
-            editor.edit(() => applyScene(editor, input));
+            editor.document.edit(() => applyScene(editor, input));
             await editor.settle();
             return { done: true, scene: getScene(editor), ...getState(editor) };
         },
@@ -179,9 +179,9 @@ export const tools = [
         input: object({ example: text('one of the examples of list_assets, or "empty"') }, ['example']),
         async run({ example }, editor) {
             const data = example === 'empty' ? await loadGraphFile('empty_graph.json') : await loadGraph(await needExample(example));
-            const previous = editor.getContent();
-            editor.setContent(data);
-            editor.keepCopy(previous);
+            const previous = editor.document.getContent();
+            editor.document.setContent(data);
+            editor.files.keepCopy(previous);
             await editor.settle();
             return { done: true, nodes: describeGraph(editor.graph), scene: getScene(editor), ...getState(editor) };
         },
@@ -200,12 +200,12 @@ export const tools = [
         reads: true,
         async run(input, editor) {
             const is_other = Object.keys(input).length > 0;
-            if (is_other && !editor.can_look_around) throw new ToolError('This renderer can only be seen as the person sees it: leave out view, zoom and mesh');
+            if (is_other && !editor.preview.can_look_around) throw new ToolError('This renderer can only be seen as the person sees it: leave out view, zoom and mesh');
             const from = is_other ? getPlace(input, editor) : undefined;
             const clean = await editor.capturePreview(IMAGE_WIDTH, true, from);
             const image = await editor.capturePreview(IMAGE_WIDTH, false, from);
             return {
-                mesh: from?.mesh ?? editor.view.mesh,
+                mesh: from?.mesh ?? editor.preview.view.mesh,
                 ...(from && { view: input.view ?? 'front', zoom: from.zoom }),
                 ...describePreview(clean),
                 ...getState(editor),
@@ -223,7 +223,7 @@ export const tools = [
         }, ['nodes']),
         reads: true,
         async run({ nodes }, editor) {
-            if (!editor.has_previews) throw new ToolError('This renderer can\'t draw the values of the nodes');
+            if (!editor.preview.has_node_previews) throw new ToolError('This renderer can\'t draw the values of the nodes');
             const requests = nodes.map((name) => {
                 const { node, slot } = parseOutput(editor.graph, name);
                 return { node, slot, name: node.outputs.filter(isValue).length > 1 ? `${getNodeName(node)}.${getOutputName(node, slot)}` : getNodeName(node) };
@@ -247,7 +247,7 @@ export const tools = [
         input: object({}),
         reads: true,
         run(_, editor) {
-            return { kind: editor.code?.label, parts: (editor.code?.parts || []).map(({ title, language, text }) => ({ title, language, code: text })) };
+            return { kind: editor.compiler.code?.label, parts: (editor.compiler.code?.parts || []).map(({ title, language, text }) => ({ title, language, code: text })) };
         },
     },
     {
@@ -257,7 +257,7 @@ export const tools = [
         input: object({}),
         reads: true,
         async run(_, editor) {
-            const { url, missing, has_mesh } = await editor.createLink();
+            const { url, missing, has_mesh } = await editor.files.createLink();
             return { url, ...(missing.length && { missing_images: missing }), ...(has_mesh && { missing_mesh: true }) };
         },
     },
@@ -268,7 +268,7 @@ export const tools = [
         input: object({}),
         reads: true,
         run(_, editor) {
-            return { file_name: 'graph.json', graph: JSON.parse(JSON.stringify(editor.getContent())) };
+            return { file_name: 'graph.json', graph: JSON.parse(JSON.stringify(editor.document.getContent())) };
         },
     },
     {

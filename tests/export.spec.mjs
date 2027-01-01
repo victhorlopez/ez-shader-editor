@@ -79,7 +79,7 @@ function compare(page, images) {
 // The preview alone, without the grid
 async function takePreview(page) {
     const result = await page.evaluate(async () => {
-        vik.app.view.show_grid = false;
+        vik.app.preview.view.show_grid = false;
         await vik.app.settle();
         const canvas = document.getElementById('preview_canvas');
         const size = { width: canvas.clientWidth, height: canvas.clientHeight };
@@ -101,7 +101,7 @@ function stopTime(page) {
             }
             testGraph.remove(time);
         }
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
     });
 }
 
@@ -127,7 +127,7 @@ for (const graph of ['lee.json', 'reflection.json', 'instancing_grid.json', 'mos
 async function setLight(page) {
     await page.evaluate(async () => {
         vik.app.setEnvironment('studio.jpg');
-        Object.assign(vik.app.scene_properties, { environment_intensity: 1.6, environment_rotation: 70, tone_mapping: 'AgX' });
+        Object.assign(vik.app.document.scene_properties, { environment_intensity: 1.6, environment_rotation: 70, tone_mapping: 'AgX' });
         await vik.app.settle();
     });
     await page.waitForTimeout(500); // the materials are compiled again with it
@@ -357,11 +357,11 @@ test.describe('the .glb', () => {
             await stopTime(page);
             await page.evaluate((mesh) => {
                 testGraph.material = 'standard';
-                if (mesh) vik.app.setMesh(mesh);
-                Object.assign(vik.app.view, { show_skybox: false, show_environment: false, show_grid: false });
-                vik.app.scene_properties.light_dir_x = vik.app.scene_properties.light_dir_y = vik.app.scene_properties.light_dir_z = 1;
-                vik.app.scene_properties.color = '#ffffff';
-                vik.app.compile(true, true);
+                if (mesh) vik.app.preview.setMesh(mesh);
+                Object.assign(vik.app.preview.view, { show_skybox: false, show_environment: false, show_grid: false });
+                vik.app.document.scene_properties.light_dir_x = vik.app.document.scene_properties.light_dir_y = vik.app.document.scene_properties.light_dir_z = 1;
+                vik.app.document.scene_properties.color = '#ffffff';
+                vik.app.compiler.compile(true, true);
             }, mesh);
             await editor.expectCompiled();
             const preview = await takePreview(page);

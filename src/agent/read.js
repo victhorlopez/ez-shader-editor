@@ -55,7 +55,7 @@ export function getWarnings(editor) {
             if (link?.color) warnings.push(`${name} takes ${getSlotType(node, input)} and what is connected to it is of another type now`);
             if (!link && getHelp(node.type).inputs[i]?.[2]) warnings.push(`${name} has nothing connected, and "${getNodeName(node)}" gives nothing without it`);
             if (link && node === output && output.isInputUsed?.(i) === false) {
-                const label = editor.materials?.find(({ id }) => id === editor.material_id)?.label || 'this kind of';
+                const label = editor.compiler.material_types?.find(({ id }) => id === editor.graph.material)?.label || 'this kind of';
                 warnings.push(`${name} is ignored by a ${label} material. Use set_scene to change the kind of material`);
             }
         }

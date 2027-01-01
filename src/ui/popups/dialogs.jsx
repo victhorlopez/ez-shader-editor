@@ -19,8 +19,8 @@ export function New({ onClosed }) {
         {(close) => <Message>
             <div className="mb-[12px]">It replaces the graph that is open. Undo brings it back.</div>
             <div className="flex justify-center gap-[10px]">
-                <button id="new_material" autoFocus className={choice} onClick={() => { close(); editor.clear('material'); }}><b>Material</b><span>The surface of a mesh</span></button>
-                <button id="new_postprocess" className={choice} onClick={() => { close(); editor.clear('postprocess'); }}><b>Post-process</b><span>Changes the image of the whole scene</span></button>
+                <button id="new_material" autoFocus className={choice} onClick={() => { close(); editor.files.clear('material'); }}><b>Material</b><span>The surface of a mesh</span></button>
+                <button id="new_postprocess" className={choice} onClick={() => { close(); editor.files.clear('postprocess'); }}><b>Post-process</b><span>Changes the image of the whole scene</span></button>
             </div>
         </Message>}
     </Popup>;

@@ -17,7 +17,7 @@ function Find({ onClose }) {
     const [index, setIndex] = useState(0);
     const input = useRef(null);
     useEffect(() => input.current.focus(), []);
-    const nodes = editor.findNodes(text);
+    const nodes = editor.graph_view.findNodes(text);
 
     function go(nodes, index) {
         setIndex(index);
@@ -32,7 +32,7 @@ function Find({ onClose }) {
 
     return <div id="find" className="flex h-[24px] items-center rounded-[3px] bg-back/95 font-row text-[12px] text-text">
         <input ref={input} type="search" placeholder="find a node" aria-label="Find a node" value={text} onKeyDown={onKeyDown}
-            onChange={({ target }) => { setText(target.value); go(editor.findNodes(target.value), 0); }}
+            onChange={({ target }) => { setText(target.value); go(editor.graph_view.findNodes(target.value), 0); }}
             className="search h-full w-[150px] border-0 bg-transparent px-[8px] text-light outline-none" />
         <span id="find_count" className="min-w-[38px] pr-[8px] text-right">{text.trim() && (nodes.length ? `${Math.min(index, nodes.length - 1) + 1}/${nodes.length}` : '0')}</span>
     </div>;
@@ -40,7 +40,7 @@ function Find({ onClose }) {
 
 // What goes over the graph
 export function GraphTools({ hidden, is_finding, onFind }) {
-    const { uses_touch } = useEditor();
+    const { uses_touch } = useEditor().graph_view;
     const tools = useCommands(graph_tools);
     const touch = useCommands(touch_tools);
     return <div id="graph_tools" className={`absolute top-[12px] right-[12px] flex flex-col items-end gap-[3px] ${hidden ? 'hidden' : ''}`}>

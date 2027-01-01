@@ -11,7 +11,7 @@ export function PixelValue({ area }) {
         const element = area.current;
         let mouse = null;
         const update = () => {
-            const color = mouse && editor.readPreview(mouse.x, mouse.y);
+            const color = mouse && editor.graph_view.readPreview(mouse.x, mouse.y);
             setPixel((previous) => color ? { ...mouse, color } : previous && null);
         };
         const move = ({ clientX, clientY, buttons }) => {
