@@ -95,6 +95,17 @@ Each saved graph has its `format`, a whole number that is in `src/editor/format.
  * A graph with a newer format, or with nodes that this editor does not have, is not opened, and the message says why.
  * The graphs without it are 0, and they are always opened. `version` is the one of litegraph, it is not used.
 
+Sharing a graph
+-----
+The Share button copies a link with the whole graph inside. Opening it, or pasting it in the Load window, opens the graph. It is the JSON of the graph, compressed and in base64, after the `#` of the address: no server keeps it, and its `format` says if this editor can open it. `src/editor/share.js` has how.
+
+ * Images: only the ones that come with the editor, those of `list.txt`. Share says which ones are not in the link before copying it, and who opens it sees them as a plain texture. The addresses inside a link are never used.
+ * A mesh that was dropped is not in the link either, it opens with Lee.
+
+Looking at the values
+-----
+The mouse over the preview of a node says the exact color of that pixel, from 0 to 255, as it is seen on the screen. In node materials, the two buttons over the preview with a light bulb and a cloud turn off the light and the environment. They do not change the graph or the file that is exported.
+
 Credits
 -----
 If a graph is based on the work of someone else, select the Output node and write its address in `based_on`. It is saved in the file of the graph, and shown over the preview when the graph is opened.

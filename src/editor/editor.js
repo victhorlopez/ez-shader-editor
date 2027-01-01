@@ -6,6 +6,7 @@ import { History } from './history.js';
 import { known, readChoice, saveChoice } from './preferences.js';
 import { describeNode } from './properties.js';
 import { createLive, renderers } from './renderers.js';
+import { clearLink, createLink, hasLink, pack, unpack } from './share.js';
 import { Previews } from './previews.js';
 import { Textures } from './textures.js';
 
@@ -29,6 +30,8 @@ export class Editor {
         flags: { flip_normals: false, depth_test: true, depth_write: true, blending: false, blending_mode: 'additive', two_sided: false },
         show_grid: true,
         show_skybox: true,
+        show_light: true, // these two are only to look at the material: they are not saved, and not all the renderers have them
+        show_environment: true,
     };
 
     // The light, for the graphs that do not have their own
@@ -52,6 +55,7 @@ export class Editor {
     details = { id: 0, node: null, rows: [] };
     globals = [];
     settings_id = 0;
+    missing_images = []; // names of the ones that were not in the link of the graph
     saved_content = null; // the graph of the last visit, until the person says what to do with it
 
     history = new History({
@@ -162,8 +166,10 @@ export class Editor {
         const params = new URLSearchParams(document.location.search);
         await this.setRenderer(known(params.get('renderer'), renderers) || readChoice('export', renderers) || 'three-nodes');
         await lists; // the graph can use them
-        await this.openGraph(params.get('graph') || 'lee.json');
+        // with a link that is broken there is also something to see
+        if (!hasLink() || !await this.openLink(location.hash)) await this.openGraph(params.get('graph') || 'lee.json');
         this.history.start();
+        window.addEventListener('hashchange', () => { if (hasLink()) this.openLink(location.hash); });
     }
 
     #createGraphCanvas(element) {
@@ -191,6 +197,21 @@ export class Editor {
     // All the nodes, or the ones that are selected
     zoomToFit() {
         this.#graph_canvas.zoomToFit();
+    }
+
+    // The color of the preview of a node, as it is seen, in a place of the page. null if there is none there
+    readPreview(x, y) {
+        const canvas = this.#graph_canvas;
+        if (!canvas) return null;
+        const { left, top } = canvas.canvas.getBoundingClientRect();
+        const point = canvas.ds.convertOffsetToCanvas([x - left, y - top]);
+        const node = this.graph.getNodeOnPos(...point, canvas.visible_nodes);
+        const image = node && node.preview_height && !node.flags.collapsed && this.previews.getImage(node);
+        if (!image) return null;
+        const [area_x, area_y, side] = node.getPreviewArea();
+        const [column, row] = [point[0] - node.pos[0] - area_x, point[1] - node.pos[1] - area_y].map((value) => Math.floor(value / side * image.width));
+        if (!(column >= 0 && row >= 0 && column < image.width && row < image.height)) return null;
+        return [...image.getContext('2d').getImageData(column, row, 1, 1).data].slice(0, 3);
     }
 
     // Places all the nodes again
@@ -386,6 +407,33 @@ export class Editor {
         });
     }
 
+    // The graph as a link: {url, missing, has_mesh}. The last two say what is not in it, see share.js
+    async createLink() {
+        const { snippet, ...left_out } = await pack(JSON.parse(JSON.stringify(this.getContent())), this.images);
+        return { url: createLink(snippet), ...left_out };
+    }
+
+    // A link of createLink, or only its snippet. Returns if it could be opened
+    async openLink(text) {
+        const request = ++this.#open_request;
+        let missing = [];
+        const is_open = await this.#tryOpen('The link', async () => {
+            const { content, missing: names } = await unpack(text, this.images);
+            missing = names;
+            return request === this.#open_request ? content : null;
+        }, text === location.hash);
+        if (is_open && missing.length) {
+            this.missing_images = missing;
+            this.#notify();
+        }
+        return is_open;
+    }
+
+    forgetMissing() {
+        this.missing_images = [];
+        this.#notify();
+    }
+
     // The graph of the last visit
     restoreSaved() {
         const content = this.saved_content;
@@ -399,13 +447,20 @@ export class Editor {
         this.#notify();
     }
 
-    async #tryOpen(name, read) {
+    // Returns if it was opened. keeps_address is for the graph that is in the address of the page
+    async #tryOpen(name, read, keeps_address) {
         try {
             const data = await read();
-            if (data) this.setContent(data);
+            if (!data) return false;
+            this.setContent(data);
+            this.missing_images = [];
+            if (!keeps_address) clearLink();
+            this.#notify();
+            return true;
         } catch (error) {
             console.warn(error);
             this.#handlers.error?.(`${name} could not be opened: ${error.message || error}`);
+            return false;
         }
     }
 
@@ -576,6 +631,21 @@ export class Editor {
 
     toggleSkybox() {
         this.view.show_skybox = this.#background.show_skybox = !this.view.show_skybox;
+    }
+
+    // if the light and the environment can be turned off: the raw shaders have their own light
+    get has_lighting() {
+        return !!this.#renderer?.has_lighting;
+    }
+
+    toggleLight() {
+        this.view.show_light = !this.view.show_light;
+        this.#notify();
+    }
+
+    toggleEnvironment() {
+        this.view.show_environment = !this.view.show_environment;
+        this.#notify();
     }
 
     async dropMesh(file) {

@@ -26,20 +26,26 @@ function getMirroredFaces(image) {
     return [nx, px, py, ny, pz, nz];
 }
 
+// As strong as in the other renderers: the light of three.js is divided by PI, and it is linear. So the shadows of the
+// raw shader, that are 0.2 on the screen, need much less than 0.2 here.
+const LIGHT = Math.PI;
+const AMBIENT = EZShaderLib.toLinear([0.2])[0] * Math.PI;
+
 class ThreeNodesRenderer extends ThreePreview {
     constructor(renderer, width, height) {
         super(renderer, new THREE.MeshLambertNodeMaterial());
         this.sources = {}; // images by name
         this.textures = {}; // made from them when they are needed, a color and a number are not read in the same way
         this.environment = null;
+        this.environment_texture = null;
+        this.shows_environment = true;
+        this.has_lighting = true; // view.show_light and view.show_environment work
         this.shader = null;
         this.compiling_meshes = new Set(); // promises
 
-        // As strong as in the other renderers: the light of three.js is divided by PI, and it is linear. So the shadows of the
-        // raw shader, that are 0.2 on the screen, need much less than 0.2 here.
-        this.light = new THREE.DirectionalLight(0xffffff, Math.PI);
+        this.light = new THREE.DirectionalLight(0xffffff, LIGHT);
         this.light.target.position.copy(this.main.position);
-        this.ambient = new THREE.AmbientLight(0xffffff, EZShaderLib.toLinear([0.2])[0] * Math.PI);
+        this.ambient = new THREE.AmbientLight(0xffffff, AMBIENT);
         this.scene.add(this.light, this.light.target, this.ambient);
 
         // for the images of the nodes that read the depth of the scene
@@ -95,7 +101,8 @@ class ThreeNodesRenderer extends ThreePreview {
     }
 
     updateEnvironment() {
-        this.scene.environment = this.getTexture('cube_default', true, true) || null;
+        this.environment_texture = this.getTexture('cube_default', true, true) || null;
+        if (this.shows_environment) this.scene.environment = this.environment_texture; // what is compiled before the next frame needs it
     }
 
     createMaterial(shader) {
@@ -202,7 +209,12 @@ class ThreeNodesRenderer extends ThreePreview {
         this.tick();
         this.updateUniforms();
         this.updateView(view, target);
-        this.scene.background = view.show_skybox ? this.scene.environment : null;
+        // without changing the lights of the scene: with others the materials would be compiled again
+        this.light.intensity = view.show_light ? LIGHT : 0;
+        this.ambient.intensity = view.show_light ? AMBIENT : 0;
+        this.shows_environment = view.show_environment;
+        this.scene.environment = view.show_environment ? this.environment_texture : null;
+        this.scene.background = view.show_skybox ? this.environment_texture : null;
         this.renderer.render(this.scene, this.camera);
     }
 }

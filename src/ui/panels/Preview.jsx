@@ -12,9 +12,9 @@ const meshes = [
     ['grass', 'fa-leaf', 'Blade of grass'],
 ];
 
-function Button({ id, icon, title, onClick }) {
+function Button({ id, icon, title, is_off, onClick }) {
     return <div className="float-left mr-[7px] cursor-pointer font-bar text-[16px] font-bold text-text hover:text-bright">
-        <a id={id} title={title} onClick={onClick}><i className={`fa ${icon}`} /></a>
+        <a id={id} title={title} aria-pressed={is_off === undefined ? undefined : !is_off} className={is_off ? 'opacity-40' : ''} onClick={onClick}><i className={`fa ${icon}`} /></a>
     </div>;
 }
 
@@ -36,6 +36,10 @@ export function PreviewButtons() {
         {meshes.map(([id, icon, title]) => <Button key={id} id={id} icon={icon} title={title} onClick={() => editor.setMesh(id)} />)}
         <Button id="grid" icon="fa-th" title="Toggle Grid" onClick={() => editor.toggleGrid()} />
         <Button id="cubemap" icon="fa-file-image-o" title="Toggle Skybox" onClick={() => editor.toggleSkybox()} />
+        {editor.has_lighting && <>
+            <Button id="light" icon="fa-lightbulb-o" title="Light, only for the preview" is_off={!editor.view.show_light} onClick={() => editor.toggleLight()} />
+            <Button id="environment" icon="fa-cloud" title="Environment, only for the preview" is_off={!editor.view.show_environment} onClick={() => editor.toggleEnvironment()} />
+        </>}
         <Button id="drop_mesh" icon="fa-folder-open" title="Mesh Dropped" onClick={() => editor.setMesh('drop_mesh')} />
     </div>;
 }

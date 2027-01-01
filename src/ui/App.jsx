@@ -6,6 +6,7 @@ import * as layouts from './layout/model.js';
 import { GraphTools } from './overlays/GraphTools.jsx';
 import { MaterialError } from './overlays/MaterialError.jsx';
 import { Notice } from './overlays/Notice.jsx';
+import { PixelValue } from './overlays/PixelValue.jsx';
 import { useShortcuts } from './shortcuts.js';
 import { Code } from './panels/Code.jsx';
 import { Details } from './panels/Details.jsx';
@@ -16,6 +17,7 @@ import { TopBar } from './panels/TopBar.jsx';
 import { About } from './popups/About.jsx';
 import { Alert, Confirm } from './popups/dialogs.jsx';
 import { GraphPicker, ImagePicker } from './popups/pickers.jsx';
+import { Share } from './popups/Share.jsx';
 
 const titles = { Details: 'Node Details' };
 
@@ -43,6 +45,7 @@ export function App({ editor }) {
     const [center_tab, setCenterTab] = useState('Graph');
     const [popup, setPopup] = useState(null);
     const [is_finding, setFinding] = useState(false);
+    const [is_copied, setCopied] = useState(false); // the link of the graph
     const [width, height] = useWindowSize();
     const graph = useRef(null);
     const preview = useRef(null);
@@ -64,6 +67,26 @@ export function App({ editor }) {
         onMaterialFile.current = onPick;
         material_file.current.click();
     }
+
+    // what is not in the link is said before it is copied
+    async function share() {
+        setCopied(false);
+        const link = await editor.createLink();
+        if (link.missing.length || link.has_mesh) setPopup({ type: 'share', link });
+        else copyLink(link);
+    }
+
+    async function copyLink(link) {
+        try {
+            await navigator.clipboard.writeText(link.url);
+            setCopied(true);
+        } catch { // the browser does not allow it
+            setPopup({ type: 'share', link, is_left: true });
+        }
+    }
+
+    // A popup ends a bit after it is closed, and there can be another one then
+    const closePopup = () => setPopup((current) => current === popup ? null : current);
 
     useSyncExternalStore(editor.subscribe, editor.getVersion);
     useShortcuts({
@@ -101,18 +124,20 @@ export function App({ editor }) {
     }
 
     const popups = {
-        graph: () => <GraphPicker title="Load Graph" onPick={(name) => editor.openGraph(`${name.toLowerCase()}.json`)} onClosed={() => setPopup(null)} />,
+        graph: () => <GraphPicker title="Load Graph" onPick={(name) => editor.openGraph(`${name.toLowerCase()}.json`)}
+            onLink={(text) => editor.openLink(text)} onClosed={closePopup} />,
         material: ({ node }) => <GraphPicker title="Choose Material" onPick={(name) => editor.setMaterial(node, name)}
-            onFile={() => pickFile((file) => editor.setMaterialFromFile(node, file))} onClosed={() => setPopup(null)} />,
-        image: ({ kind, onPick }) => <ImagePicker kind={kind} onPick={onPick} onClosed={() => setPopup(null)} />,
-        clear: () => <Confirm message="Are you sure you want to delete the graph?" onYes={() => editor.clear()} onClosed={() => setPopup(null)} />,
-        about: () => <About onClosed={() => setPopup(null)} />,
-        alert: ({ message }) => <Alert message={message} onClosed={() => setPopup(null)} />,
+            onFile={() => pickFile((file) => editor.setMaterialFromFile(node, file))} onClosed={closePopup} />,
+        image: ({ kind, onPick }) => <ImagePicker kind={kind} onPick={onPick} onClosed={closePopup} />,
+        clear: () => <Confirm message="Are you sure you want to delete the graph?" onYes={() => editor.clear()} onClosed={closePopup} />,
+        about: () => <About onClosed={closePopup} />,
+        share: ({ link, is_left }) => <Share key={String(!!is_left)} link={link} is_left={is_left} onCopy={copyLink} onClosed={closePopup} />,
+        alert: ({ message }) => <Alert message={message} onClosed={closePopup} />,
     };
 
     return <EditorContext value={editor}>
         <TopBar is_full_screen={!!layout.full_screen} onFullScreen={() => setLayout(layouts.toggleFullScreen(layout))}
-            onLoad={() => setPopup({ type: 'graph' })} onClear={() => setPopup({ type: 'clear' })} onAbout={() => setPopup({ type: 'about' })} />
+            onLoad={() => setPopup({ type: 'graph' })} onShare={share} onClear={() => setPopup({ type: 'clear' })} onAbout={() => setPopup({ type: 'about' })} />
 
         <Panel {...getPanel('preview')} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.dropMesh(event.dataTransfer.files[0]); }}>
             <PreviewButtons />
@@ -124,10 +149,14 @@ export function App({ editor }) {
         <Panel area={areas.center} active={center_tab} onSelect={setCenterTab} tabs={[{ id: 'Graph', title: 'Graph' }, { id: 'Code', title: 'Code' }]} className="p-[5px]">
             <Code hidden={center_tab !== 'Code'} />
             <div ref={graph} className={`h-full w-full ${center_tab === 'Graph' ? '' : 'hidden'}`} />
+            <PixelValue area={graph} />
             <GraphTools hidden={center_tab !== 'Graph'} is_finding={is_finding} onFind={setFinding} />
             <div id="notices" className="absolute bottom-[12px] left-[12px] flex max-w-[calc(100%-24px)] flex-col items-start gap-[6px]">
                 {editor.saved_content && <Notice id="saved_graph" action={{ label: 'Restore', onClick: () => editor.restoreSaved() }} onClose={() => editor.forgetSaved()}>
                     The graph of your last visit is saved</Notice>}
+                {editor.missing_images.length > 0 && <Notice id="missing_images" onClose={() => editor.forgetMissing()}>
+                    The link does not have some images: {editor.missing_images.join(', ')}</Notice>}
+                {is_copied && <Notice id="link_copied" onClose={() => setCopied(false)}>The link of the graph is copied</Notice>}
             </div>
         </Panel>
         <Panel {...getPanel('side')}>
