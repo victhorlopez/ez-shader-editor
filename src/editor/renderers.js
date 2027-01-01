@@ -32,6 +32,15 @@
  *   getSceneState()                         only if the target reads the scene: changes with the camera and the meshes
  *   disposePreview(material)
  *
+ * And these, for Export. Without writeScene it only gives the file of the target:
+ *
+ *   getCubeFaces(image)                     six canvases with the faces of a cubemap, as the exported material reads them
+ *   texture_loader                          code of loadTextures(urls), if the file of the target does not have it
+ *   getMeshFile(name)                       promise of the content of the .obj of a mesh, or of null if the code makes it
+ *   writeScene(shader, view, options)       code of main.js. options is {material_file, url, has_environment, has_controls}
+ *   writePage({script, has_vite})           code of index.html
+ *   writePackage()                          code of package.json
+ *
  * All of them have the meshes sphere, box, plane, floor, torus, lee, suzanne, grass and pool. The camera is moved with the mouse.
  */
 

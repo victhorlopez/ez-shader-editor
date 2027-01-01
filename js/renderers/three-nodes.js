@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { ThreePreview, getFaces } from './three-common.js';
+import { numbers, writeMain } from './three-scene.js';
 
 const target = EZShaderLib.targets['three-nodes'];
 
@@ -129,6 +130,41 @@ class ThreeNodesRenderer extends ThreePreview {
         }
         await Promise.allSettled(before);
         return null;
+    }
+
+    // As the exported material reads them
+    getCubeFaces(image) {
+        return getMirroredFaces(image);
+    }
+
+    writeScene(shader, view, options) {
+        const { has_environment, material_file } = options;
+        const has_textures = shader.samplers.length > 0;
+        const scene = this.describeScene(shader, view, options);
+        const urls = [...(has_textures ? ['urls'] : []), ...(has_environment ? ['environment_urls'] : [])];
+        const [x, y, z] = EZShaderLib.getGlobalValue(shader.globals.light_dir);
+        const color = EZShaderLib.getGlobalValue(shader.globals.light_color).slice(0, 3);
+        return writeMain({
+            ...scene,
+            three: 'three/webgpu',
+            imports: [...scene.imports, `import { createMaterial${has_textures ? ', loadTextures' : ''} } from './${material_file}';`,
+                ...(urls.length ? [`import { ${urls.join(', ')} } from './textures.js';`] : [])],
+            renderer: ['const renderer = new THREE.WebGPURenderer({ antialias: true }); // it uses WebGL 2 if there is no WebGPU', 'await renderer.init();'],
+            setup: [
+                `const light = new THREE.DirectionalLight(new THREE.Color().setRGB(${numbers(color)}, THREE.SRGBColorSpace), Math.PI);`,
+                `light.position.set(${numbers([x, y + this.main.position.y, z])});`,
+                `light.target.position.set(${numbers(this.main.position)});`,
+                `scene.add(light, light.target, new THREE.AmbientLight(0xffffff, ${numbers([AMBIENT])}));`,
+                ...(has_environment ? [
+                    '',
+                    'const environment = await new THREE.CubeTextureLoader().loadAsync(environment_urls);',
+                    'scene.environment = environment;',
+                    ...(view.show_skybox ? ['scene.background = environment;'] : []),
+                ] : []),
+            ],
+            material: has_textures ? 'createMaterial(await loadTextures(urls))' : 'createMaterial()',
+            update: [],
+        });
     }
 
     drawPreview(material, shader, side) {

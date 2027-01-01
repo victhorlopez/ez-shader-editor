@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { test as base, expect } from '@playwright/test';
 
 export { expect };
@@ -120,6 +121,24 @@ class Editor {
     property(name) {
         return this.page.locator('#Details li.cr').filter({ has: this.page.getByText(name, { exact: true }) });
     }
+}
+
+// Chooses what to export, and saves the file. Only the code of the material, without `choices`
+export async function exportFile(page, choices = {}) {
+    await page.locator('#export_code').click();
+    const { scope = 'material', ...checks } = { images: false, graph: false, ...choices };
+    await page.locator('#export_kind').waitFor();
+    if (await page.locator(`#export_scope_${scope}`).count()) await page.locator(`#export_scope_${scope}`).check();
+    for (const [id, is_on] of Object.entries(checks)) {
+        const check = page.locator(`#export_${id}`);
+        if (await check.count()) await check.setChecked(is_on);
+    }
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(page.locator('#export_download')).toBeEnabled({ timeout: 15000 });
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export_download').click()]);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.locator('#w2ui-popup')).toHaveCount(0);
+    return { name: download.suggestedFilename(), data: fs.readFileSync(await download.path()) };
 }
 
 export const test = base.extend({

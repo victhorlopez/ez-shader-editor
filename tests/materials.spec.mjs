@@ -1,6 +1,6 @@
 // The node materials that are exported, used in a scene without the editor: it has to be the lights of the scene that light them.
 import fs from 'node:fs';
-import { test, expect } from './editor.mjs';
+import { test, expect, exportFile } from './editor.mjs';
 
 test.beforeEach(({ renderer }) => test.skip(renderer !== 'three-nodes'));
 
@@ -14,8 +14,7 @@ async function exportMaterial(editor, page, graph, material) {
     await editor.open(graph);
     if (material) await page.locator('#material_select').selectOption(material);
     await editor.expectCompiled();
-    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export_code').click()]);
-    return fs.readFileSync(await download.path(), 'utf8');
+    return (await exportFile(page)).data.toString();
 }
 
 // Average color of a plane with the material, in several situations
@@ -248,8 +247,7 @@ test('the color space of an image can be chosen', async ({ editor, page }) => {
     await page.evaluate(() => testGraph.configure(JSON.parse(JSON.stringify(testGraph.serialize()))));
     await editor.apply();
     expect(await cloud()).toBe(true);
-    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export_code').click()]);
-    expect(fs.readFileSync(await download.path(), 'utf8')).toMatch(/"name": "cloud",\s+"cube": false,\s+"colorSpace": "srgb"/);
+    expect((await exportFile(page)).data.toString()).toMatch(/"name": "cloud",\s+"cube": false,\s+"colorSpace": "srgb"/);
     // a normal map is always data
     await editor.open('lee.json');
     await page.evaluate(() => vik.ui.updateLeftPanel(testGraph._nodes.find((node) => node.properties.name === 'lee_normal')));

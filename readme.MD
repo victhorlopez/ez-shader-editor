@@ -9,7 +9,14 @@ Many thanks to my tutor, Javier Agenjo (https://github.com/jagenjo) who advised 
 
 Using the materials in three.js
 -----
-The Export button gives a file for [three.js](https://threejs.org), of the kind chosen in the "Export as" menu. The preview uses the same code.
+The Export button opens a window with the files for [three.js](https://threejs.org), to look at them, copy them or download them. If there are several they go in a `.zip`. The kind is the one of the "Export as" menu, and the preview uses the same code.
+
+ * **Material** is only the material, to use it in your own scene. With `Images`, `textures.js` has their addresses: `createMaterial(await loadTextures(urls))`.
+ * **Scene** is the whole preview, as a page that runs: three.js, the mesh, the lights, the camera as it is now, and the environment and the mouse controls if they are checked. It needs a local server, like `npx serve`. `npm project` makes it for Vite, without it three.js comes from a CDN.
+ * `All in one file` puts the images inside of the code. A scene is then an `index.html` that opens with a double click.
+ * `Graph` adds the graph, to open it again in the editor.
+
+The scene is written by each renderer, in `js/renderers`, with the same functions that make the meshes of the preview. `src/editor/export.js` adds the images and joins the files.
 
 **Node material** is a normal material of three.js, so it works with the lights, shadows, fog and environment of your scene. The Material menu chooses which one: Standard, Physical, Phong, Lambert, Toon or Basic. The Output node shows only the inputs that it uses. If something is connected to another one, it stays there dimmed.
 

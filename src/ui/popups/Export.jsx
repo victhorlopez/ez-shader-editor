@@ -1,0 +1,169 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { choices, pack } from '../../editor/export.js';
+import { hljs } from '../../editor/libraries.js';
+import { readChoice, saveChoice } from '../../editor/preferences.js';
+import { useEditor } from '../useEditor.js';
+import { Popup } from './Popup.jsx';
+
+const MAX_SHOWN = 60000; // characters, a mesh has much more
+const languages = { js: 'javascript', json: 'json', html: 'xml' };
+
+function readOptions() {
+    const options = { scope: readChoice('export_scope', { material: 1, scene: 1 }) || 'material' };
+    for (const { id, is_on } of choices) options[id] = (readChoice(`export_${id}`, { on: 1, off: 1 }) || (is_on ? 'on' : 'off')) === 'on';
+    return options;
+}
+
+function formatSize(bytes) {
+    return bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
+}
+
+function getSize({ text, blob }) {
+    return blob ? blob.size : new Blob([text]).size;
+}
+
+// The code without what nobody can read
+function shorten(text) {
+    text = text.replace(/(data:[\w/+.-]+;base64,)[\w+/=]{100,}/g, (_, start) => `${start}...`);
+    return text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN)}\n\n... and ${formatSize(text.length - MAX_SHOWN)} more` : text;
+}
+
+function CodeView({ path, text }) {
+    const code = useRef(null);
+    useLayoutEffect(() => {
+        code.current.className = languages[path.split('.').pop()] || 'nohighlight';
+        code.current.textContent = shorten(text);
+        hljs.highlightBlock(code.current);
+        code.current.parentElement.parentElement.scrollTop = 0;
+    }, [path, text]);
+    return <pre className="m-0"><code id="export_text" ref={code} /></pre>;
+}
+
+function ImageView({ path, blob }) {
+    const image = useRef(null);
+    useEffect(() => {
+        const url = URL.createObjectURL(blob);
+        image.current.src = url;
+        return () => URL.revokeObjectURL(url);
+    }, [blob]);
+    return <div className="flex h-full items-center justify-center p-[10px]"><img ref={image} alt={path} className="max-h-full max-w-full" /></div>;
+}
+
+// A file of text that is not code of the editor, like the mesh
+function BlobView({ path, blob }) {
+    const [text, setText] = useState('');
+    useEffect(() => {
+        let is_current = true;
+        blob.slice(0, 3000).text().then((text) => is_current && setText(`${text}\n...`));
+        return () => { is_current = false; };
+    }, [blob]);
+    return <CodeView path={path} text={text} />;
+}
+
+function FileView({ file }) {
+    if (!file.blob) return <CodeView {...file} />;
+    return file.blob.type.startsWith('image/') ? <ImageView {...file} /> : <BlobView {...file} />;
+}
+
+function Option({ type, name, id, label, help, checked, disabled, onChange }) {
+    return <label className={`flex gap-[6px] py-[4px] ${disabled ? 'opacity-40' : 'cursor-pointer'}`}>
+        <input id={id} type={type} name={name} className="mt-[2px] shrink-0" checked={checked} disabled={disabled} onChange={onChange} />
+        <span>{label}<span className="block text-[11px] leading-[130%] text-text">{help}</span></span>
+    </label>;
+}
+
+/**
+ * The files of the material, or of a whole scene with it, to look at them, copy them or save them
+ */
+export function Export({ onClosed }) {
+    const editor = useEditor();
+    const [options, setOptions] = useState(readOptions);
+    const [result, setResult] = useState(null); // {files, missing}, or {error}
+    const [selected, setSelected] = useState(null); // path of the file that is shown
+    const [is_writing, setWriting] = useState(true);
+    const [is_copied, setCopied] = useState(false);
+    const { code, renderer_id, can_export_scene } = editor;
+
+    // `code` is another one each time that the graph is compiled, also if the kind of material changes
+    useEffect(() => {
+        let is_current = true;
+        setWriting(true);
+        editor.createExport(options).then((result) => result || { error: 'There is no material to export' }, (error) => {
+            console.error(error);
+            return { error: `It could not be exported: ${error.message || error}` };
+        }).then((result) => {
+            if (!is_current) return;
+            setResult(result);
+            setWriting(false);
+        });
+        return () => { is_current = false; };
+    }, [options, code, renderer_id]);
+
+    const files = result?.files || [];
+    const file = files.find(({ path }) => path === selected) || files[0];
+    useEffect(() => setCopied(false), [file]);
+
+    function choose(id, value) {
+        saveChoice(`export_${id}`, typeof value === 'boolean' ? value ? 'on' : 'off' : value);
+        setOptions({ ...options, [id]: value });
+    }
+
+    async function download() {
+        const { name, blob } = await pack(files, can_export_scene ? options.scope : 'material');
+        const link = document.createElement('a');
+        link.download = name;
+        link.href = URL.createObjectURL(blob);
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    }
+
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(file.text);
+            setCopied(true);
+        } catch { // the browser does not allow it, so it can be copied by hand
+            getSelection().selectAllChildren(document.querySelector('#export_text'));
+        }
+    }
+
+    const shown = choices.filter(({ id, scope }) => can_export_scene ? !scope || scope === options.scope : id === 'graph');
+    const isExcluded = (id) => can_export_scene && choices.some((choice) => options[choice.id] && choice.excludes?.includes(id));
+    const total = files.reduce((sum, file) => sum + getSize(file), 0);
+
+    return <Popup title="Export" width={960} height={640} can_maximize onClosed={onClosed} footer={(close) => <>
+        <button id="export_download" disabled={is_writing || !files.length} onClick={download}>
+            {files.length > 1 ? `Download .zip (${files.length} files, ${formatSize(total)})` : files.length ? `Download ${files[0].path} (${formatSize(total)})` : 'Download'}
+        </button>
+        {' '}<button id="export_copy" disabled={is_writing || !file || !!file.blob} onClick={copy}>{is_copied ? 'Copied' : 'Copy Code'}</button>
+        {' '}<button onClick={close}>Close</button>
+    </>}>
+        <div id="export" className="absolute inset-x-0 top-[32px] bottom-[42px] flex">
+            <div className="scroll-thin w-[220px] shrink-0 overflow-auto border-r border-[#252c39] p-[10px]">
+                {can_export_scene && <div role="radiogroup" aria-label="What to export" className="mb-[8px] border-b border-line pb-[8px]">
+                    <Option type="radio" name="export_scope" id="export_scope_material" label="Material" help="To use it in your own scene"
+                        checked={options.scope === 'material'} onChange={() => choose('scope', 'material')} />
+                    <Option type="radio" name="export_scope" id="export_scope_scene" label="Scene" help="The whole preview, ready to run: three.js, mesh, lights and camera"
+                        checked={options.scope === 'scene'} onChange={() => choose('scope', 'scene')} />
+                </div>}
+                <label className="mb-[8px] block border-b border-line pb-[10px]">Kind
+                    <select id="export_kind" className="mt-[4px] w-full bg-button" value={renderer_id ?? ''} onChange={(event) => editor.chooseRenderer(event.target.value)}>
+                        {editor.getRenderers().map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                    </select>
+                </label>
+                {shown.map(({ id, label, help }) => <Option key={id} type="checkbox" id={`export_${id}`} label={label} help={help}
+                    checked={options[id] && !isExcluded(id)} disabled={isExcluded(id)} onChange={() => choose(id, !options[id])} />)}
+            </div>
+            <div className="flex min-w-0 grow flex-col">
+                {editor.material_error && <div role="alert" className="bg-[#3a1c1c] px-[8px] py-[5px] text-[11px] text-[#f0b0b0]">The material does not compile, so what is exported will not work</div>}
+                {result?.error && <div role="alert" className="p-[10px]">{result.error}</div>}
+                {result?.missing?.length > 0 && <div id="export_missing" className="bg-title px-[8px] py-[5px] text-[11px] wrap-anywhere">These images could not be included: {result.missing.join(', ')}</div>}
+                <div id="export_files" role="tablist" className="scroll-thin flex max-h-[84px] shrink-0 flex-wrap overflow-auto border-b border-[#252c39] bg-button">
+                    {files.map(({ path }) => <div key={path} role="tab" tabIndex={0} aria-selected={path === file.path} onClick={() => setSelected(path)}
+                        onKeyDown={(event) => { if (event.key === 'Enter') setSelected(path); }}
+                        className={`cursor-pointer px-[9px] py-[6px] text-[11px] ${path === file.path ? 'bg-panel text-bright' : 'text-text hover:text-bright'}`}>{path}</div>)}
+                </div>
+                <div className={`scroll-thin min-h-0 grow overflow-auto text-[11px] transition-opacity ${is_writing ? 'opacity-50' : ''}`}>{file && <FileView file={file} />}</div>
+            </div>
+        </div>
+    </Popup>;
+}

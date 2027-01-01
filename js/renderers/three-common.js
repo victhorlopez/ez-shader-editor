@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { writePackage, writePage } from './three-scene.js';
+
+// Export gives the source of the functions that make the meshes, so they can only use THREE and what they declare
 
 // The same shapes and texture coordinates as ez-render
 function createSphere() {
@@ -14,6 +17,10 @@ function createBox() {
     const { uv } = geometry.attributes;
     for (let i = 12; i < 16; ++i) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i)); // the bottom is turned around
     return geometry;
+}
+
+function createPlane() {
+    return new THREE.PlaneGeometry(1, 1, 100, 100);
 }
 
 function createWater() {
@@ -62,6 +69,8 @@ function parseMesh(text) {
     return geometry;
 }
 
+const mesh_functions = { sphere: createSphere, box: createBox, plane: createPlane, floor: createWater, pool: createWater, grass: createBlade };
+
 // The six faces of a cubemap: +x, -x, +y, -y, +z, -z
 export function getFaces(image) {
     const is_cross = image.width > image.height;
@@ -80,6 +89,8 @@ function getKey(shader) {
     return JSON.stringify([shader.material_code || [shader.vertex_code, shader.fragment_code], shader.instances, shader.samplers]);
 }
 
+const version = `0.${THREE.REVISION}.0`;
+
 export class ThreePreview {
     // plain_material is used when there is no graph, or it has errors
     constructor(renderer, plain_material) {
@@ -95,10 +106,10 @@ export class ThreePreview {
         this.controls.enablePan = false;
         this.controls.update();
 
-        this.geometries = { sphere: createSphere(), box: createBox(), plane: new THREE.PlaneGeometry(1, 1, 100, 100),
-            floor: createWater(), pool: createWater(), grass: createBlade() };
-        for (const name of ['torus', 'lee']) this.loadMesh(name, `assets/meshes/${name}.obj`);
-        this.loadMesh('suzanne', 'assets/meshes/suzanne_low.obj', 0.5);
+        this.geometries = Object.fromEntries(Object.entries(mesh_functions).map(([name, create]) => [name, create()]));
+        this.mesh_files = {}; // {text, scale} of the ones that come from an .obj
+        this.loading_meshes = ['torus', 'lee'].map((name) => this.loadMesh(name, `assets/meshes/${name}.obj`));
+        this.loading_meshes.push(this.loadMesh('suzanne', 'assets/meshes/suzanne_low.obj', 0.5));
 
         this.scene = new THREE.Scene();
         this.plain_material = plain_material;
@@ -131,8 +142,7 @@ export class ThreePreview {
         try {
             const response = await fetch(url);
             if (!response.ok) throw new Error(response.status);
-            this.addMesh(name, await response.text());
-            this.geometries[name].scale(scale, scale, scale);
+            this.addMesh(name, await response.text(), scale);
         } catch (error) {
             console.error(`${url} could not be loaded`, error);
         }
@@ -145,9 +155,43 @@ export class ThreePreview {
         this.camera.updateProjectionMatrix();
     }
 
-    addMesh(name, text) {
+    addMesh(name, text, scale = 1) {
         if (this.geometries[name]) this.geometries[name].dispose();
-        this.geometries[name] = parseMesh(text);
+        this.geometries[name] = parseMesh(text).scale(scale, scale, scale);
+        this.mesh_files[name] = { text, scale };
+    }
+
+    // The content of the .obj of a mesh, or null if it is made with code
+    async getMeshFile(name) {
+        if (mesh_functions[name]) return null;
+        await Promise.all(this.loading_meshes);
+        if (!this.mesh_files[name]) throw new Error('The mesh could not be loaded');
+        return this.mesh_files[name].text;
+    }
+
+    // What writeMain of three-scene.js needs, that is the same for all. `url` is an expression with the one of the .obj
+    describeScene(shader, view, { url, has_controls }) {
+        const create = mesh_functions[view.mesh];
+        const scale = this.mesh_files[view.mesh]?.scale;
+        return {
+            imports: create ? [] : ["import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';", "import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';"],
+            mesh: create ? { call: `${create.name}()`, functions: [create.toString()] } : {
+                call: `parseMesh(await (await fetch(${url})).text())${scale === 1 ? '' : `.scale(${scale}, ${scale}, ${scale})`}`,
+                functions: [parseMesh.toString()],
+            },
+            pool: view.mesh === 'pool' ? createPool.toString() : null,
+            instances: shader.instances,
+            camera: this.camera.position.toArray(),
+            has_controls,
+        };
+    }
+
+    writePage(options) {
+        return writePage(version, options);
+    }
+
+    writePackage() {
+        return writePackage(version);
     }
 
     // If it is the same material with other numbers, they only have to be given to it
