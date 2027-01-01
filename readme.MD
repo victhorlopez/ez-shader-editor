@@ -28,6 +28,23 @@ With `refraction`, what is behind the object is added to the albedo, like in the
 
 **Raw shader (expert)** is a `RawShaderMaterial` with all the GLSL code, for `WebGLRenderer`. It has its own light, in its uniforms, so it ignores the ones of the scene.
 
+Making materials with an agent
+-----
+An agent, like ChatGPT or Claude, can make a material in the graph that is open. It uses the AI that the person already has, in its own chat, so the editor does not need a key or a server. The Prompt tab says how to connect, has ideas to copy, and lists what the agent did, with an Undo.
+
+It uses [WebMCP](https://developer.chrome.com/docs/ai/webmcp), with which a page gives tools to the agent of the browser:
+
+ * ChatGPT: open the editor in the browser of its desktop app, and ask for a material.
+ * Claude Code: `claude mcp add chrome-devtools -- npx chrome-devtools-mcp@latest --categoryExperimentalWebmcp=true --chrome-arg=--enable-features=WebMCP`, and ask it to open the editor.
+ * Chrome: it is an experiment. A published page needs a token of its origin trial, and for a local one there is `chrome://flags/#enable-webmcp-testing`.
+
+The agent can read what each node does, change the graph, the light and the material, and see the result: `look_at_preview` describes the preview, and `look_at_nodes` the value of any node, to find in which step something goes wrong. The answers are text, with numbers and a small map of each image. The images are in the Prompt tab, for the agents that can take a screenshot.
+
+Each call of `edit_graph` is one step for Undo. If one of its changes is not valid nothing is changed, and the error says why.
+
+ * `src/agent/tools.js` has the tools. They do not know who is connected: only `webmcp.js` does.
+ * What each node is for is in `src/litegraph/node_help.js` of ez-node-shaderlib. A new node has to be there. It is also seen in Node Details.
+
 Patterns
 -----
 The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the texture coordinates if there is nothing connected, or a solid pattern with a position, and they only move with a `Time` connected. `HeightToNormal` makes the normal of Output from any height. `Stylized_water` is an example with the three.
@@ -139,6 +156,7 @@ three.js is in `js/external/three`, version 0.188.0, without changes.
 Structure of the editor
 -----
  * `src/editor`: the graph, compiling, files, textures and the choice of renderer. It does not know about the UI: it only notifies that something changed.
+ * `src/agent`: what an agent can do, with the methods of the editor.
  * `src/ui`: the UI, made with React and Tailwind. It calls the methods of the editor and draws its state again when notified. The colors and fonts are in `theme.css`, and the generic controls in `controls`.
  * `js/renderers`: the engines of the preview, loaded only when they are used.
 
