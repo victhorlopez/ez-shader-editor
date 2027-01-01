@@ -31,6 +31,11 @@ function getMirroredFaces(image) {
 const LIGHT = Math.PI;
 const AMBIENT = EZShaderLib.toLinear([0.2])[0] * Math.PI;
 
+// The names of src/editor/environment.js in three.js
+const TONE_MAPPINGS = { AgX: 'AgXToneMapping', Neutral: 'NeutralToneMapping', 'ACES Filmic': 'ACESFilmicToneMapping' };
+
+const round = (value) => Math.round(value * 10000) / 10000;
+
 class ThreeNodesRenderer extends ThreePreview {
     constructor(renderer, width, height) {
         super(renderer, new THREE.MeshLambertNodeMaterial());
@@ -38,6 +43,10 @@ class ThreeNodesRenderer extends ThreePreview {
         this.textures = {}; // made from them when they are needed, a color and a number are not read in the same way
         this.environment = null;
         this.environment_texture = null;
+        this.hdr_url = null; // the environment in a .hdr, if it has one
+        this.hdr_texture = null; // null while it is loading
+        this.hdrs = {}; // promises of their textures, by url
+        this.environment_result = null;
         this.shows_environment = true;
         this.has_lighting = true; // view.show_light and view.show_environment work
         this.shader = null;
@@ -98,14 +107,39 @@ class ThreeNodesRenderer extends ThreePreview {
         return this.textures[key];
     }
 
-    setEnvironment(name) {
+    setEnvironment(name, hdr_url = null) {
         this.environment = name;
+        this.hdr_url = hdr_url;
+        this.hdr_texture = null; // the cubemap is seen while it is loading
         this.updateEnvironment();
+        this.environment_result = hdr_url && this.loadHdr(hdr_url).then((texture) => {
+            if (this.hdr_url !== hdr_url) return; // there is another one now
+            this.hdr_texture = texture;
+            this.updateEnvironment();
+        });
         if (this.getShader()?.samplers.some((sampler) => sampler.name === 'cube_default')) this.resetMaterial();
     }
 
+    // null if it can't be read, and the cubemap stays
+    loadHdr(url) {
+        return this.hdrs[url] ??= import('three/addons/loaders/HDRLoader.js').then(({ HDRLoader }) => new HDRLoader().loadAsync(url)).then((texture) => {
+            texture.mapping = THREE.EquirectangularReflectionMapping;
+            return texture;
+        }).catch((error) => {
+            console.warn(`${url} could not be loaded`, error);
+            delete this.hdrs[url];
+            return null;
+        });
+    }
+
+    async reset() {
+        await super.reset();
+        for (const loading of Object.values(this.hdrs)) (await loading)?.dispose();
+        this.hdrs = {};
+    }
+
     updateEnvironment() {
-        this.environment_texture = this.getTexture('cube_default', true, true) || null;
+        this.environment_texture = this.hdr_texture || this.getTexture('cube_default', true, true) || null;
         if (this.shows_environment) this.scene.environment = this.environment_texture; // what is compiled before the next frame needs it
     }
 
@@ -143,9 +177,11 @@ class ThreeNodesRenderer extends ThreePreview {
     writeStage(shader, view, options) {
         const light_dir = EZShaderLib.getGlobalValue(shader.globals.light_dir);
         const color = EZShaderLib.getGlobalValue(shader.globals.light_color).slice(0, 3).map((value) => Math.round(value * 10000) / 10000);
+        const { intensity, rotation, tone_mapping } = view.environment;
         return this.writeStageModule({
             shader, view,
             three: 'three/webgpu',
+            tone_mapping: TONE_MAPPINGS[tone_mapping],
             renderer: ['const renderer = new THREE.WebGPURenderer(options); // it uses WebGL 2 if there is no WebGPU', 'await renderer.init();'],
             lights: [
                 `const light = new THREE.DirectionalLight(new THREE.Color().setRGB(${color.join(', ')}, THREE.SRGBColorSpace), Math.PI);`,
@@ -153,10 +189,20 @@ class ThreeNodesRenderer extends ThreePreview {
                 'light.target.position.set(...view.mesh);',
                 `group.add(light, light.target, new THREE.AmbientLight(0xffffff, ${AMBIENT.toFixed(4)}));`,
             ],
+            imports: options.is_hdr ? ["import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';"] : [],
             environment: options.has_environment ? [
-                'const environment = await new THREE.CubeTextureLoader().loadAsync(environment_urls);',
+                ...(options.is_hdr ? [
+                    'const environment = await new HDRLoader().loadAsync(environment_urls[0]);',
+                    'environment.mapping = THREE.EquirectangularReflectionMapping;',
+                ] : ['const environment = await new THREE.CubeTextureLoader().loadAsync(environment_urls);']),
                 'scene.environment = environment;',
-                ...(view.show_skybox ? ['scene.background = environment;'] : []),
+                ...(intensity !== 1 ? [`scene.environmentIntensity = ${round(intensity)};`] : []),
+                ...(rotation ? [`scene.environmentRotation.y = ${round(rotation)};`] : []),
+                ...(view.show_skybox ? [
+                    'scene.background = environment;',
+                    ...(intensity !== 1 ? [`scene.backgroundIntensity = ${round(intensity)};`] : []),
+                    ...(rotation ? [`scene.backgroundRotation.y = ${round(rotation)};`] : []),
+                ] : []),
             ] : null,
             mesh_url: options.mesh_url,
         });
@@ -266,6 +312,12 @@ class ThreeNodesRenderer extends ThreePreview {
         this.shows_environment = view.show_environment;
         this.scene.environment = view.show_environment ? this.environment_texture : null;
         this.scene.background = view.show_skybox ? this.environment_texture : null;
+        const { intensity, rotation, tone_mapping } = view.environment;
+        this.scene.environmentIntensity = this.scene.backgroundIntensity = intensity;
+        this.scene.environmentRotation.y = this.scene.backgroundRotation.y = rotation;
+        // only here: the images of the nodes and the textures of the .glb are values
+        this.renderer.toneMapping = THREE[TONE_MAPPINGS[tone_mapping]] ?? THREE.NoToneMapping;
         this.renderer.render(this.scene, this.camera);
+        this.renderer.toneMapping = THREE.NoToneMapping;
     }
 }

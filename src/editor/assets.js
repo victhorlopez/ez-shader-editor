@@ -5,6 +5,11 @@ export const paths = {
     graph: 'graphs/',
 };
 
+// The environments that also have their light in high dynamic range, in a .hdr with the same name
+const hdr_environments = ['studio', 'sunset', 'overcast'];
+
+export const getHdr = (name) => hdr_environments.includes(name) ? `${paths.cubemap}${name}.hdr` : null;
+
 export async function loadList(kind) {
     const response = await fetch(`${paths[kind]}list.txt`);
     if (!response.ok) throw new Error(`${paths[kind]}list.txt: ${response.status}`);

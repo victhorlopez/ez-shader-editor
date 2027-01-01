@@ -13,15 +13,17 @@
  *                                   {has_uvs} if it is known
  *   setTexture(name, source, cube)  source is an image, the content of a .dds, or null while it is loading.
  *                                   A cubemap image is a horizontal cross, or its six faces in a column.
- *   setEnvironment(name)            the cubemap of the skybox, that shaders know as "cube_default"
+ *   setEnvironment(name, hdr_url)   the cubemap of the skybox, that shaders know as "cube_default". hdr_url is the same one in a .hdr, or null
  *   setMaterial(shader)             shader is the output of a graph for the target of the renderer. Returns null, or
  *                                   the errors if it does not compile, and then a plain material is used instead. It can
  *                                   also return a promise of that, and the previous material is seen until it is ready
  *                                   shader.instances is how many copies of the mesh have to be drawn
  *                                   If the target has createLive, shader comes from it: with the same code and other `values`
  *                                   nothing has to be compiled
- *   render(view)                    view is {mesh, flags, camera, show_grid, show_skybox}. camera is where it starts, or null
- *   has_lighting                    optional, true if render also reads view.show_light and view.show_environment
+ *   render(view)                    view is {mesh, flags, camera, show_grid, show_skybox, environment}. camera is where it starts, or null,
+ *                                   and environment is {intensity, rotation, tone_mapping}, see getEnvironment in src/editor/environment.js
+ *   environment_result              optional, a promise that ends when the .hdr is loaded
+ *   has_lighting                    optional, true if render also reads view.show_light, view.show_environment and view.environment
  *   dispose()
  *   reset()                         optional, promise of leaving it as it was created, to use it in another editor
  *
@@ -40,7 +42,7 @@
  *   texture_loader                          code of loadTextures(urls), if the file of the target does not have it
  *   three_version
  *   getMesh(view)                           promise of {modules, file}: what makes the mesh, and its file as {path, data, type} or null
- *   writeStage(shader, view, options)       code of stage.js. options is {mesh_url, has_environment}. It exports view, createRenderer,
+ *   writeStage(shader, view, options)       code of stage.js. options is {mesh_url, has_environment, is_hdr}. It exports view, createRenderer,
  *                                           loadGeometry, createSurroundings, and addEnvironment with has_environment
  *   writeUpdate(shader)                     lines for each frame, that use `material`, `time` and `delta`
  *   createGlb(shader, view, {size})         promise of {blob, images, notes}, see three-glb.js

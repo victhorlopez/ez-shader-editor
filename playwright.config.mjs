@@ -27,7 +27,7 @@ export default defineConfig({
         { name: 'three', use: { renderer: 'three' } },
         { name: 'nodes', use: { renderer: 'three-nodes', backend: 'webgl' } },
         // The same code in WebGPU. Without it three.js uses WebGL 2, so it is not an error.
-        { name: 'nodes-webgpu', use: { renderer: 'three-nodes' }, testMatch: /(graphs|nodes|materials|previews|live_values|node_values|agent|export|restart)\.spec/ },
+        { name: 'nodes-webgpu', use: { renderer: 'three-nodes' }, testMatch: /(graphs|nodes|materials|previews|live_values|node_values|agent|export|restart|environment)\.spec/ },
     ],
     webServer: {
         command: 'node tests/server.mjs',
