@@ -196,7 +196,7 @@ test('the modes of SceneDepth compile in both shaders, and the older graphs have
 test('the preview of every palette node compiles', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const missing = await page.evaluate(async () => {
-        const types = Object.keys(LiteGraph.registered_node_types).filter((type) => !LiteGraph.registered_node_types[type].skip_list && ShaderGraph.acceptsNode('material', type));
+        const types = Object.keys(LiteGraph.registered_node_types).filter((type) => !LiteGraph.registered_node_types[type].skip_list && vik.lib.ShaderGraph.acceptsNode('material', type));
         const nodes = [];
         types.forEach((type) => {
             const node = LiteGraph.createNode(type);

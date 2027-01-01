@@ -1,6 +1,8 @@
 // What helps with big graphs: Reroute, the layout, the view, and finding nodes.
-import { test, expect, listExamples, waitForHistory as settle } from './editor.mjs';
+import fs from 'node:fs';
+import { test, expect, canDraw, inParts, waitForHistory as settle } from './editor.mjs';
 
+const listed = JSON.parse(fs.readFileSync(new URL('../graphs/catalog/list.json', import.meta.url), 'utf8')).map(({ name }) => `${name.toLowerCase()}.json`);
 
 const code = (page) => page.evaluate(() => {
     const shader = testGraph.generateShader(testGraph.shader_target);
@@ -26,20 +28,22 @@ function divideLinks(page, times = 1) {
     }, times);
 }
 
-test('the shader is the same with a Reroute in every link', async ({ editor, page, renderer }) => {
-    test.setTimeout(90000);
-    await editor.open('empty_graph.json');
-    for (const graph of listExamples(renderer)) {
-        await page.evaluate((graph) => vik.app.openGraph(graph), graph);
-        const before = await code(page);
-        const links = await page.evaluate(() => testGraph._nodes.flatMap(({ inputs }) => inputs || []).filter(({ link }) => link != null && testGraph.links[link]).length);
-        const red = () => page.evaluate(() => Object.values(testGraph.links).filter(({ color }) => color).length);
-        const red_before = await red(); // the links that were removed
-        expect(await divideLinks(page), graph).toBe(links);
-        expect(await code(page), graph).toBe(before);
-        expect(await red(), `${graph} has red links`).toBe(red_before);
-    }
-});
+for (const [part, files] of inParts(listed, 5)) {
+    test(`the shader is the same with a Reroute in every link, part ${part}`, async ({ editor, page, renderer }) => {
+        test.setTimeout(90000);
+        await editor.open('empty_graph.json');
+        for (const graph of files.filter((file) => canDraw(renderer, file))) {
+            await page.evaluate((graph) => vik.app.openGraph(graph), graph);
+            const before = await code(page);
+            const links = await page.evaluate(() => testGraph._nodes.flatMap(({ inputs }) => inputs || []).filter(({ link }) => link != null && testGraph.links[link]).length);
+            const red = () => page.evaluate(() => Object.values(testGraph.links).filter(({ color }) => color).length);
+            const red_before = await red(); // the links that were removed
+            expect(await divideLinks(page), graph).toBe(links);
+            expect(await code(page), graph).toBe(before);
+            expect(await red(), `${graph} has red links`).toBe(red_before);
+        }
+    });
+}
 
 test('reroutes in a row are saved, and can be inside of a material', async ({ editor, page }) => {
     await editor.open('lava_rock.json');
@@ -152,41 +156,43 @@ test('the menu of a link adds a Reroute', async ({ editor, page }) => {
     expect(await editor.nodeTypes()).not.toContain('tools/Reroute');
 });
 
-test('Reorganize leaves nothing over something else, and the groups keep their nodes', async ({ editor, page, renderer }) => {
-    test.setTimeout(90000);
-    await editor.open('empty_graph.json');
-    const read = () => page.evaluate(() => {
-        const box = (node) => [...node.getBounding(new Float32Array(4))];
-        const inside = ([x, y, w, h], b) => x >= b[0] && y >= b[1] && x + w <= b[0] + b[2] && y + h <= b[1] + b[3];
-        const apart = (a, b) => a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1];
-        const nodes = testGraph._nodes.map(box);
-        let overlaps = 0, backwards = 0;
-        nodes.forEach((a, i) => nodes.slice(0, i).forEach((b) => { if (!apart(a, b)) ++overlaps; }));
-        const center = ([x, y, w, h]) => [x + w / 2, y + h / 2, 0, 0];
-        const groups = testGraph._groups.map((group) => testGraph._nodes.filter((node) => inside(center(box(node)), group._bounding)).map(({ id }) => id).sort());
-        const out = testGraph._groups.reduce((sum, group, i) => sum + groups[i].filter((id) => !inside(box(testGraph.getNodeById(id)), group._bounding)).length, 0);
-        if (!testGraph._groups.length) for (const link of Object.values(testGraph.links))
-            if (testGraph.getNodeById(link.origin_id) && testGraph.getNodeById(link.target_id) && testGraph.getNodeById(link.origin_id).pos[0] >= testGraph.getNodeById(link.target_id).pos[0]) ++backwards;
-        return { overlaps, backwards, groups, out };
+for (const [part, files] of inParts(listed, 4)) {
+    test(`Reorganize leaves nothing over something else, and the groups keep their nodes, part ${part}`, async ({ editor, page, renderer }) => {
+        test.setTimeout(90000);
+        await editor.open('empty_graph.json');
+        const read = () => page.evaluate(() => {
+            const box = (node) => [...node.getBounding(new Float32Array(4))];
+            const inside = ([x, y, w, h], b) => x >= b[0] && y >= b[1] && x + w <= b[0] + b[2] && y + h <= b[1] + b[3];
+            const apart = (a, b) => a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1];
+            const nodes = testGraph._nodes.map(box);
+            let overlaps = 0, backwards = 0;
+            nodes.forEach((a, i) => nodes.slice(0, i).forEach((b) => { if (!apart(a, b)) ++overlaps; }));
+            const center = ([x, y, w, h]) => [x + w / 2, y + h / 2, 0, 0];
+            const groups = testGraph._groups.map((group) => testGraph._nodes.filter((node) => inside(center(box(node)), group._bounding)).map(({ id }) => id).sort());
+            const out = testGraph._groups.reduce((sum, group, i) => sum + groups[i].filter((id) => !inside(box(testGraph.getNodeById(id)), group._bounding)).length, 0);
+            if (!testGraph._groups.length) for (const link of Object.values(testGraph.links))
+                if (testGraph.getNodeById(link.origin_id) && testGraph.getNodeById(link.target_id) && testGraph.getNodeById(link.origin_id).pos[0] >= testGraph.getNodeById(link.target_id).pos[0]) ++backwards;
+            return { overlaps, backwards, groups, out };
+        });
+        for (const graph of files.filter((file) => canDraw(renderer, file))) {
+            await page.evaluate((graph) => vik.app.openGraph(graph), graph);
+            const before = await read();
+            const shader = await code(page);
+            await page.evaluate(() => vik.app.arrange());
+            expect(await read(), graph).toEqual({ overlaps: 0, backwards: 0, groups: before.groups, out: 0 });
+            expect(await code(page), graph).toBe(shader);
+        }
+        await page.evaluate(() => {
+            testGraph._nodes[0].pos[0] += 500; // the last example can be in its place already
+            vik.app.history.finish();
+            vik.app.arrange();
+        });
+        await settle(page);
+        const moved = await page.evaluate(() => testGraph._nodes[0].pos.join());
+        await page.locator('#undo').click();
+        expect(await page.evaluate(() => testGraph._nodes[0].pos.join())).not.toBe(moved);
     });
-    for (const graph of listExamples(renderer)) {
-        await page.evaluate((graph) => vik.app.openGraph(graph), graph);
-        const before = await read();
-        const shader = await code(page);
-        await page.evaluate(() => vik.app.arrange());
-        expect(await read(), graph).toEqual({ overlaps: 0, backwards: 0, groups: before.groups, out: 0 });
-        expect(await code(page), graph).toBe(shader);
-    }
-    await page.evaluate(() => {
-        testGraph._nodes[0].pos[0] += 500; // the last example can be in its place already
-        vik.app.history.finish();
-        vik.app.arrange();
-    });
-    await settle(page);
-    const moved = await page.evaluate(() => testGraph._nodes[0].pos.join());
-    await page.locator('#undo').click();
-    expect(await page.evaluate(() => testGraph._nodes[0].pos.join())).not.toBe(moved);
-});
+}
 
 test('a graph is reorganized and centered when it is opened', async ({ editor, page }) => {
     await editor.open('lava.json');

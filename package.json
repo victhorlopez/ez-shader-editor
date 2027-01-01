@@ -8,13 +8,16 @@
     "build": "node build.mjs",
     "watch": "vite build --watch",
     "thumbnails": "node thumbnails.mjs",
-    "test": "npm run build && npm test --prefix libs/ez-node-shaderlib && playwright test"
+    "lint": "eslint .",
+    "test": "npm run build && npm run lint && npm test --prefix libs/ez-node-shaderlib && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@react-three/fiber": "^9.8.2",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",

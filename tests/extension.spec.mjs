@@ -1,12 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 // ez-node-shaderlib in a page with only litegraph.js: it has to work without the editor, and not to affect other graphs.
-const lib = 'libs/ez-node-shaderlib/dist/ez-node-shaderlib';
+// scene.html is an empty page, and the modules need an address to import each other.
+const lib = '/js/external/ez-node-shaderlib';
 
 async function load(page, litegraph) {
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
-    await page.setContent('<canvas id="canvas" width="400" height="300"></canvas>');
+    await page.goto('/tests/scene.html');
+    await page.evaluate(() => { document.body.innerHTML = '<canvas id="canvas" width="400" height="300"></canvas>'; });
     await page.addScriptTag({ path: litegraph });
     await page.evaluate(() => {
         window.Sum = function () {
@@ -25,8 +27,11 @@ async function load(page, litegraph) {
             LGraphCanvas.prototype, LiteGraph.LLink.prototype, LiteGraph.LGraphGroup.prototype].map((object) => [object, copy(object)]);
         window.types = copy(LiteGraph.registered_node_types);
     });
-    await page.addScriptTag({ path: `${lib}.core.js` });
-    await page.addScriptTag({ path: `${lib}.litegraph.js` });
+    await page.evaluate(async (lib) => {
+        const { EZShaderLib } = await import(`${lib}.core.js`);
+        const { ShaderGraph, ShaderGraphCanvas } = await import(`${lib}.litegraph.js`);
+        Object.assign(window, { EZShaderLib, ShaderGraph, ShaderGraphCanvas }); // for the tests
+    }, lib);
     return errors;
 }
 

@@ -1,8 +1,9 @@
 // A graph as a link, and what is opened from one. Also what is only to look at it: the exact colors and the lights.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { test, expect, listExamples } from './editor.mjs';
+import { test, expect, canDraw, inParts } from './editor.mjs';
 
+const listed = JSON.parse(fs.readFileSync(new URL('../graphs/catalog/list.json', import.meta.url), 'utf8')).map(({ name }) => `${name.toLowerCase()}.json`);
 const empty = JSON.parse(fs.readFileSync(new URL('../graphs/empty_graph.json', import.meta.url), 'utf8'));
 const pack = (content) => zlib.deflateRawSync(typeof content === 'string' ? content : JSON.stringify(content)).toString('base64url');
 const unpack = (url) => JSON.parse(zlib.inflateRawSync(Buffer.from(url.split('#graph=')[1], 'base64url')));
@@ -18,31 +19,33 @@ const getImages = (page) => page.evaluate(() => testGraph._nodes.filter(({ prope
 const open = (page, text) => page.evaluate((text) => vik.app.openLink(text), text);
 const alert = (page) => page.getByRole('dialog', { name: 'Notification' });
 
-test('every example goes to a link and back with the same shader', async ({ editor, page, renderer }) => {
-    test.slow();
-    await editor.open('empty_graph.json');
-    for (const file of listExamples(renderer)) {
-        const result = await page.evaluate(async (file) => {
-            const { app } = vik;
-            const getCode = () => {
-                const shader = testGraph.generateShader(testGraph.shader_target);
-                return shader.material_code || shader.vertex_code + shader.fragment_code;
-            };
-            await app.openGraph(file);
-            const before = { code: getCode(), mesh: app.view.mesh, scene: JSON.stringify(app.scene_properties), flags: JSON.stringify(app.view.flags) };
-            const link = await app.createLink();
-            await app.clear();
-            if (getCode() === before.code) throw new Error('nothing was cleared');
-            const is_open = await app.openLink(link.url);
-            const after = { code: getCode(), mesh: app.view.mesh, scene: JSON.stringify(app.scene_properties), flags: JSON.stringify(app.view.flags) };
-            return { before, after, is_open, length: link.url.length, missing: link.missing, missing_images: app.missing_images };
-        }, file);
-        expect(result.is_open, file).toBe(true);
-        expect(result.after, file).toEqual(result.before);
-        expect([result.missing, result.missing_images], file).toEqual([[], []]);
-        expect(result.length, file).toBeLessThan(12000);
-    }
-});
+for (const [part, files] of inParts(listed, 4)) {
+    test(`every example goes to a link and back with the same shader, part ${part}`, async ({ editor, page, renderer }) => {
+        test.slow();
+        await editor.open('empty_graph.json');
+        for (const file of files.filter((file) => canDraw(renderer, file))) {
+            const result = await page.evaluate(async (file) => {
+                const { app } = vik;
+                const getCode = () => {
+                    const shader = testGraph.generateShader(testGraph.shader_target);
+                    return shader.material_code || shader.vertex_code + shader.fragment_code;
+                };
+                await app.openGraph(file);
+                const before = { code: getCode(), mesh: app.view.mesh, scene: JSON.stringify(app.scene_properties), flags: JSON.stringify(app.view.flags) };
+                const link = await app.createLink();
+                await app.clear();
+                if (getCode() === before.code) throw new Error('nothing was cleared');
+                const is_open = await app.openLink(link.url);
+                const after = { code: getCode(), mesh: app.view.mesh, scene: JSON.stringify(app.scene_properties), flags: JSON.stringify(app.view.flags) };
+                return { before, after, is_open, length: link.url.length, missing: link.missing, missing_images: app.missing_images };
+            }, file);
+            expect(result.is_open, file).toBe(true);
+            expect(result.after, file).toEqual(result.before);
+            expect([result.missing, result.missing_images], file).toEqual([[], []]);
+            expect(result.length, file).toBeLessThan(12000);
+        }
+    });
+}
 
 test('Share copies the link, and it opens the graph in another page', async ({ editor, page, context, renderer, backend }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -81,31 +84,37 @@ test('the Load window opens a link, or only its snippet', async ({ editor, page 
     await expect.poll(() => page.evaluate(() => testGraph._nodes.length)).toBe(2);
 });
 
-test('a link that is broken, too big or newer does not change the graph', async ({ editor, page }) => {
-    await editor.open('checkers.json');
-    const before = await page.evaluate(() => JSON.stringify(vik.app.getContent()));
-    const good = pack({ ...empty, format: 1 });
-    const cases = [
-        ['hello world!', /not the link of a graph/],
-        ['abcd', /not complete/],
-        [good.slice(0, good.length / 2), /not complete/],
-        [pack('{"nodes": ['), /not complete/],
-        [pack('null'), /not a graph/],
-        [pack({ a: 1 }), /not a graph/],
-        [pack({ ...empty, format: 99 }), /newer version/],
-        [pack({ ...empty, format: 1, nodes: [{ id: 1, type: 'future/Node' }] }), /future\/Node/],
-        [pack(' '.repeat(6e6)), /too big/], // it has only some thousands of characters
-        ['a'.repeat(1.1e6), /too big/],
-    ];
-    for (const [text, message] of cases) {
-        expect(await open(page, text)).toBe(false);
-        await expect(alert(page)).toContainText(message);
-        await alert(page).getByRole('button', { name: 'Ok' }).click();
-        await expect(alert(page)).toHaveCount(0);
-    }
-    expect(await page.evaluate(() => JSON.stringify(vik.app.getContent()))).toBe(before);
+const good = pack({ ...empty, format: 1 });
+const broken = [
+    ['hello world!', /not the link of a graph/],
+    ['abcd', /not complete/],
+    [good.slice(0, good.length / 2), /not complete/],
+    [pack('{"nodes": ['), /not complete/],
+    [pack('null'), /not a graph/],
+    [pack({ a: 1 }), /not a graph/],
+    [pack({ ...empty, format: 99 }), /newer version/],
+    [pack({ ...empty, format: 1, nodes: [{ id: 1, type: 'future/Node' }] }), /future\/Node/],
+    [pack(' '.repeat(6e6)), /too big/], // it has only some thousands of characters
+    ['a'.repeat(1.1e6), /too big/],
+];
 
-    // and from the window, that closes at the same time that the message appears
+for (const [part, cases] of inParts(broken, 5)) {
+    test(`a link that is broken, too big or newer does not change the graph, part ${part}`, async ({ editor, page, renderer }) => {
+        await editor.open('checkers.json');
+        const before = await page.evaluate(() => JSON.stringify(vik.app.getContent()));
+        for (const [text, message] of cases) {
+            expect(await open(page, text)).toBe(false);
+            await expect(alert(page)).toContainText(message);
+            await alert(page).getByRole('button', { name: 'Ok' }).dispatchEvent('click');
+            await expect(alert(page)).toHaveCount(0);
+        }
+        expect(await page.evaluate(() => JSON.stringify(vik.app.getContent()))).toBe(before);
+    });
+}
+
+test('a broken link in the window says it, and the message stays', async ({ editor, page }) => {
+    await editor.open('checkers.json');
+    // the window closes at the same time that the message appears
     await page.locator('#load_graph').click();
     await page.locator('#graph_link input').fill('hello world!');
     await page.keyboard.press('Enter');

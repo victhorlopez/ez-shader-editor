@@ -43,20 +43,22 @@ async function tryNode({ type, slot = 0, sources = {}, rejectedFirst = false }) 
     return null;
 }
 
-test('every palette node compiles', async ({ editor, page }) => {
-    await editor.open('empty_graph.json');
-    const cases = await page.locator('#palette [draggable="true"]:not([id^="material"])').evaluateAll((items) => items.flatMap(({ id }) =>
-        (LiteGraph.createNode(id).outputs || []).map((output, slot) => ({ type: id, slot, name: output.name, kind: output.type }))));
-    expect(new Set(cases.map(({ type }) => type)).size).toBeGreaterThan(30);
+for (const part of [0, 1, 2, 3, 4]) {
+    test(`every palette node compiles, part ${part + 1}`, async ({ editor, page }) => {
+        await editor.open('empty_graph.json');
+        const cases = await page.locator('#palette [draggable="true"]:not([id^="material"])').evaluateAll((items) => items.flatMap(({ id }) =>
+            (LiteGraph.createNode(id).outputs || []).map((output, slot) => ({ type: id, slot, name: output.name, kind: output.type }))));
+        expect(new Set(cases.map(({ type }) => type)).size).toBeGreaterThan(30);
 
-    const failures = [];
-    for (const item of cases) {
-        if (['Texture', 'Cubemap'].includes(item.name)) continue; // the image itself, not a value
-        const problem = await page.evaluate(tryNode, item);
-        if (problem) failures.push(`${item.type} "${item.name}": ${problem}`);
-    }
-    expect(failures).toEqual([]);
-});
+        const failures = [];
+        for (const item of cases.filter((item, i) => i % 5 === part)) {
+            if (['Texture', 'Cubemap'].includes(item.name)) continue; // the image itself, not a value
+            const problem = await page.evaluate(tryNode, item);
+            if (problem) failures.push(`${item.type} "${item.name}": ${problem}`);
+        }
+        expect(failures).toEqual([]);
+    });
+}
 
 test('every Output input works on its own', async ({ editor, page, renderer }) => {
     await editor.open('empty_graph.json');
@@ -110,24 +112,26 @@ test('nodes accept any mix of types they can be wired with', async ({ editor, pa
     expect(failures).toEqual([]);
 });
 
-test('nodes compile with inputs left unconnected', async ({ editor, page }) => {
-    await editor.open('empty_graph.json');
-    const cases = await page.locator('#palette [draggable="true"]:not([id^="material"])').evaluateAll((items) => items.flatMap(({ id }) => {
-        const node = LiteGraph.createNode(id);
-        const inputs = (node.inputs || []).map((input, index) => index);
-        const slot = id.startsWith('texture/') ? 1 : 0; // slot 0 is the image itself
-        const without = (list) => ({ type: id, slot, sources: Object.fromEntries(list.map((index) => [index, null])) });
-        return id === 'core/Output' || !inputs.length ? [] : [...inputs.map((index) => without([index])), without(inputs)];
-    }));
-    const failures = [];
-    for (const item of cases) {
-        // With no inputs CompsToVec has no type, so it can't be connected to anything.
-        if (item.type === 'coordinates/CompsToVec' && Object.keys(item.sources).length === 4) continue;
-        const problem = await page.evaluate(tryNode, item);
-        if (problem) failures.push(`${item.type} without ${Object.keys(item.sources)}: ${problem}`);
-    }
-    expect(failures).toEqual([]);
-});
+for (const part of [0, 1, 2, 3, 4]) {
+    test(`nodes compile with inputs left unconnected, part ${part + 1}`, async ({ editor, page }) => {
+        await editor.open('empty_graph.json');
+        const cases = await page.locator('#palette [draggable="true"]:not([id^="material"])').evaluateAll((items) => items.flatMap(({ id }) => {
+            const node = LiteGraph.createNode(id);
+            const inputs = (node.inputs || []).map((input, index) => index);
+            const slot = id.startsWith('texture/') ? 1 : 0; // slot 0 is the image itself
+            const without = (list) => ({ type: id, slot, sources: Object.fromEntries(list.map((index) => [index, null])) });
+            return id === 'core/Output' || !inputs.length ? [] : [...inputs.map((index) => without([index])), without(inputs)];
+        }));
+        const failures = [];
+        for (const item of cases.filter((item, i) => i % 5 === part)) {
+            // With no inputs CompsToVec has no type, so it can't be connected to anything.
+            if (item.type === 'coordinates/CompsToVec' && Object.keys(item.sources).length === 4) continue;
+            const problem = await page.evaluate(tryNode, item);
+            if (problem) failures.push(`${item.type} without ${Object.keys(item.sources)}: ${problem}`);
+        }
+        expect(failures).toEqual([]);
+    });
+}
 
 test('a texture without image can feed any node', async ({ editor, page }) => {
     await editor.open('empty_graph.json');

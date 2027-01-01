@@ -1,5 +1,6 @@
 // The post-processes of the preview, one after another, with the pipeline of three.js. Each one reads what the one before it gives,
 // and the first one the scene. What makes their nodes is the target, the same code that is exported.
+import { EZShaderLib } from 'ez-node-shaderlib';
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 

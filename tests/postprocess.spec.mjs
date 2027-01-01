@@ -232,7 +232,7 @@ test('every node of its palette works', async ({ editor, page }) => {
     const types = await page.locator('#palette [draggable="true"]').evaluateAll((items) => items.map(({ id }) => id));
     expect(types.length).toBeGreaterThan(50);
     expect(await page.evaluate((types) => types.flatMap((type) => {
-        const graph = new ShaderGraph();
+        const graph = new vik.lib.ShaderGraph();
         graph.kind = 'postprocess';
         const add = (type) => {
             const node = LiteGraph.createNode(type);

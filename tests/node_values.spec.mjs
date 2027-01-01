@@ -1,5 +1,5 @@
 // What the nodes calculate, read from their previews: it has to be the same in every target.
-import { test, expect } from './editor.mjs';
+import { test, expect, inParts } from './editor.mjs';
 
 // [name, type, inputs, properties, result]. An input is the value of a constant node, and the result is red, green and blue
 const values = [
@@ -143,44 +143,47 @@ test.describe('in the previews', () => {
     });
 });
 
-test('the new nodes compile in both shaders, and with the nodes that read the next pixel', async ({ editor, page }) => {
-    await editor.open('empty_graph.json');
-    // [type, its output, properties]
-    const nodes = [['coordinates/ScreenPosition', 0], ['coordinates/FrontFacing', 0], ['math/NormalBlend', 0], ['coordinates/RotateUV', 0], ['coordinates/Twirl', 0],
-        ['procedural/Bricks', 0], ['procedural/Bricks', 1], ['procedural/Checker', 0], ['procedural/Dots', 0], ['procedural/Hexagons', 0], ['procedural/Hexagons', 2],
-        ...['Circle', 'Box', 'Ring', 'Polygon'].map((shape) => ['procedural/Shape', 1, { shape }]), ...['Ridged', 'Turbulence'].map((Type) => ['procedural/Noise', 0, { Type }]),
-        ...['Object', 'World'].flatMap((space) => ['Color', 'Normal map'].map((texture_type) => ['texture/Triplanar', 1, { space, texture_type }]))];
-    for (const [type, slot, properties] of nodes) {
-        for (const use of ['fragment', 'vertex', 'next pixel', 'normal']) {
-            const error = await page.evaluate(async ({ type, slot, properties, use }) => {
-                testGraph.clear();
-                const [output, node, split, bump] = ['core/Output', type, 'coordinates/VecToComps', 'procedural/HeightToNormal'].map((type) => {
-                    const node = LiteGraph.createNode(type);
-                    testGraph.add(node);
-                    return node;
-                });
-                Object.assign(node.properties, properties);
-                const is_float = node.outputs[slot].type === 'float', is_vec2 = node.outputs[slot].type === 'vec2';
-                if (use === 'normal') {
-                    if (is_float || is_vec2) return null;
-                    node.connect(slot, output, 1);
-                } else {
-                    if (!is_float) node.connect(slot, split, 0);
-                    const [from, output_slot] = is_float ? [node, slot] : [split, 0];
-                    if (use === 'next pixel') {
-                        from.connect(output_slot, bump, 0);
-                        bump.connect(0, output, 1);
+// [type, its output, properties]
+const new_nodes = [['coordinates/ScreenPosition', 0], ['coordinates/FrontFacing', 0], ['math/NormalBlend', 0], ['coordinates/RotateUV', 0], ['coordinates/Twirl', 0],
+    ['procedural/Bricks', 0], ['procedural/Bricks', 1], ['procedural/Checker', 0], ['procedural/Dots', 0], ['procedural/Hexagons', 0], ['procedural/Hexagons', 2],
+    ...['Circle', 'Box', 'Ring', 'Polygon'].map((shape) => ['procedural/Shape', 1, { shape }]), ...['Ridged', 'Turbulence'].map((Type) => ['procedural/Noise', 0, { Type }]),
+    ...['Object', 'World'].flatMap((space) => ['Color', 'Normal map'].map((texture_type) => ['texture/Triplanar', 1, { space, texture_type }]))];
+
+for (const [part, nodes] of inParts(new_nodes, 6)) {
+    test(`the new nodes compile in both shaders, and with the nodes that read the next pixel, part ${part}`, async ({ editor, page }) => {
+        await editor.open('empty_graph.json');
+        for (const [type, slot, properties] of nodes) {
+            for (const use of ['fragment', 'vertex', 'next pixel', 'normal']) {
+                const error = await page.evaluate(async ({ type, slot, properties, use }) => {
+                    testGraph.clear();
+                    const [output, node, split, bump] = ['core/Output', type, 'coordinates/VecToComps', 'procedural/HeightToNormal'].map((type) => {
+                        const node = LiteGraph.createNode(type);
+                        testGraph.add(node);
+                        return node;
+                    });
+                    Object.assign(node.properties, properties);
+                    const is_float = node.outputs[slot].type === 'float', is_vec2 = node.outputs[slot].type === 'vec2';
+                    if (use === 'normal') {
+                        if (is_float || is_vec2) return null;
+                        node.connect(slot, output, 1);
                     } else {
-                        from.connect(output_slot, output, use === 'vertex' ? 8 : 5);
+                        if (!is_float) node.connect(slot, split, 0);
+                        const [from, output_slot] = is_float ? [node, slot] : [split, 0];
+                        if (use === 'next pixel') {
+                            from.connect(output_slot, bump, 0);
+                            bump.connect(0, output, 1);
+                        } else {
+                            from.connect(output_slot, output, use === 'vertex' ? 8 : 5);
+                        }
                     }
-                }
-                vik.app.compile(true, true);
-                await vik.app.ready;
-                await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-                return vik.app.material_error;
-            }, { type, slot, properties, use });
-            expect(error, `${type} ${JSON.stringify(properties || {})}, ${use}`).toBe(null);
-            await editor.expectCompiled();
+                    vik.app.compile(true, true);
+                    await vik.app.ready;
+                    if (testGraph.shader_output.material_code) await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))); // it is built when it is drawn
+                    return vik.app.material_error;
+                }, { type, slot, properties, use });
+                expect(error, `${type} ${JSON.stringify(properties || {})}, ${use}`).toBe(null);
+                await editor.expectCompiled();
+            }
         }
-    }
-});
+    });
+}
