@@ -22,6 +22,14 @@ const FEATURES = {
 const isAnimated = ({ nodes, materials = {} }) => nodes.some(({ type }) => type === 'constants/Time')
     || Object.values(materials).some(({ graph }) => isAnimated(graph));
 
+// The editor always saves a post-process. The one of a new document only gives the scene as it is, like isPassThrough in ez-node-shaderlib
+export function changesScene({ nodes, links }) {
+    const output = nodes.find(({ type }) => type === 'postprocess/ScreenOutput');
+    const link = links.find(([id]) => id === output?.inputs[0].link);
+    const origin = nodes.find(({ id }) => id === link?.[1]);
+    return origin?.type !== 'postprocess/SceneColor' || origin.inputs[0].link != null;
+}
+
 export function getFeatures(graph) {
     const output = graph.nodes.find(({ type }) => type === 'core/Output');
     const connected = (output?.inputs || []).filter(({ link }) => link != null).map(({ name }) => name);
@@ -44,6 +52,6 @@ export function readCatalog() {
         check((graph.kind === 'postprocess') === (kind === 'postprocess'), 'kind is not the one of the graph');
         if (kind === 'postprocess') return { name, kind, category, tags, material: 'post-process', graphs: ['postprocess'], features: getFeatures(graph) };
         check(graph.material, 'the graph does not say its material, save it again with the editor');
-        return { name, kind, category, tags, material: graph.material, graphs: graph.post_process ? ['material', 'postprocess'] : ['material'], features: getFeatures(graph) };
+        return { name, kind, category, tags, material: graph.material, graphs: graph.post_process && changesScene(graph.post_process) ? ['material', 'postprocess'] : ['material'], features: getFeatures(graph) };
     });
 }

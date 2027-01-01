@@ -88,7 +88,7 @@ test.describe('what is replaced', () => {
 
     test('each example says what it has, and the ones without it can not be chosen', async ({ editor, page }) => {
         await openMenu(editor, page);
-        for (const [name, label] of [['Lava', 'Material'], ['Outline', 'Post-FX'], ['Nebula', 'Material + Post-FX']]) await expect(card(page, name).locator('.parts')).toHaveText(label);
+        for (const [name, label] of [['Lava', 'Material'], ['Hair', 'Material'], ['Outline', 'Post-FX'], ['Nebula', 'Material + Post-FX']]) await expect(card(page, name).locator('.parts')).toHaveText(label);
         await expect(part(page, 'Graph')).toBeChecked();
         await expect(part(page, 'Post-FX Graph')).toBeChecked();
         const disabled = () => page.locator('#popup-list li[aria-disabled="true"]').evaluateAll((items) => items.map(({ id }) => id));
