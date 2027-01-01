@@ -38,12 +38,14 @@ The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the text
 
 Materials inside other graphs
 -----
-Any graph can be a node of another one. Drag it from `materials` in the palette, or choose "From file..." for one that you saved. `Lava_rock` is an example: stones with lava in their cracks.
+Any graph can be a node of another one. Drag `Material` from the palette and choose its `graph` in Node Details, or with a double click on the node: one of the examples, or "From file..." for one that you saved. It can be changed for another one at any time. `Lava_rock` is an example: stones with lava in their cracks.
 
  * Its output `material` has everything, for the `material` input of Output or for `MaterialMix`. The others are the inputs that its Output node uses. What is connected to another input of Output replaces the one of the material.
  * `MaterialMix` goes from one material to another with a mask. If only one of them uses an input, the other has its default value. `refraction` is the exception: with it the whole object is seen as glass.
  * `UVs` replaces the texture coordinates of the material, keeping their tiling. What it makes from positions does not change.
  * The global nodes of the material are the properties of the node, and each node has its own values. They are also in `material.uniforms` of the exported file, with names like `float_Lava_Inner_speed`.
+
+In the generated code each material is a function, like `material_Lava`, that returns what is used of it. If it has a normal that the rest of the material reads, that is another function, `material_Lava_normal`.
 
 The graph saves a copy of the material, so it also works in another computer, and it does not change if the original does. In the menu of the node, "Update" reads the original again, and "Turn into nodes" replaces the node by the ones of the material, to edit them.
 

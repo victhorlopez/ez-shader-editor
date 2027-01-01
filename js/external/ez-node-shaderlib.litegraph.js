@@ -682,7 +682,7 @@ ShaderGraph.prototype.generateShader = function(target)
 /**
  * Materials inside other graphs. The graph has a copy of each one in `materials`, as {name: {source, graph}}, and its Material
  * nodes say which one they use. Before writing the shader, a temporary graph is made with the nodes of the materials in the
- * place of the Material nodes, so neither the pieces nor the targets know that they exist.
+ * place of the Material nodes. What they give goes through a MaterialCall node, that puts their code in a function.
  *
  * What a material gives is a bundle of channels: the connected inputs of its Output node, by name. In the temporary graph each
  * channel is {from: [node id, slot], type, actual}. `actual` is the type of the slot, that may have to be converted to `type`.
@@ -820,6 +820,7 @@ function Expansion(graph, target, only)
     this.nodes = [];
     this.links = [];
     this.groups = [];
+    this.call_names = [];
     this.parameters = []; // the ones that have to be read from a Material node each time
     this.bottom = graph._nodes.reduce(function(bottom, node){ return Math.max(bottom, node.pos[1] + node.size[1]); }, 0);
 
@@ -867,6 +868,50 @@ Expansion.prototype.convert = function(channel)
         channel.converted = [info.id, 0];
     }
     return channel.converted;
+};
+
+// The name of the function of a material. The codes add some endings to it
+Expansion.prototype.getCallName = function(title)
+{
+    var that = this;
+    var name = ShaderNode.prototype.getTitleName.call({title: title, type: "materials/MaterialCall"}) || "graph";
+    function isFree(name)
+    {
+        return !that.call_names.some(function(other){
+            return name == other || [[name, other], [other, name]].some(function(pair){
+                return pair[0].indexOf(pair[1]) == 0 && /^(_(normal|nx|ny))+$/.test(pair[0].slice(pair[1].length));
+            });
+        });
+    }
+    var result = name;
+    for(var i = 2; !isFree(result); ++i)
+        result = name.replace(/_/g, "") + i;
+    this.call_names.push(result);
+    return result;
+};
+
+// Returns the channels of a material as the results of its function
+Expansion.prototype.addCall = function(channels, title, uv, pos)
+{
+    var names = Object.keys(channels);
+    if(!names.length)
+        return channels;
+    var that = this;
+    var info = this.create("materials/MaterialCall", {name: this.getCallName(title),
+        channels: names.map(function(name){ return {name: name, type: channels[name].type}; })}, pos);
+    info.outputs = [];
+    this.link(uv, info.id, 0);
+    var result = {};
+    names.forEach(function(name, i){
+        var type = channels[name].type;
+        var types = {};
+        types[type] = 1;
+        info.inputs.push({name: name, type: "", types: {float:1, vec2:1, vec3:1, vec4:1}, link: null});
+        info.outputs.push({name: name, type: type, types: types, links: []});
+        that.link(channels[name].from, info.id, i + 1);
+        result[name] = {from: [info.id, i], type: type, actual: type};
+    });
+    return result;
 };
 
 // What a material has in a channel that it does not use
@@ -978,6 +1023,8 @@ Expansion.prototype.addGraph = function(data, inside)
 
         var materials = inside ? data.materials : that.graph.materials;
         var name = info.properties.material;
+        if(!name) // no graph was chosen yet
+            return {};
         if(!has(materials, name))
             throw new Error("The graph does not have the material " + name + ". Use Update in the menu of its node");
         if(!isExpanded(info)){ // it stays as it is
@@ -998,6 +1045,12 @@ Expansion.prototype.addGraph = function(data, inside)
             pos: info.pos
         });
     }
+
+    // inside of its function, the texture coordinates are a parameter
+    var outer_uv = inside && inside.uv;
+    var is_function = inside && this.only === undefined;
+    if(is_function && outer_uv)
+        inside = Object.assign({}, inside, {uv: [this.create("materials/MaterialUVs", {}, inside.pos).id, 0]});
 
     // nodes
     var offset = inside ? this.placeGraph(data.nodes, inside) : [0, 0];
@@ -1073,7 +1126,7 @@ Expansion.prototype.addGraph = function(data, inside)
         if(from && has(described, input.name))
             channels[input.name] = {from: from, type: described[input.name].type, actual: described[input.name].actual};
     });
-    return channels;
+    return is_function ? this.addCall(channels, inside.title, outer_uv, inside.pos) : channels;
 };
 
 // The texture coordinates of a material, when something is connected to its UVs. Returns the slot that replaces them
@@ -1450,15 +1503,8 @@ ShaderGraphCanvas.prototype.processDrop = function(e)
         var node = LiteGraph.createNode(type);
         node.pos = [e.canvasX, e.canvasY];
         this.graph.add(node);
+        this.processNodeSelected(node); // to see its properties
         return false;
-    }
-
-    if(type && this.onDropText){
-        this.adjustMouseEvent(e);
-        if(this.onDropText(type, [e.canvasX, e.canvasY])){
-            e.preventDefault();
-            return false;
-        }
     }
 
     var file = e.dataTransfer.files[0];
@@ -2883,6 +2929,10 @@ LGraphShader.prototype.findColorTextures = function(node, slot, colors, visited)
     if(origin.getTextureUniform){
         if(link.origin_slot == 1 && origin.properties.texture_type != "Normal map")
             colors[origin.getTextureUniform()] = true;
+        return;
+    }
+    if(origin.getChannelInput){ // the function of a material, only what gives this channel
+        this.findColorTextures(origin, origin.getChannelInput(link.origin_slot), colors, visited);
         return;
     }
     if(visited[origin.id])
@@ -4798,6 +4848,63 @@ LGraphMeshNormal.prototype.processInputCode = function()
 
 LiteGraph.registerShaderNodeType("materials/"+LGraphMeshNormal.title, LGraphMeshNormal);
 
+// These two are only in the temporary graphs of material_expansion.js
+
+// The channels of a material, calculated in a function. What is connected to its inputs, except UVs, is the code of the function.
+function LGraphMaterialCall()
+{
+    this.addShaderInput("UVs","vec2", {vec2:1});
+    this.properties = { name:"", channels:[] }; // channels: [{name, type}], each one has an input and an output
+}
+
+LGraphMaterialCall.title = "MaterialCall";
+LGraphMaterialCall.desc = "The function of a material";
+LGraphMaterialCall.skip_list = true;
+
+LGraphMaterialCall.prototype.getChannelInput = function(output)
+{
+    return output + 1;
+};
+
+LGraphMaterialCall.prototype.processInputCode = function(scope)
+{
+    var that = this;
+    var uvs = this.getInputCode(0);
+    this.codes = this.properties.channels.map(function(channel, i){
+        var slot = that.getChannelInput(i);
+        var code = that.getInputCode(slot);
+        return code ? ShaderCode.createCall({
+            name: that.properties.name,
+            channel: channel.name,
+            type: channel.type,
+            code: code,
+            value: EZShaderLib.convertType(code.getOutputVar(), that.getConnectedType(slot), channel.type),
+            uvs: uvs,
+            scope: scope,
+            order: that.order
+        }) : EZShaderLib.EMPTY_CODE;
+    });
+};
+
+LiteGraph.registerShaderNodeType("materials/"+LGraphMaterialCall.title, LGraphMaterialCall);
+
+// The parameter of the function with the texture coordinates
+function LGraphMaterialUVs()
+{
+    this.addShaderOutput("UVs","vec2", {vec2:1});
+}
+
+LGraphMaterialUVs.title = "MaterialUVs";
+LGraphMaterialUVs.desc = "The texture coordinates that a material gets";
+LGraphMaterialUVs.skip_list = true;
+
+LGraphMaterialUVs.prototype.processInputCode = function()
+{
+    this.codes[0] = new ShaderCode(null, null, CodePiece.UVS);
+};
+
+LiteGraph.registerShaderNodeType("materials/"+LGraphMaterialUVs.title, LGraphMaterialUVs);
+
 /**
  * Another graph, used as a node. Its copy is in graph.materials, see material_expansion.js. Its global nodes are properties here.
  */
@@ -4806,22 +4913,23 @@ function LGraphMaterial()
     this.addShaderInput("UVs","vec2", {vec2:1});
     this.addShaderOutput("material","Material", {Material:1}); // everything that it has, for Output and MaterialMix
     this.properties = { material:"", images:{} };
-    this.options = { material:{hidden:1}, images:{hidden:1} };
+    this.options = { material:{is_graph:1}, images:{hidden:1} };
     this.parameters = [];
 }
 
 LGraphMaterial.title = "Material";
-LGraphMaterial.desc = "Another graph, with its globals as properties";
-LGraphMaterial.skip_list = true; // it is nothing without a graph, see ShaderGraph.addMaterial
+LGraphMaterial.desc = "Another graph, with its globals as properties. Choose which one in its properties";
 
 LGraphMaterial.prototype.uv_input = 0;
 
 // What the page does for the nodes:
 //   pickImage(kind, image)   asks for an image, "texture" or "cubemap", and writes its name and its texture_url
+//   chooseGraph(node)        asks for another graph, and calls graph.addMaterial and node.setMaterial
 //   update(node)             reads the material again, and calls graph.updateMaterial
 //   turnIntoNodes(node)
 LGraphMaterial.actions = {
     pickImage: function(kind, image){},
+    chooseGraph: null,
     update: null,
     turnIntoNodes: function(node){ node.graph.turnIntoNodes(node); }
 };
@@ -4837,17 +4945,35 @@ LGraphMaterial.prototype.onAdded = function()
     this.readMaterial(); // a clone
 };
 
+// Changes the graph. The links of the outputs that both have are kept, and the title if a person wrote it
 LGraphMaterial.prototype.setMaterial = function(name)
 {
+    var previous = this.properties.material;
+    if(name != previous){
+        this.removeParameters(this.parameters);
+        this.parameters = [];
+        this.properties.images = {};
+    }
     this.properties.material = name;
-    if(this.title == LGraphMaterial.title)
+    if(this.title == LGraphMaterial.title || this.title == previous)
         this.title = name;
     this.readMaterial();
+    if(name != previous)
+        this.size = this.computeSize();
+};
+
+LGraphMaterial.prototype.removeParameters = function(parameters)
+{
+    parameters.forEach(function(parameter){
+        delete this.properties[parameter.key];
+        delete this.options[parameter.key];
+    }, this);
 };
 
 // Takes the outputs and the properties of its material
 LGraphMaterial.prototype.readMaterial = function()
 {
+    this.options.material = {is_graph:1}; // it was hidden in the first version
     var material = this.graph && this.graph.getMaterial(this.properties.material);
     if(!material)
         return;
@@ -4868,12 +4994,9 @@ LGraphMaterial.prototype.readMaterial = function()
             Object.assign(output, {type: type, types: types});
     });
 
-    this.parameters.forEach(function(parameter){ // of the previous version
-        if(description.parameters.some(function(other){ return other.key == parameter.key; }))
-            return;
-        delete that.properties[parameter.key];
-        delete that.options[parameter.key];
-    });
+    this.removeParameters(this.parameters.filter(function(parameter){ // of the previous version
+        return !description.parameters.some(function(other){ return other.key == parameter.key; });
+    }));
     this.parameters = description.parameters;
     var images = this.properties.images = this.properties.images || {};
     this.parameters.forEach(function(parameter){
@@ -4910,10 +5033,18 @@ LGraphMaterial.prototype.getExtraMenuOptions = function()
 {
     var that = this;
     var actions = LGraphMaterial.actions;
+    var is_empty = !this.properties.material;
     return [
-        {content:"Update", disabled:!actions.update, callback:function(){ actions.update(that); }},
-        {content:"Turn into nodes", callback:function(){ actions.turnIntoNodes(that); }}
+        {content:"Choose graph", disabled:!actions.chooseGraph, callback:function(){ actions.chooseGraph(that); }},
+        {content:"Update", disabled:is_empty || !actions.update, callback:function(){ actions.update(that); }},
+        {content:"Turn into nodes", disabled:is_empty, callback:function(){ actions.turnIntoNodes(that); }}
     ];
+};
+
+LGraphMaterial.prototype.onDblClick = function()
+{
+    if(LGraphMaterial.actions.chooseGraph)
+        LGraphMaterial.actions.chooseGraph(this);
 };
 
 LiteGraph.registerShaderNodeType("materials/"+LGraphMaterial.title, LGraphMaterial);

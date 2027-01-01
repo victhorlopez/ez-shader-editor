@@ -34,58 +34,52 @@ mat3 computeTBN(){
       return mat3( tangent * invmax, binormal * invmax, v_normal );
 }
 
-void main() {
-      vec3 normal = normalize(v_normal);
-      vec3 view_dir = normalize(v_pos - cameraPosition);
-      vec3 light_dir = normalize(u_light_dir);
-      vec3 half_dir = normalize(view_dir + light_dir);
-      mat3 TBN = computeTBN();
-      vec4 color_Stones_height = texture(u_ancientbrick_height_texture, v_coord);
+
+void material_Stones(mat3 TBN, out vec3 out_normal, out vec3 out_albedo, out float out_specular, out float out_gloss) {
       vec4 color_Bricks_normals = texture(u_ancientbrick_normal_texture, v_coord);
       color_Bricks_normals = (2.0 * color_Bricks_normals )-1.0;
       color_Bricks_normals = vec4(TBN * color_Bricks_normals.xyz, 1.0);
-      float float_20 = 0.300;
-      float float_21 = 0.550;
-      float smoothstep_2 = smoothstep(float_20,float_21,color_Stones_height.r);
-      float oneminus_Lava_mask = 1.0 - smoothstep_2;
-      vec3 mix_147 = mix(color_Bricks_normals.xyz,normal,oneminus_Lava_mask);
-      normal = normalize(mix_147.xyz);
-      float float_Specular = 0.000;
-      vec2 uvs_116 = v_coord * vec2(1.000,3.000);
-      vec2 vec2_Distortion_size = vec2(-0.200,0.200);
       vec4 color_Bricks = texture(u_ancientbrick_albedo_texture, v_coord);
       vec4 color_Bricks_height = texture(u_ancientbrick_height_texture, v_coord);
       float float_Specular_strength = 0.399;
       vec4 color_Clouds = texture(u_perlin_noise_texture, v_coord);
-      vec2 uvs_142 = v_coord * vec2(3.500,3.500);
-      float float_149 = 1.000;
-      vec4 color_Distortion_clouds = texture(u_cloud_texture, uvs_116);
-      float mul_107 = u_time * float_Lava_Inner_speed;
-      float mul_126 = u_time * float_Lava_Outer_speed;
+      vec2 uvs_143 = v_coord * vec2(3.500,3.500);
       float float_Gloss_inB = 32.000;
       float mul_Gloss = color_Bricks_height.r * float_Gloss_inB;
-      float mul_Specular_id134 = float_Specular_strength * color_Bricks_height.r;
+      float mul_Specular_id135 = float_Specular_strength * color_Bricks_height.r;
       float float_Grass_mask_in0 = 0.320;
       float float_Grass_mask_in1 = 0.580;
       float smoothstep_Grass_mask = smoothstep(float_Grass_mask_in0,float_Grass_mask_in1,color_Clouds.r);
-      vec4 add_140 = vec4_Stones_Bricks_tint + color_Bricks;
-      vec4 color_Grass = texture(u_grass_texture, uvs_142);
+      vec4 add_141 = vec4_Stones_Bricks_tint + color_Bricks;
+      vec4 color_Grass = texture(u_grass_texture, uvs_143);
+      float float_B129 = 0.540;
+      vec4 mul_129 = color_Grass * float_B129;
+      vec4 mix_130 = mix(add_141,mul_129,smoothstep_Grass_mask);
+      out_normal = color_Bricks_normals.xyz;
+      out_albedo = mix_130.xyz;
+      out_specular = mul_Specular_id135;
+      out_gloss = mul_Gloss;
+}
+
+
+void material_Lava(out vec3 out_albedo, out float out_specular) {
+      float float_Specular = 0.000;
+      vec2 uvs_116 = v_coord * vec2(1.000,3.000);
+      vec2 vec2_Distortion_size = vec2(-0.200,0.200);
+      vec4 color_Distortion_clouds = texture(u_cloud_texture, uvs_116);
+      float mul_107 = u_time * float_Lava_Inner_speed;
+      float mul_126 = u_time * float_Lava_Outer_speed;
       float float_B114 = 2.000;
       vec4 mul_114 = color_Distortion_clouds * float_B114;
       vec2 vec2_122 = vec2(color_Distortion_clouds.g,color_Distortion_clouds.r);
       vec2 panner_Slow_flow = uvs_116;
       panner_Slow_flow.x += 1.000 * mul_107;
       panner_Slow_flow.y += 1.000 * mul_107;
-      float float_B128 = 0.540;
       vec2 panner_Fast_flow = uvs_116;
       panner_Fast_flow.x += 1.500 * mul_126;
       panner_Fast_flow.y += -1.500 * mul_126;
-      vec4 mul_128 = color_Grass * float_B128;
-      float mix_148 = mix(mul_Specular_id134,float_Specular,oneminus_Lava_mask);
-      float mix_150 = mix(mul_Gloss,float_149,oneminus_Lava_mask);
       vec2 vec2_104 = mul_114.xy;
       vec2 mul_124 = vec2_122 * vec2_Distortion_size;
-      vec4 mix_129 = mix(add_140,mul_128,smoothstep_Grass_mask);
       vec2 add_102 = panner_Fast_flow + vec2_104;
       vec2 add_108 = panner_Slow_flow + mul_124;
       float float_B100 = 2.000;
@@ -114,11 +108,39 @@ void main() {
       float coloroverflow_125_11 = coloroverflow_125_7 + coloroverflow_125_10;
       float coloroverflow_125_12 = coloroverflow_125_3 + coloroverflow_125_10;
       vec3 coloroverflow_125 = vec3(coloroverflow_125_11,coloroverflow_125_12,coloroverflow_125_8);
-      vec3 mul_Glow = coloroverflow_125 * oneminus_Lava_mask;
-      vec3 mix_144 = mix(mix_129.xyz,coloroverflow_125,oneminus_Lava_mask);
+      out_albedo = coloroverflow_125;
+      out_specular = float_Specular;
+}
+
+void main() {
+      vec3 normal = normalize(v_normal);
+      vec3 view_dir = normalize(v_pos - cameraPosition);
+      vec3 light_dir = normalize(u_light_dir);
+      vec3 half_dir = normalize(view_dir + light_dir);
+      mat3 TBN = computeTBN();
+      vec4 color_Stones_height = texture(u_ancientbrick_height_texture, v_coord);
+      float float_20 = 0.300;
+      float float_21 = 0.550;
+      float smoothstep_2 = smoothstep(float_20,float_21,color_Stones_height.r);
+      float oneminus_Lava_mask = 1.0 - smoothstep_2;
+      vec3 normal_of_Stones;
+      vec3 albedo_of_Stones;
+      float specular_of_Stones;
+      float gloss_of_Stones;
+      material_Stones(TBN, normal_of_Stones, albedo_of_Stones, specular_of_Stones, gloss_of_Stones);
+      vec3 mix_147 = mix(normal_of_Stones,normal,oneminus_Lava_mask);
+      normal = normalize(mix_147.xyz);
+      float float_149 = 1.000;
+      float mix_150 = mix(gloss_of_Stones,float_149,oneminus_Lava_mask);
+      vec3 albedo_of_Lava;
+      float specular_of_Lava;
+      material_Lava(albedo_of_Lava, specular_of_Lava);
+      vec3 mul_Glow = albedo_of_Lava * oneminus_Lava_mask;
+      vec3 mix_145 = mix(albedo_of_Stones,albedo_of_Lava,oneminus_Lava_mask);
+      float mix_148 = mix(specular_of_Stones,specular_of_Lava,oneminus_Lava_mask);
       float specular_intensity = mix_148;
       float gloss = mix_150;
-      vec3 diffuse_color = mix_144.xyz;
+      vec3 diffuse_color = mix_145.xyz;
       float lambertian = max(dot(light_dir,normal), 0.0);
       vec3 diffuse_light = lambertian * vec3(1.0);
       float ambient_intensity = 0.2;

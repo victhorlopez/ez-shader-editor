@@ -9,6 +9,7 @@ export function Details() {
     return <RowList id="Details">
         {rows.map((row) => <PropertyRow key={`${id} ${row.name}`} object={node.properties} row={row}
             onChange={(value) => editor.setNodeProperty(node, row, value)}
+            onPickGraph={() => editor.pickGraph(node)}
             onFinish={() => { if (row.reload) editor.select(node); }} />)}
     </RowList>;
 }
