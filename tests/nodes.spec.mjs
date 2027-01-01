@@ -64,7 +64,7 @@ for (const part of [0, 1, 2, 3, 4]) {
 test('every Output input works on its own', async ({ editor, page, renderer }) => {
     await editor.open('empty_graph.json');
     const inputs = await page.evaluate(() => testGraph.findNodesByType('core/Output')[0].inputs.map(({ name, type }) => ({ name, type })));
-    expect(inputs).toHaveLength(26);
+    expect(inputs).toHaveLength(28);
     for (const [index, { name, type }] of inputs.entries()) {
         if (name === 'material') continue; // see material_nodes.spec.mjs
         if (renderer !== 'three-nodes' && index > 8) break; // the ones after `vertex offset` are only for node materials
