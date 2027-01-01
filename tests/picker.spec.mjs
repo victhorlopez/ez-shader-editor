@@ -32,7 +32,7 @@ test('the examples are found by name, tag, feature and type', async ({ editor, p
         ['CAR', ['Car_paint', 'Carbon_fiber', 'Cartoon_water']],
         ['clearcoat flakes', ['Car_paint']],
         ['cutout', ['Leaf', 'Dissolve', 'Fake_volume']],
-        ['basic animated', ['Explosion', 'Fake_volume', 'Hologram', 'Nebula']],
+        ['basic animated', ['Explosion', 'Fake_volume', 'Hologram', 'Nebula', 'Black_hole']],
     ]) {
         await search.fill(text);
         await expect.poll(() => shown(page), text).toEqual(names);

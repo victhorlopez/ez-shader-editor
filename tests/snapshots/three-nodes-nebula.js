@@ -62,7 +62,7 @@ const leaveSphere = (start, ray) => {
 // Goes through the mesh from the camera, and adds the color of what it finds in each step. Each pixel starts in a different part of the
 // first step: without it the steps are seen as bands. With shadow_steps it also looks at how much there is between each step and the light.
 // xyz: color, w: how much of it is seen
-const marchVolume = (inside, leave, start, steps, strength, shadow_steps, direction, bright, dark, refraction = null) => Fn(() => {
+const marchVolume = (inside, leave, start, steps, strength, shadow_steps, direction, bright, dark, refraction = null, gravity = null) => Fn(() => {
     const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz;
     const ray = normalize(start.sub(eye)).toVar();
     if (refraction !== null) ray.assign(refract(ray, normalize(normalLocal), div(1.0, refraction))); // like inside of glass. The editor gives it as a node
@@ -71,12 +71,22 @@ const marchVolume = (inside, leave, start, steps, strength, shadow_steps, direct
     const light_step = normalize(modelWorldMatrixInverse.mul(vec4(direction, 0.0)).xyz).mul(0.3 / Math.max(shadow_steps, 1)).toVar();
     const behind = float(1.0).toVar(); // how much is still seen of what is behind
     const sum = vec3(0.0).toVar();
+    const moved = vec3(start).toVar();
+    const bent_stride = float(0.0).toVar();
+    const turn = mul(1.5, gravity ?? 0.0, dot(cross(start, ray), cross(start, ray))).toVar();
     Loop({ start: int(0), end: int(steps), type: 'int', condition: '<' }, ({ i }) => {
-        const place = start.add(ray.mul(stride).mul(float(i).add(grain))).toVar();
+        if (gravity !== null) { // the ray of a black hole with that radius is not straight, and its steps are shorter near it
+            const radius = length(moved).toVar();
+            If(radius.lessThan(gravity).or(radius.greaterThan(0.505)), () => { Break(); });
+            bent_stride.assign(mul(1.8 / steps, clamp(radius.mul(2.5), 0.25, 1.0)));
+            ray.subAssign(moved.mul(bent_stride.mul(turn).div(pow(radius, 5.0))));
+            moved.addAssign(ray.mul(bent_stride));
+        }
+        const place = (gravity !== null ? moved.sub(ray.mul(bent_stride).mul(grain)) : start.add(ray.mul(stride).mul(float(i).add(grain)))).toVar();
         const found = inside(place);
         const amount = max(found.density, 0.0).mul(strength).toVar();
         If(amount.greaterThan(0.001), () => {
-            const seen = behind.mul(exp(amount.mul(stride).negate()).oneMinus()).toVar();
+            const seen = behind.mul(exp(amount.mul(gravity !== null ? bent_stride : stride).negate()).oneMinus()).toVar();
             const tint = vec3(found.color).toVar();
             if (shadow_steps > 0) {
                 const shadow = float(0.0).toVar();

@@ -282,7 +282,7 @@ test('the uniform of a global node follows its title', async ({ editor, page }) 
 });
 
 // Also the nodes that make several variables
-for (const graph of ['lava.json', 'stylized_water.json', 'night_city.json', 'material.json', 'wobbly_ball.json', 'instancing_grid.json', 'hologram.json', 'fake_volume.json']) {
+for (const graph of ['lava.json', 'stylized_water.json', 'rainy_window.json', 'material.json', 'wobbly_ball.json', 'instancing_grid.json', 'hologram.json', 'fake_volume.json']) {
     test('all the nodes can have the same title: ' + graph, async ({ editor, page }) => {
         await editor.open(graph);
         await page.evaluate(() => testGraph._nodes.forEach((node) => { node.title = 'My node'; }));

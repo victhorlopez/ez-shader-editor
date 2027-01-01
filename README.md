@@ -61,6 +61,7 @@ Glass, water and seas, with refraction, foam and waves.
 <a href="https://victhorlopez.github.io/editor/?graph=galaxy_marble.json"><img src="graphs/thumbs/galaxy_marble.jpg" width="96" height="96" alt="Galaxy marble material"></a>
 <a href="https://victhorlopez.github.io/editor/?graph=deep_ice.json"><img src="graphs/thumbs/deep_ice.jpg" width="96" height="96" alt="Deep ice material"></a>
 <a href="https://victhorlopez.github.io/editor/?graph=diamond.json"><img src="graphs/thumbs/diamond.jpg" width="96" height="96" alt="Diamond material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=rainy_window.json"><img src="graphs/thumbs/rainy_window.jpg" width="96" height="96" alt="Rainy window material"></a>
 
 - [Stylized water](https://victhorlopez.github.io/editor/?graph=stylized_water.json): Clear water with foam at the shore, caustics and refraction, that gets darker where it is deep. It uses no images.
 - [Glass](https://victhorlopez.github.io/editor/?graph=glass.json): Transparent glass that bends what is behind it and reflects more at its edges.
@@ -69,6 +70,7 @@ Glass, water and seas, with refraction, foam and waves.
 - [Galaxy marble](https://victhorlopez.github.io/editor/?graph=galaxy_marble.json): A glass marble with a nebula and stars inside, that have real depth when the camera moves.
 - [Deep ice](https://victhorlopez.github.io/editor/?graph=deep_ice.json): A clear block of blue ice with a milky middle and white cracks inside, drawn as a real volume.
 - [Diamond](https://victhorlopez.github.io/editor/?graph=diamond.json): A cut diamond that follows the light while it bounces inside, and separates its colors.
+- [Rainy window](https://victhorlopez.github.io/editor/?graph=rainy_window.json): Rain sliding down a foggy window at night, with the lights of the city upside down in each drop.
 
 ### Stone & ground
 
@@ -141,7 +143,6 @@ Materials that do not try to look real: patterns, outlines of light and science 
 <a href="https://victhorlopez.github.io/editor/?graph=toxic_core.json"><img src="graphs/thumbs/toxic_core.jpg" width="96" height="96" alt="Toxic core material"></a>
 <a href="https://victhorlopez.github.io/editor/?graph=warp_core.json"><img src="graphs/thumbs/warp_core.jpg" width="96" height="96" alt="Warp core material"></a>
 <a href="https://victhorlopez.github.io/editor/?graph=water_core.json"><img src="graphs/thumbs/water_core.jpg" width="96" height="96" alt="Water core material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=night_city.json"><img src="graphs/thumbs/night_city.jpg" width="96" height="96" alt="Night city material"></a>
 
 - [Rim lighting](https://victhorlopez.github.io/editor/?graph=rim_lighting.json): Skin with a bright blue outline of light, made with a Fresnel effect.
 - [Checkers](https://victhorlopez.github.io/editor/?graph=checkers.json): A yellow and black checkerboard, calculated from the texture coordinates.
@@ -152,7 +153,6 @@ Materials that do not try to look real: patterns, outlines of light and science 
 - [Toxic core](https://victhorlopez.github.io/editor/?graph=toxic_core.json): Green energy in veins over dark plates, with an alien look.
 - [Warp core](https://victhorlopez.github.io/editor/?graph=warp_core.json): Purple rings of flowing energy around a dark armored ball.
 - [Water core](https://victhorlopez.github.io/editor/?graph=water_core.json): Cartoon water between plates of armor.
-- [Night city](https://victhorlopez.github.io/editor/?graph=night_city.json): A city at night with a room behind each window, drawn with 50 copies of a cube.
 
 ### Effects
 
@@ -170,6 +170,7 @@ Animated effects for games and scenes, like fire, holograms and energy.
 <a href="https://victhorlopez.github.io/editor/?graph=plasma.json"><img src="graphs/thumbs/plasma.jpg" width="96" height="96" alt="Plasma material"></a>
 <a href="https://victhorlopez.github.io/editor/?graph=burning_ember.json"><img src="graphs/thumbs/burning_ember.jpg" width="96" height="96" alt="Burning ember material"></a>
 <a href="https://victhorlopez.github.io/editor/?graph=nebula.json"><img src="graphs/thumbs/nebula.jpg" width="96" height="96" alt="Nebula material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=black_hole.json"><img src="graphs/thumbs/black_hole.jpg" width="96" height="96" alt="Black hole material"></a>
 
 - [Animated Material](https://victhorlopez.github.io/editor/?graph=animated_material.json): Dark bricks that move in and out, with a blue glow that pulses at their edges.
 - [Wobbly ball](https://victhorlopez.github.io/editor/?graph=wobbly_ball.json): A soft ball that wobbles like jelly, by moving its vertices with a sine wave.
@@ -183,6 +184,7 @@ Animated effects for games and scenes, like fire, holograms and energy.
 - [Plasma](https://victhorlopez.github.io/editor/?graph=plasma.json): Electric blue plasma with white filaments, also useful as a layer of other materials.
 - [Burning ember](https://victhorlopez.github.io/editor/?graph=burning_ember.json): Coal covered with grey ash, with a fire that glows in its cracks.
 - [Nebula](https://victhorlopez.github.io/editor/?graph=nebula.json): A glowing cloud of gas in space, drawn as a real volume and with a bloom post-process.
+- [Black hole](https://victhorlopez.github.io/editor/?graph=black_hole.json): A black hole that bends the light: its disc of hot gas is seen behind it, over and under the shadow.
 
 ### Post-process
 
