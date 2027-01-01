@@ -61,13 +61,13 @@ test('every palette node compiles', async ({ editor, page }) => {
 test('every Output input works on its own', async ({ editor, page, renderer }) => {
     await editor.open('empty_graph.json');
     const inputs = await page.evaluate(() => testGraph.findNodesByType('core/Output')[0].inputs.map(({ name, type }) => ({ name, type })));
-    expect(inputs).toHaveLength(20);
+    expect(inputs).toHaveLength(26);
     for (const [index, { name, type }] of inputs.entries()) {
         if (name === 'material') continue; // see material_nodes.spec.mjs
         if (renderer !== 'three-nodes' && index > 8) break; // the ones after `vertex offset` are only for node materials
         await page.evaluate(({ index, source }) => {
             testGraph.clear();
-            testGraph.material = 'physical';
+            testGraph.material = 'subsurface'; // the one with most inputs
             const output = LiteGraph.createNode('core/Output');
             const node = LiteGraph.createNode(source);
             testGraph.add(output);
