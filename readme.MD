@@ -111,7 +111,7 @@ Big graphs
 The buttons over the graph, and their keys:
 
  * See everything, or only the selected nodes (F).
- * Reorganize: places the nodes in columns, that end in Output. The ones of a group stay in it. `src/litegraph/graph_layout.js` of ez-node-shaderlib has how.
+ * Reorganize: places the nodes in columns, that end in Output. The ones of a group stay in it. A graph that is opened is also reorganized and centered, but not the one of the last visit, that comes back as it was. `src/litegraph/graph_layout.js` of ez-node-shaderlib has how.
  * Find a node by its title, its type or its global name (Ctrl+F). Enter goes to the next one.
 
 `Reroute`, in `tools`, is a point of a link, to take it around other nodes. Click the point in the middle of a link and choose "Add Reroute". It is for any type, also materials, and the shader is the same without it.

@@ -39,6 +39,13 @@ class Editor {
         });
         await this.apply();
         await this.page.waitForLoadState('networkidle');
+        // The tests that build a graph by hand use places of the page, and it opens centered
+        if (graph === 'empty_graph.json') await this.page.evaluate(() => {
+            const { ds } = testGraph.list_of_graphcanvas[0];
+            ds.scale = 1;
+            ds.offset[0] = ds.offset[1] = 0;
+            testGraph.list_of_graphcanvas[0].draw(true, true);
+        });
     }
 
     apply() {

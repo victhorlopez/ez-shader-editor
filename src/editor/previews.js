@@ -9,7 +9,7 @@ const SIDE = 128; // of each image, in pixels of the page
 const WAIT = 30; // milliseconds from a change to the new images: more changes can come together
 const MAX_NEW = 2; // shaders that are made at the same time
 const ANIMATION_STEP = 1000 / 15;
-const MIN_SCALE = 0.2; // of the graph, smaller than this nothing is seen
+const MIN_SCALE = 0.1; // of the graph, smaller than this nothing is seen. The widest examples open at 0.17 in a small window
 
 export class Previews {
     enabled = true;
