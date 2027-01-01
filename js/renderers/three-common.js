@@ -135,27 +135,29 @@ export class ThreePreview {
      *   three         name of the module of THREE
      *   renderer      lines of createRenderer(options), that makes `renderer`
      *   lights        lines that add the lights to `group`
+     *   imports       more lines, for what `environment` uses
+     *   tone_mapping  its name in THREE, if it has one
      *   environment   lines that use `environment_urls` in `scene`, or null without it
      *   mesh_url      expression with the address of the .obj, or null
      */
-    writeStageModule({ shader, view, three, renderer, lights, environment, mesh_url }) {
+    writeStageModule({ shader, view, three, renderer, lights, environment, mesh_url, imports = [], tone_mapping }) {
         const { scale } = this.mesh_files[view.mesh] || {};
         const indent = (lines) => lines.map((line) => line && `    ${line}`).join('\n');
         const numbers = (values) => values.map((value) => Math.round(value * 10000) / 10000).join(', ');
         const has_pool = view.mesh === 'pool';
         return `// Made with ez-shader-editor: what its preview has around the material.
 import * as THREE from '${three}';
-import { createGeometry } from './geometry.js';
+${imports.map((line) => `${line}\n`).join('')}import { createGeometry } from './geometry.js';
 ${has_pool ? "import { createPool } from './pool.js';\n" : ''}${environment ? "import { environment_urls } from './textures.js';\n" : ''}
 export const view = {
     camera: { position: [${numbers(this.camera.position.toArray())}], fov: 45, near: 0.1, far: 1000 },
     mesh: [${numbers(this.main.position.toArray())}], // where it is, and what the camera looks at
     instances: ${shader.instances > 1 ? shader.instances : 1}, // copies of the mesh, the shader moves each one with its number
-};
+${tone_mapping ? `    tone_mapping: THREE.${tone_mapping},\n` : ''}};
 
 // The one that the material needs
 export async function createRenderer(options) {
-${indent(renderer)}
+${indent([...renderer, ...(tone_mapping ? ['renderer.toneMapping = view.tone_mapping;'] : [])])}
     renderer.setClearColor(0x333333);
     return renderer;
 }

@@ -7,6 +7,7 @@ export class Textures {
     renderer = null;
     last_id = 0;
     environment = null;
+    environment_hdr = null; // the address of its .hdr
 
     // onLoad is called when there is a new image to draw in the graph
     constructor(onLoad) {
@@ -94,16 +95,18 @@ export class Textures {
         return [name, this.entries[name]?.source ? this.entries[name].id : 0];
     }
 
-    setEnvironment(name, url) {
+    // hdr_url is the same environment in a .hdr, or null. Only the renderers that can use it load it
+    setEnvironment(name, url, hdr_url = null) {
         this.environment = name;
+        this.environment_hdr = hdr_url;
         this.load(name, url, true);
-        this.renderer?.setEnvironment(name);
+        this.renderer?.setEnvironment(name, hdr_url);
     }
 
     // gives a new renderer everything that is loaded
     setRenderer(renderer) {
         this.renderer = renderer;
         Object.keys(this.entries).forEach((name) => this.update(name));
-        if (this.environment) renderer.setEnvironment(this.environment);
+        if (this.environment) renderer.setEnvironment(this.environment, this.environment_hdr);
     }
 }

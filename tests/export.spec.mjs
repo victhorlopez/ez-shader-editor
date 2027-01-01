@@ -24,7 +24,7 @@ function unzip(data) {
     return files;
 }
 
-const types = { html: 'text/html', js: 'text/javascript', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', obj: 'text/plain' };
+const types = { html: 'text/html', js: 'text/javascript', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', obj: 'text/plain', hdr: 'application/octet-stream' };
 const cdn = /^https:\/\/cdn\.jsdelivr\.net\/npm\/three@0\.\d+\.0\//;
 
 // Opens the files as a page of their own, with three.js from node_modules. Returns a picture of it
@@ -114,6 +114,41 @@ for (const graph of ['lee.json', 'reflection.json', 'instancing_grid.json', 'mos
         expect(await compare(page, [preview.image, scene])).toBeLessThan(2);
     });
 }
+
+// Changes what the export has to write
+async function setLight(page) {
+    await page.evaluate(async () => {
+        vik.app.setEnvironment('studio.jpg');
+        Object.assign(vik.app.scene_properties, { environment_intensity: 1.6, environment_rotation: 70, tone_mapping: 'AgX' });
+        await vik.app.settle();
+    });
+    await page.waitForTimeout(500); // the materials are compiled again with it
+}
+
+for (const single of [false, true]) {
+    test(`the scene has the light of the .hdr and the tone mapping, ${single ? 'in one file' : 'in files'}`, async ({ editor, page, context, renderer }) => {
+        test.skip(renderer !== 'three-nodes');
+        await editor.open('chrome.json');
+        await setLight(page);
+        const preview = await takePreview(page);
+        const { data } = await exportFile(page, { ...all, single });
+        const files = single ? { 'index.html': data } : unzip(data);
+        if (!single) expect(Object.keys(files)).toContain('textures/studio.hdr');
+        const image = await run(context, files, preview.size);
+        expect(await compare(page, [preview.image, image])).toBeLessThan(6);
+    });
+}
+
+test('the raw shader exports the normal image of the .hdr', async ({ editor, page, context, renderer }) => {
+    test.skip(renderer !== 'three');
+    await editor.open('chrome.json');
+    await setLight(page);
+    const preview = await takePreview(page);
+    const files = unzip((await exportFile(page, all)).data);
+    expect(Object.keys(files)).toContain('textures/studio/px.jpg');
+    expect(String(files['stage.js'])).not.toMatch(/HDRLoader|tone_mapping/);
+    expect(await compare(page, [preview.image, await run(context, files, preview.size)])).toBeLessThan(6);
+});
 
 test('a scene can be only one file', async ({ editor, page, context }) => {
     await editor.open('lee.json');
@@ -218,6 +253,16 @@ for (const graph of ['lee.json', 'instancing_grid.json', 'stylized_water.json'])
         expect(await compare(page, [preview.image, scene])).toBeLessThan(2);
     });
 }
+
+test('the React project has the light and the tone mapping', async ({ editor, page, context, renderer }) => {
+    test.skip(renderer !== 'three-nodes');
+    await editor.open('chrome.json');
+    await setLight(page);
+    const preview = await takePreview(page);
+    const files = unzip((await exportFile(page, { ...all, format: 'react', vite: true })).data);
+    const image = await run(context, await buildProject(files, `hdr-${test.info().project.name}`), preview.size);
+    expect(await compare(page, [preview.image, image])).toBeLessThan(6);
+});
 
 test('the React component alone is only the material', async ({ editor, page }) => {
     await editor.open('lee.json');

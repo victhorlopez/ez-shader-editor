@@ -50,6 +50,14 @@ export class Assets {
         return this.#images.get(key);
     }
 
+    // The .hdr of the environment, or null if there is none or it could not be read
+    async addHdr() {
+        const { environment, environment_hdr: url } = this.textures;
+        if (!url) return null;
+        const blob = await fetch(url).then((response) => response.ok ? response.blob() : null, () => null);
+        return blob && [await this.add(`textures/${this.#getName(environment)}.hdr`, blob)];
+    }
+
     #getName(name) {
         const base = clean(name);
         let result = base;

@@ -55,6 +55,7 @@ const threeFiles = {
     'build/three.webgpu.js': 'js/external/three/three.webgpu.js',
     'examples/jsm/controls/OrbitControls.js': 'js/external/three/controls/OrbitControls.js',
     'examples/jsm/exporters/GLTFExporter.js': 'js/external/three/exporters/GLTFExporter.js',
+    'examples/jsm/loaders/HDRLoader.js': 'js/external/three/loaders/HDRLoader.js',
     'examples/jsm/loaders/OBJLoader.js': 'js/external/three/loaders/OBJLoader.js',
     'examples/jsm/tsl/WebGLNodesHandler.js': 'js/external/three/tsl/WebGLNodesHandler.js',
     'examples/jsm/utils/BufferGeometryUtils.js': 'js/external/three/utils/BufferGeometryUtils.js',

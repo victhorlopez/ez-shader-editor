@@ -2,6 +2,7 @@
 import { EZShaderLib, LiteGraph } from '../editor/libraries.js';
 import { loadExamples, loadGraph, paths } from '../editor/assets.js';
 import { getInputName, getRows, getSlotType, getTypes } from '../editor/catalog.js';
+import { tone_mappings } from '../editor/environment.js';
 import { readContent } from '../editor/format.js';
 import { getMembers, makeGroup, removeEmpty, removeGroup } from './groups.js';
 import { ToolError, checkNewName, getNodeName, getOutput, getOutputRef, needInput, needNode, parseInput, parseOutput } from './names.js';
@@ -215,7 +216,7 @@ export function applyChanges(editor, changes, materials) {
 
 const LIGHT = ['light_dir_x', 'light_dir_y', 'light_dir_z'];
 
-export function applyScene(editor, { mesh, material, light_color, light_direction, environment, alpha_threshold, show_grid, show_skybox, ...flags }, meshes) {
+export function applyScene(editor, { mesh, material, light_color, light_direction, environment, environment_intensity, environment_rotation, tone_mapping, alpha_threshold, show_grid, show_skybox, ...flags }, meshes) {
     const { scene_properties, view } = editor;
     const choose = (value, choices, name) => readValue({ type: 'choice', choices }, value, name);
     if (material !== undefined) {
@@ -227,6 +228,13 @@ export function applyScene(editor, { mesh, material, light_color, light_directio
         const is_valid = Array.isArray(light_direction) && light_direction.length === 3 && light_direction.every((value) => Number.isFinite(value) && Math.abs(value) <= 1) && light_direction.some(Boolean);
         if (!is_valid) throw new ToolError('light_direction has to be three numbers from -1 to 1, like [1, 1, 1]. It goes from the object to the light');
         LIGHT.forEach((name, i) => { scene_properties[name] = light_direction[i]; });
+    }
+    const look = { environment_intensity, environment_rotation, tone_mapping };
+    const looks = { environment_intensity: { type: 'number', min: 0, max: 3 }, environment_rotation: { type: 'number', min: 0, max: 360 }, tone_mapping: { type: 'choice', choices: tone_mappings } };
+    for (const [name, row] of Object.entries(looks)) {
+        if (look[name] === undefined) continue;
+        if (!editor.has_lighting) throw new ToolError(`${name} is only for node materials, and the editor is showing a raw shader. The person can change it in "Export as"`);
+        scene_properties[name] = readValue(row, look[name], name);
     }
     if (alpha_threshold !== undefined) scene_properties.alpha_threshold = readValue({ type: 'number', min: 0, max: 1 }, alpha_threshold, 'alpha_threshold');
     for (const [name, value] of Object.entries(flags)) {

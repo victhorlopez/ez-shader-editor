@@ -141,9 +141,19 @@ Looking at the values
 -----
 The mouse over the preview of a node says the exact color of that pixel, from 0 to 255, as it is seen on the screen. In node materials, the two buttons over the preview with a light bulb and a cloud turn off the light and the environment. They do not change the graph or the file that is exported.
 
+The light
+-----
+The environment is what the material reflects. It is in Properties, Environment. `studio`, `sunset` and `overcast` also have a `.hdr`, with the real strength of their lights, so metals, glass and car paint look much better. It is loaded only when it is chosen. The raw shader can't use it, and has a normal image of the same place.
+
+`environment_intensity` and `environment_rotation` are how strong it is and where it looks at, in degrees. `tone_mapping` keeps the detail of what is brighter than white. It is `None` by default, so the colors are the exact ones of the graph. They are saved with the graph, and the exported scene and React project have them. They only work with node materials.
+
+To add another one, put `name.jpg`, a cubemap, `thumb_name.jpg` and `name.hdr` in `assets/textures/cubemap`, and its name in `list.txt` and in `hdr_environments` of `src/editor/assets.js`.
+
 Credits
 -----
 If a graph is based on the work of someone else, select the Output node and write its address in `based_on`. It is saved in the file of the graph, and shown over the preview when the graph is opened.
+
+The `.hdr` environments are from [Poly Haven](https://polyhaven.com), that gives them to everyone with the license [CC0](https://polyhaven.com/license): `studio` is [studio_small_08](https://polyhaven.com/a/studio_small_08), `sunset` is [venice_sunset](https://polyhaven.com/a/venice_sunset) and `overcast` is [overcast_soil_puresky](https://polyhaven.com/a/overcast_soil_puresky). `studio` and `overcast` are half as bright as the original ones.
 
 `Car_paint` and `Carbon_fiber` are based on the [clearcoat example](https://github.com/mrdoob/three.js/blob/master/examples/webgpu_clearcoat.html) of three.js. `carbon.png` and `carbon_normal.png` come from its repository, and `flakes_normal.png` was made with the algorithm of its [FlakesTexture](https://github.com/mrdoob/three.js/blob/master/examples/jsm/textures/FlakesTexture.js). This is its license:
 
