@@ -96,6 +96,7 @@ export class ThreePreview {
         this.node_scene.add(this.node_mesh);
         this.node_cameras = { plane: new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.1, 10), sphere: new THREE.PerspectiveCamera(30, 1, 0.1, 10) };
         for (const camera of Object.values(this.node_cameras)) camera.position.set(0, 0.5, 2);
+        this.node_cameras.material = this.node_cameras.sphere;
         this.node_plane = new THREE.PlaneGeometry(1, 1);
 
         this.time = 0;
@@ -292,14 +293,23 @@ ${indent(environment)}
         return mesh;
     }
 
+    getNodeGeometry({ shape }) {
+        return shape === 'sphere' || shape === 'material' ? this.geometries.sphere : this.node_plane;
+    }
+
+    // Where the image of a node is drawn. Here the shaders have their own light
+    getNodeScene() {
+        return this.node_scene;
+    }
+
     // null if it has errors, the graph has the same ones
     async createPreview(shader) {
         let material = null;
         try {
             material = this.createMaterial(shader);
             const is_scene = shader.shape === 'scene' || shader.shape === 'screen';
-            const mesh = this.createMesh(shader.shape === 'sphere' ? this.geometries.sphere : shader.shape === 'scene' ? this.main.geometry : this.node_plane, material, 1);
-            const error = await this.compileMesh(mesh, is_scene ? this.camera : this.node_cameras[shader.shape], is_scene ? this.scene : this.node_scene);
+            const mesh = this.createMesh(shader.shape === 'scene' ? this.main.geometry : this.getNodeGeometry(shader), material, 1);
+            const error = await this.compileMesh(mesh, is_scene ? this.camera : this.node_cameras[shader.shape], is_scene ? this.scene : this.getNodeScene(shader));
             if (!error) return material;
         } catch {
             // the same as with an error
@@ -356,10 +366,12 @@ ${indent(environment)}
         if (side < 16) return null;
         const ratio = this.renderer.getPixelRatio();
         const x = Math.floor((size.x - side) / 2), y = Math.floor((size.y - side) / 2);
-        this.node_mesh.geometry = shader.shape === 'plane' ? this.node_plane : this.geometries.sphere;
+        const scene = this.getNodeScene(shader);
+        if (this.node_mesh.parent !== scene) scene.add(this.node_mesh);
+        this.node_mesh.geometry = this.getNodeGeometry(shader);
         this.node_mesh.material = material;
         this.renderer.setViewport(x, y, side, side);
-        this.renderer.render(this.node_scene, this.node_cameras[shader.shape]);
+        this.renderer.render(scene, this.node_cameras[shader.shape]);
         this.renderer.setViewport(0, 0, size.x, size.y);
         // one pixel less at each side: where it starts is rounded
         return { canvas: this.canvas, x: Math.floor(x * ratio) + 1, y: Math.floor(y * ratio) + 1, side: Math.floor(side * ratio) - 2 };

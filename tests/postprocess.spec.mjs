@@ -230,6 +230,19 @@ test('the nodes show the image where they are', async ({ editor, page }) => {
     expect(has_image).not.toContain(false);
 });
 
+test('SceneDistance shows what is near and far, and its value is still the distance', async ({ editor, page }) => {
+    await editor.open('outline.json');
+    await waitForPreviews(page);
+    const [tones, exact] = await page.evaluate(async () => {
+        const node = vik.app.graph.findNodesByType('postprocess/SceneDistance')[0];
+        const count = (image) => new Set(image.getContext('2d').getImageData(0, 0, image.width, image.height).data.filter((value, i) => i % 4 === 0)).size;
+        const [capture] = await vik.app.captureNodes([{ node, slot: 0 }]);
+        return [count(vik.app.previews.getImage(node)), count(capture.image)];
+    });
+    expect(tones).toBeGreaterThan(20);
+    expect(exact, 'all of it is farther than 1').toBe(1);
+});
+
 test('every node of its palette works', async ({ editor, page }) => {
     await editor.open('empty_postprocess.json');
     const types = await page.locator('#palette [draggable="true"]').evaluateAll((items) => items.map(({ id }) => id));

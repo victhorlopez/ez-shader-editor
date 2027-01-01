@@ -5,6 +5,7 @@
  */
 import { EZShaderLib } from './libraries.js';
 import { createLive } from './renderers.js';
+import { addSceneGlobals } from './scene-globals.js';
 
 const SIDE = 128; // of each image, in pixels of the page
 const WAIT = 30; // milliseconds from a change to the new images: more changes can come together
@@ -22,9 +23,10 @@ export class Previews {
     #last_step = 0;
     #steps = 0;
 
-    constructor(graph, textures) {
+    constructor(graph, textures, getSceneProperties) {
         this.graph = graph;
         this.textures = textures;
+        this.getSceneProperties = getSceneProperties;
     }
 
     setRenderer(renderer) {
@@ -77,6 +79,7 @@ export class Previews {
         for (const node of this.graph._nodes) {
             if (!shaders[node.id]) continue;
             const shader = createLive(this.graph.shader_target, shaders[node.id]);
+            if (shader.shape === 'material') addSceneGlobals(shader, this.getSceneProperties());
             const images = shader.samplers.map(({ uniform, name, color }) => [uniform, name, color, this.textures.getState(name)]);
             const key = JSON.stringify([shader.shape, shader.material_code || shader.vertex_code + shader.fragment_code, images]);
             const item = this.#items.get(node.id) || { material: null, image: null };
@@ -162,6 +165,7 @@ export class Previews {
                 if (item.values && !is_step) continue; // the camera can move in every frame, and these are slower
                 values += this.#renderer.getSceneState();
             }
+            if (shader.shape === 'material') values += this.#renderer.getLightState?.() ?? '';
             if (item.values === values && !(shader.is_animated && is_animation_step)) continue;
             const source = this.#renderer.drawPreview(item.material, shader, SIDE);
             if (!source) continue; // there is no place for it now

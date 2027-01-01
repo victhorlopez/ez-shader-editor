@@ -122,6 +122,85 @@ test('only what depends on the time is drawn again', async ({ editor, page }) =>
     await expect.poll(async () => isNear(await getColor(page, ids.wave), first)).toBe(false);
 });
 
+const addMaterial = (page, graph, title) => page.evaluate(([graph, title]) => {
+    const node = LiteGraph.createNode('materials/Material');
+    testGraph.add(node);
+    node.setMaterial(testGraph.addMaterial(title, graph));
+    node.title = title;
+    node.pos = [20 + 200 * testGraph._nodes.length, 60];
+    vik.app.compiler.compile(true, true);
+    return node.id;
+}, [graph, title]);
+
+// A graph with only a global color
+async function getPlainGraph(page, color) {
+    return page.evaluate((color) => {
+        testGraph.clear();
+        const [output, node] = ['core/Output', 'constants/Color'].map((type) => {
+            const node = LiteGraph.createNode(type);
+            testGraph.add(node);
+            return node;
+        });
+        Object.assign(node.properties, { color, is_global: true, global_name: 'tint' });
+        node.callbackIsGlobal();
+        node.connect(0, output, 0);
+        const data = JSON.parse(JSON.stringify(testGraph.serialize()));
+        testGraph.clear();
+        testGraph.add(LiteGraph.createNode('core/Output'));
+        return data;
+    }, color);
+}
+
+test('the materials show what they are, with light', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const [red, blue] = [await getPlainGraph(page, '#ff0000'), await getPlainGraph(page, '#0000ff')];
+    const ids = [await addMaterial(page, red, 'Red'), await addMaterial(page, blue, 'Blue')];
+    const mix = await page.evaluate((ids) => {
+        const mix = LiteGraph.createNode('materials/MaterialMix');
+        testGraph.add(mix);
+        mix.pos = [820, 60];
+        const was_visible = mix.hasPreview();
+        ids.forEach((id, i) => testGraph.getNodeById(id).connect(0, mix, i));
+        mix.properties.alpha = 0;
+        vik.app.compiler.compile(true, true);
+        return { id: mix.id, was_visible };
+    }, ids);
+    expect(mix.was_visible, 'there is nothing to mix').toBe(false);
+    await page.evaluate(() => vik.app.graph_view.zoomToFit());
+    const getMain = async (id) => {
+        const color = await getColor(page, id);
+        return color && ['red', 'green', 'blue'][color.indexOf(Math.max(...color))];
+    };
+    await expect.poll(() => getMain(ids[0])).toBe('red');
+    await expect.poll(() => getMain(ids[1])).toBe('blue');
+    await expect.poll(() => getMain(mix.id)).toBe('red');
+
+    // the light comes from the right: a value would be the same everywhere
+    const getSides = () => page.evaluate((id) => {
+        const image = vik.app.previews.getImage(testGraph.getNodeById(id));
+        return [0.3, 0.7].map((x) => image.getContext('2d').getImageData(image.width * x, image.height / 2, 1, 1).data[0]);
+    }, ids[0]);
+    const [left, right] = await getSides();
+    expect(right).toBeGreaterThan(left + 10);
+    await page.evaluate(() => { vik.app.graph.scene_properties.light_dir_x = -1; vik.app.compiler.compile(true, true); });
+    await expect.poll(async () => { const [left, right] = await getSides(); return left > right + 10; }).toBe(true);
+
+    await page.evaluate(([id, mix]) => {
+        testGraph.getNodeById(id).properties.tint = '#00ff00';
+        testGraph.getNodeById(mix).properties.alpha = 1;
+        vik.app.compiler.compile(true, true);
+    }, [ids[0], mix.id]);
+    await expect.poll(() => getMain(ids[0])).toBe('green');
+    await expect.poll(() => getMain(mix.id)).toBe('blue');
+});
+
+test('a node stays in its group when its image makes it taller', async ({ editor, page }) => {
+    await editor.open('lava_rock.json'); // its groups were made without the images of the materials
+    const groups = await page.evaluate(() => vik.app.graph._groups.map(({ title, _bounding: [x, y, width, height] }) => [title, vik.app.graph._nodes
+        .filter(({ pos, size }) => pos[0] >= x && pos[1] >= y && pos[0] + size[0] <= x + width && pos[1] + size[1] <= y + height).map(({ title }) => title).sort()]));
+    expect(Object.fromEntries(groups)).toMatchObject({ Materials: ['Lava', 'Stones'], Mix: ['MaterialMix'] });
+});
+
 // SceneDepth and a Mul, so the value fits in a color
 async function buildDepth(page, mode, factor) {
     await page.evaluate(() => { vik.app.preview.view.mesh = 'pool'; });

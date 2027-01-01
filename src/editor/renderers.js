@@ -37,6 +37,7 @@
  *                                           {canvas, x, y, side, size} in pixels of the canvas, or null if there is no place. `size`
  *                                           is the one of the copy, if it is not the same
  *   getSceneState()                         only if the target reads the scene: changes with the camera and the meshes
+ *   getLightState()                         only if the light is not in the shader: changes with the lights and the environment
  *   disposePreview(material)
  *
  * And these, for Export. Each format of src/editor/export/formats.js says which ones it needs:

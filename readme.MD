@@ -180,7 +180,7 @@ The Share button copies a link with the whole graph inside. Opening it, or pasti
 
 Looking at the values
 -----
-The mouse over the preview of a node says the exact color of that pixel, from 0 to 255, as it is seen on the screen. In node materials, the two buttons over the preview with a light bulb and a cloud turn off the light and the environment. They do not change the graph or the file that is exported.
+The mouse over the preview of a node says the exact color of that pixel, from 0 to 255, as it is seen on the screen. `Material` and `MaterialMix` show the whole material on a sphere, with the light of the scene. `SceneDistance` and `SceneDepth`, with `From camera`, go from black, near, to white, far: only in their own image, what they give are still units of the scene. In node materials, the two buttons over the preview with a light bulb and a cloud turn off the light and the environment. They do not change the graph or the file that is exported.
 
 The light
 -----
