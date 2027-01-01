@@ -221,7 +221,9 @@ Edit the `src` folders of the first two, or the one of the editor, then run this
 It builds both libraries, copies everything to `js/external` and `css/external`, and builds the editor. None of those files is in git, so run it after cloning and after each pull. `npm test` does it too.
 The site is built in the same way when it is deployed, by the workflow of [victhorlopez.github.io](https://github.com/victhorlopez/victhorlopez.github.io).
 
-Each library has its own `build.mjs`, that also works without the editor. New source files must be added to its list.
+Each library has its own `build.mjs`, that also works without the editor. `ez-node-shaderlib` is made of modules: a file has to import what it uses, and a new node goes in `src/litegraph/nodes/index.js`. New source files of `ez-render` must be added to the list of its `build.mjs`.
+
+The import map of `index.html` says where `ez-node-shaderlib` and three.js are, so they are not in the bundle. `npm run lint` finds the names that are used and not imported, that the build does not notice. `npm test` does it too.
 
 To save a library change, check out its main branch inside its `libs` folder, commit and push there first, then commit the updated `libs` entry here.
 
