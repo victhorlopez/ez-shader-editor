@@ -1,6 +1,6 @@
 // From the graph to the shader that the preview has. It also knows if that shader is right.
 import { EZShaderLib, LiteGraph } from './libraries.js';
-import { CopyShaders, getKind, plain_subject } from './postprocess.js';
+import { CopyShaders, getKind, hasPostProcess, plain_subject } from './postprocess.js';
 import { createLive } from './renderers.js';
 
 const node_target = EZShaderLib.targets['three-nodes'];
@@ -64,7 +64,8 @@ export class Compiler {
         if (shader) this.#addSceneGlobals(shader);
         // what goes with it. Without the shader of the graph the preview shows that there is an error
         const is_material = getKind(graph) === 'material';
-        const subject = this.#options.getSubject();
+        // the grey one also needs a shader, because the light is in it. The raw shaders can't draw post-processes, and have their own grey one
+        const subject = this.#options.getSubject() || (hasPostProcess(graph.shader_target) ? plain_subject : null);
         const copy_errors = [];
         const material = is_material ? shader : this.#getCopyShader(subject, copy_errors);
         const effects = is_material ? this.#getEffectShaders(copy_errors) : [shader].filter(Boolean);
@@ -77,7 +78,7 @@ export class Compiler {
             if (request !== this.#request) return; // there is another one after it
             this.#request = null;
             const previous = this.material_error;
-            this.material_error = error || (is_material || this.#options.getSubject() ? material_error : null); // without a subject there is no shader
+            this.material_error = error || (is_material || subject ? material_error : null); // without a subject there is no shader
             if (this.material_error !== previous) this.#options.onChange();
             if (error) console.error(error);
             if (shader && this.material_error) {
