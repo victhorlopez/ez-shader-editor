@@ -108,6 +108,10 @@ The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the text
 
 `Noise` has three types: Smooth, Ridged, with bright lines like veins, and Turbulence, round like smoke. `Bricks`, `Checker`, `Dots` and `Hexagons` repeat in the texture coordinates, and give a mask and a random number for each cell. `Softness` makes their edges round, for `HeightToNormal`. `Shape` is only one circle, box, ring or polygon: with the `coordinate` of `Bricks` it is in each brick. `Brick_wall` and `Hex_panels` are examples.
 
+`Waves` is the surface of the sea, for a flat mesh that looks up, like Floor or Pool. It adds up to 32 waves and gives how they move the vertices, for `vertex offset`, and their exact normal, that does not depend on how many vertices there are. `height` and `crest` are for the color and the foam. It is not in the post-processes, because it needs a mesh. `Ocean` is an example.
+
+`Volume` is for clouds, smoke and nebulae: it goes through the mesh step by step, and what is connected to `density` and `color` is calculated in each step, and not on the surface. It only works in node materials, with Sphere or Cube and the camera outside. It has its own light, not the one of the scene, and `Light_steps` is how well the shadows inside are calculated. With 0 it has no light, for what shines. Use it in a Basic material with `blending` and `alpha_blended`. Inside of it `Noise` reads a pattern that is calculated only once, by the code itself, so an exported file needs no images. It repeats every 16 cells. `Nebula` is an example.
+
 `Triplanar`, in `texture`, puts an image on the mesh from its three axes, so it needs no texture coordinates. It also does it with normal maps. `NormalBlend`, in `math`, joins two normals and keeps the details of both. `Mossy_bricks` is an example: the moss is where the bricks look up, and `RotateUV` turns its image.
 
 The nodes of `color` work with the numbers that the material has. In node materials the colors are linear, so the lightness of `RGBToHSL` is not the one of an image editor.
@@ -119,12 +123,13 @@ Its `mode` can also give the distance from the camera to what is behind, in the 
 
 Materials inside other graphs
 -----
-Any graph can be a node of another one. Drag `Material` from the palette and choose its `graph` in Node Details, or with a double click on the node: one of the examples, or "From file..." for one that you saved. It can be changed for another one at any time. `Lava_rock` is an example: stones with lava in their cracks.
+Any graph can be a node of another one. Drag `Material` from the palette and choose its `graph` in Node Details, or with a double click on the node: one of the examples, or "From file..." for one that you saved. It can be changed for another one at any time. `Lava_rock` is an example: stones with lava in their cracks. `Reactor_core`, `Solar_core`, `Toxic_core` and `Warp_core` are the same two materials, `Plasma` and `Armor_panels`, with other colors and another mask. `Water_core` has `Cartoon_water` in the place of `Plasma`.
 
  * Its output `material` has everything, for the `material` input of Output or for `MaterialMix`. The others are the inputs that its Output node uses. What is connected to another input of Output replaces the one of the material.
  * `MaterialMix` goes from one material to another with a mask. If only one of them uses an input, the other has its default value. `refraction` is the exception: with it the whole object is seen as glass.
  * `UVs` replaces the texture coordinates of the material, keeping their tiling. What it makes from positions does not change.
  * The global nodes of the material are the properties of the node, and each node has its own values. They are also in `material.uniforms` of the exported file, with names like `float_Lava_Inner_speed`.
+ * Only `Number`, `Color`, `ConstVec2`, `ConstVec3`, `ConstVec4` and the images can be global. For the `Scale` of a pattern, multiply its coordinate by a global `Number`, like `Size` in `Plasma`.
 
 In the generated code each material is a function, like `material_Lava`, that returns what is used of it. If it has a normal that the rest of the material reads, that is another function, `material_Lava_normal`.
 
@@ -181,7 +186,7 @@ The Share button copies a link with the whole graph inside. Opening it, or pasti
 
 Looking at the values
 -----
-The mouse over the preview of a node says the exact color of that pixel, from 0 to 255, as it is seen on the screen. In node materials, the two buttons over the preview with a light bulb and a cloud turn off the light and the environment. They do not change the graph or the file that is exported.
+The mouse over the preview of a node says the exact color of that pixel, from 0 to 255, as it is seen on the screen. `Material` and `MaterialMix` show the whole material on a sphere, with the light of the scene. `SceneDistance` and `SceneDepth`, with `From camera`, go from black, near, to white, far: only in their own image, what they give are still units of the scene. In node materials, the two buttons over the preview with a light bulb and a cloud turn off the light and the environment. They do not change the graph or the file that is exported.
 
 The light
 -----

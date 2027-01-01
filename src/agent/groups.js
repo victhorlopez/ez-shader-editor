@@ -1,4 +1,4 @@
-// The groups of the graph. In litegraph they are only rectangles: a node is in one if its center is there.
+// The groups of the graph. In litegraph they are only rectangles: a node is in one if its center is there, without its image, as in ShaderGraph.arrange.
 import { LiteGraph } from '../editor/libraries.js';
 import { ToolError, needNode } from './names.js';
 
@@ -14,7 +14,7 @@ export function getMembers(graph) {
     const groups = graph._groups.toSorted((a, b) => getSize(a) - getSize(b));
     return new Map(graph._nodes.map((node) => {
         const [x, y, width, height] = node.getBounding(new Float32Array(4));
-        const [center_x, center_y] = [x + width / 2, y + height / 2];
+        const [center_x, center_y] = [x + width / 2, y + (height - (node.preview_height || 0)) / 2];
         return [node, groups.find(({ _bounding: [left, top, w, h] }) => center_x >= left && center_y >= top && center_x <= left + w && center_y <= top + h)];
     }).filter(([, group]) => group));
 }

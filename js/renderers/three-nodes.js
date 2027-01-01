@@ -59,6 +59,14 @@ class ThreeNodesRenderer extends ThreePreview {
         this.ambient = new THREE.AmbientLight(0xffffff, AMBIENT);
         this.scene.add(this.light, this.light.target, this.ambient);
 
+        // for the images of the nodes that are a whole material: the same light, without the rest of the scene
+        this.lit_scene = new THREE.Scene();
+        this.lit_scene.light = this.light.clone();
+        this.lit_scene.light.target = this.light.target.clone();
+        this.lit_scene.ambient = this.ambient.clone();
+        this.lit_scene.add(this.lit_scene.light, this.lit_scene.light.target, this.lit_scene.ambient);
+        this.tone_mapping = THREE.NoToneMapping; // the one of the scene
+
         // for the images of the nodes that read the depth of the scene
         this.depth_material = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide });
         this.depth_line_material = new THREE.LineBasicNodeMaterial({ colorWrite: false });
@@ -298,7 +306,32 @@ ${maps_tones ? `    pipeline.outputColorTransform = false; // an effect has its 
         if (shader.shape === 'image') return this.drawImagePreview(material, shader, side);
         this.updateGlobals(material, shader);
         if (shader.shape === 'scene' || shader.shape === 'screen') return this.drawScenePreview(material, shader.shape, side);
-        return super.drawPreview(material, shader, side);
+        if (shader.shape !== 'material') return super.drawPreview(material, shader, side);
+        this.renderer.toneMapping = this.tone_mapping;
+        try {
+            return super.drawPreview(material, shader, side);
+        } finally {
+            this.renderer.toneMapping = THREE.NoToneMapping;
+        }
+    }
+
+    getNodeScene({ shape }) {
+        if (shape !== 'material') return this.node_scene;
+        const { lit_scene: lit, scene } = this;
+        lit.light.position.copy(this.light.position);
+        lit.light.color.copy(this.light.color);
+        lit.light.intensity = this.light.intensity;
+        lit.ambient.intensity = this.ambient.intensity;
+        lit.environment = scene.environment;
+        lit.environmentIntensity = scene.environmentIntensity;
+        lit.environmentRotation.copy(scene.environmentRotation);
+        return lit;
+    }
+
+    getLightState() {
+        const { scene, light, ambient } = this;
+        return [scene.environment?.uuid, scene.environmentIntensity, scene.environmentRotation.y, light.intensity, light.color.getHex(), ...light.position,
+            ambient.intensity, this.tone_mapping].join();
     }
 
     // The middle of the scene after a part of the post-process, in the whole canvas
@@ -400,7 +433,7 @@ ${maps_tones ? `    pipeline.outputColorTransform = false; // an effect has its 
         this.scene.environmentIntensity = this.scene.backgroundIntensity = intensity;
         this.scene.environmentRotation.y = this.scene.backgroundRotation.y = rotation;
         // only here: the images of the nodes and the textures of the .glb are values
-        this.renderer.toneMapping = THREE[TONE_MAPPINGS[tone_mapping]] ?? THREE.NoToneMapping;
+        this.renderer.toneMapping = this.tone_mapping = THREE[TONE_MAPPINGS[tone_mapping]] ?? THREE.NoToneMapping;
         if (this.post.is_active && view.show_postprocess) this.post.render((effect, shader) => this.updateGlobals(effect, shader));
         else this.renderer.render(this.scene, this.camera);
         this.renderer.toneMapping = THREE.NoToneMapping;

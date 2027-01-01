@@ -169,6 +169,95 @@ test('the patterns are the same in every target', async ({ editor, page, rendere
     raw.forEach((value, i) => expect(Math.abs(value - nodes[i]), `${JSON.stringify(cases[i])}: ${value} and ${nodes[i]}`).toBeLessThan(0.03));
 });
 
+// How the waves look from above, as [red, green, blue] in some places: what is connected is seen without light
+async function readWaves(editor, page, slot, properties = {}) {
+    await page.evaluate(({ slot, properties }) => {
+        testGraph.clear();
+        testGraph.material = 'basic';
+        Object.assign(vik.app.preview.view, { mesh: 'floor', camera: [0, 1.7, 0.001] });
+        const add = (type, properties) => {
+            const node = LiteGraph.createNode(type);
+            Object.assign(node.properties, properties);
+            testGraph.add(node);
+            return node;
+        };
+        const output = add('core/Output');
+        const settings = { Size: 1.3, Height: 0.2, Waves: 12, Spread: 0.7, Pull: 0.5, ...properties };
+        const waves = add('procedural/Waves', settings);
+        add('constants/Number', { value: 2.3 }).connect(0, waves, 1);
+        const is_raw = !testGraph.shader_target.materials;
+        let result = [waves, { normal: 1, height: 2, crest: 3, bump: 0 }[slot]];
+        if (slot === 'bump') { // the normal of the same height, calculated with the next pixels
+            result[0] = add('procedural/HeightToNormal', { Strength: settings.Height });
+            waves.connect(2, result[0], 0);
+        }
+        if (slot === 'normal' || slot === 'bump') { // from -1..1 to 0..1
+            const remap = add('math/Remap', { from_min: -1 });
+            result[0].connect(result[1], remap, 0);
+            result = [remap, 0];
+        } else {
+            const grey = add('coordinates/CompsToVec');
+            for (let i = 0; i < 3; ++i) result[0].connect(result[1], grey, i);
+            result = [grey, 0];
+        }
+        if (!result[0].connect(result[1], output, is_raw ? 2 : 0)) throw new Error('not connected');
+        if (is_raw) {
+            add('constants/Color', { color: '#000000' }).connect(0, output, 0);
+            add('constants/Number', { value: 0 }).connect(0, output, 3);
+        }
+        vik.app.compiler.compile(true, true);
+    }, { slot, properties });
+    await editor.expectCompiled();
+    const values = await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
+        const source = document.getElementById('preview_canvas');
+        const copy = document.createElement('canvas');
+        copy.width = source.width;
+        copy.height = source.height;
+        const context = copy.getContext('2d');
+        context.drawImage(source, 0, 0);
+        const side = Math.min(source.width, source.height) * 0.6;
+        const values = [];
+        for (let y = 0; y < 6; ++y) for (let x = 0; x < 6; ++x) {
+            const place = [source.width / 2 + side * (x / 5 - 0.5), source.height / 2 + side * (y / 5 - 0.5)];
+            values.push([...context.getImageData(Math.round(place[0]), Math.round(place[1]), 1, 1).data].slice(0, 3));
+        }
+        resolve(values);
+    })));
+    const linear = (value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    const is_linear = await page.evaluate(() => !!testGraph.shader_target.materials);
+    return values.flat().map((value) => (is_linear ? linear(value / 255) : value / 255));
+}
+
+const getRange = (values) => Math.max(...values) - Math.min(...values);
+
+test('Waves is the same in every target', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three-nodes');
+    editor.changes_renderer = true;
+    await editor.open('empty_graph.json');
+    const measure = async (id) => {
+        await page.locator('#renderer_select').selectOption(id);
+        await expect.poll(() => page.evaluate(() => testGraph.shader_target.label && !!testGraph.shader_target.materials)).toBe(id === 'three-nodes');
+        return { height: await readWaves(editor, page, 'height'), crest: await readWaves(editor, page, 'crest'), normal: await readWaves(editor, page, 'normal') };
+    };
+    const nodes = await measure('three-nodes');
+    const raw = await measure('three');
+    for (const name of ['height', 'crest', 'normal']) {
+        expect(getRange(raw[name]), name).toBeGreaterThan(0.2);
+        raw[name].forEach((value, i) => expect(Math.abs(value - nodes[name][i]), `${name} ${i}: ${value} and ${nodes[name][i]}`).toBeLessThan(0.03));
+    }
+});
+
+test('the normal of Waves is the one of its height', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    // HeightToNormal goes from pixel to pixel, so it is only a good measure if the sharpest waves are not small
+    for (const properties of [{}, { Pull: 0 }, { Pull: 1, Sharpness: 2, Waves: 4 }, { Direction: 140, Spread: 1 }]) {
+        const normal = await readWaves(editor, page, 'normal', properties);
+        const bump = await readWaves(editor, page, 'bump', properties);
+        expect(getRange(normal.filter((value, i) => i % 3 === 0))).toBeGreaterThan(0.1); // it is not flat
+        normal.forEach((value, i) => expect(Math.abs(value - bump[i]), `${JSON.stringify(properties)} ${i}: ${value} and ${bump[i]}`).toBeLessThan(0.04));
+    }
+});
+
 test('HeightToNormal leans away from what is higher', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await page.evaluate(() => {
@@ -196,4 +285,150 @@ test('HeightToNormal leans away from what is higher', async ({ editor, page }) =
     const left = await lit_from(-1);
     const right = await lit_from(1);
     expect(left).toBeGreaterThan(right + 80);
+});
+
+// Connects `density` to a Volume, and shows its alpha as a color
+const showVolume = (page, properties, density = [['constants/Number', { value: 1 }]], color = null) => page.evaluate(({ properties, density, color }) => {
+    testGraph.clear();
+    testGraph.material = 'basic';
+    Object.assign(vik.app.preview.view, { mesh: properties.Shape === 'Box' ? 'box' : 'sphere', camera: null });
+    const add = (type, properties) => {
+        const node = LiteGraph.createNode(type);
+        Object.assign(node.properties, properties);
+        testGraph.add(node);
+        return node;
+    };
+    const volume = add('procedural/Volume', properties);
+    const chain = [...density.map(([type, properties]) => add(type, properties)), volume];
+    for (let i = 1; i < chain.length; ++i) if (!chain[i - 1].connect(0, chain[i], 0)) throw new Error('not connected');
+    const output = add('core/Output');
+    if (color) { // or the color that it has
+        if (!add('constants/Color', { color }).connect(0, volume, 1) || !volume.connect(1, output, 0)) throw new Error('not connected');
+    } else {
+        const grey = add('coordinates/CompsToVec');
+        for (let i = 0; i < 3; ++i) volume.connect(0, grey, i);
+        grey.connect(0, output, 0);
+    }
+    vik.app.compiler.compile(true, true);
+}, { properties, density, color });
+
+test('Volume adds what there is along the ray', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three-nodes');
+    await editor.open('empty_graph.json');
+    const getAlpha = async () => {
+        await editor.expectCompiled();
+        const value = (await editor.previewColor(4))[0] / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    // the ray of the middle goes through 1 unit in both meshes, so with the same density everywhere it is exactly 1 - exp(-density)
+    for (const Shape of ['Sphere', 'Box']) for (const [Steps, Density] of [[4, 1], [48, 1], [48, 0.3]]) {
+        await showVolume(page, { Shape, Steps, Density });
+        expect(Math.abs(await getAlpha() - (1 - Math.exp(-Density))), `${Shape} ${Steps} ${Density}`).toBeLessThan(0.01);
+    }
+    // its density is the one of each step and not the one of the surface: length(position) is 0.5 there, and 0.25 on average inside
+    await showVolume(page, { Shape: 'Sphere', Steps: 64, Density: 4 }, [['coordinates/VertexPositionLocal'], ['math/Length']]);
+    expect(Math.abs(await getAlpha() - (1 - Math.exp(-1)))).toBeLessThan(0.02);
+});
+
+test('the color of Volume is the one of its steps, with light from a side', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three-nodes');
+    await editor.open('empty_graph.json');
+    const getColor = async (properties) => {
+        await showVolume(page, { Density: 6, Shadow_color: '#000000', ...properties }, undefined, '#c08040');
+        await editor.expectCompiled();
+        return editor.previewColor(4);
+    };
+    (await getColor({ Light_steps: 0 })).forEach((value, i) => expect(Math.abs(value - [0xc0, 0x80, 0x40][i])).toBeLessThan(3));
+    const from = (x, y, z) => ({ Light_steps: 4, Light_x: x, Light_y: y, Light_z: z });
+    // it is the same density everywhere, and also outside of the mesh: with a light everything has the same shadow
+    const [front, back] = [await getColor(from(0, 0, 1)), await getColor(from(0, 0, -1))];
+    expect(Math.abs(front[0] - back[0])).toBeLessThan(3);
+    expect(front[0]).toBeLessThan(0xc0 - 20);
+    // denser to the front, so the light of the back arrives to what is seen through more of it
+    const density = [['coordinates/VertexPositionLocal'], ['math/Length'], ['math/Remap', { from_min: 0.5, from_max: 0, to_min: 0, to_max: 2 }]];
+    const shine = async (light) => {
+        await showVolume(page, { Density: 20, Shadow_color: '#000000', ...light }, density, '#ffffff');
+        await editor.expectCompiled();
+        return (await editor.previewColor(4))[0];
+    };
+    expect(await shine(from(0, 0, 1))).toBeGreaterThan(await shine(from(0, 0, -1)) + 30);
+});
+
+// fractalNoise with one octave, calculated here
+function getNoise(x, y, z) {
+    const part = (value) => value - Math.floor(value);
+    const gradient = (...cell) => {
+        const p = cell.map((value, i) => part(value * [0.1031, 0.1030, 0.0973][i]));
+        const sum = p[0] * (p[1] + 33.33) + p[1] * (p[0] + 33.33) + p[2] * (p[2] + 33.33);
+        const [a, b, c] = p.map((value) => value + sum);
+        return [part((a + b) * c) * 2 - 1, part((a + a) * b) * 2 - 1, part((b + a) * a) * 2 - 1];
+    };
+    const soft = (value) => value ** 3 * (value * (value * 6 - 15) + 10);
+    const point = [x, y, z];
+    let sum = 0;
+    for (let corner = 0; corner < 8; ++corner) {
+        const side = [corner & 1, (corner >> 1) & 1, corner >> 2];
+        const direction = gradient(...point.map((value, i) => Math.floor(value) + side[i]));
+        const offset = point.map((value, i) => part(value) - side[i]);
+        sum += direction.reduce((total, value, i) => total + value * offset[i], 0) * side.reduce((total, is_next, i) => total * (is_next ? soft(part(point[i])) : 1 - soft(part(point[i]))), 1);
+    }
+    return 0.5 + 0.9 * sum;
+}
+
+test('the noise of a Volume is the one of the surfaces', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three-nodes');
+    await editor.open('empty_graph.json');
+    for (const Scale of [3, 5, 9]) {
+        // away from 0: the pattern repeats, so it is only the same between 0 and 16
+        await showVolume(page, { Steps: 128, Density: 1.5 }, [['coordinates/VertexPositionLocal'], ['math/Add'], ['procedural/Noise', { Scale, Octaves: 1 }]]);
+        await page.evaluate(() => {
+            const move = LiteGraph.createNode('constants/ConstVec3');
+            Object.assign(move.properties, { v1: 0.63, v2: 0.71, v3: 0.8 });
+            testGraph.add(move);
+            move.connect(0, testGraph.findNodesByType('math/Add')[0], 1);
+            vik.app.compiler.compile(true, true);
+        });
+        await editor.expectCompiled();
+        let sum = 0;
+        for (let i = 0; i < 200; ++i) sum += getNoise(0.63 * Scale, 0.71 * Scale, (0.8 + 0.5 - (i + 0.5) / 200) * Scale) / 200;
+        const value = (await editor.previewColor(4))[0] / 255;
+        expect(Math.abs(((value + 0.055) / 1.055) ** 2.4 - (1 - Math.exp(-1.5 * sum))), String(Scale)).toBeLessThan(0.015);
+    }
+});
+
+test('an exported Volume makes its own pattern', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three-nodes');
+    await editor.open('nebula.json');
+    const { content } = await exportShader(page);
+    const colors = await page.evaluate(async (content) => {
+        const THREE = await import('three/webgpu');
+        const { createMaterial } = await import(URL.createObjectURL(new Blob([content], { type: 'text/javascript' })));
+        const renderer = new THREE.WebGPURenderer({ forceWebGL: true });
+        await renderer.init();
+        renderer.setSize(64, 64, false);
+        const scene = new THREE.Scene();
+        scene.add(new THREE.Mesh(new THREE.SphereGeometry(0.5, 64, 64), createMaterial()));
+        const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 10);
+        camera.position.z = 1.4;
+        renderer.render(scene, camera);
+        const copy = document.createElement('canvas');
+        copy.width = copy.height = 64;
+        const context = copy.getContext('2d');
+        context.drawImage(renderer.domElement, 0, 0);
+        const read = (x, y) => [...context.getImageData(x, y, 1, 1).data].slice(0, 3);
+        const colors = [read(32, 32), read(1, 1)];
+        renderer.dispose();
+        return colors;
+    }, content);
+    expect(Math.max(...colors[0])).toBeGreaterThan(80);
+    expect(Math.max(...colors[1])).toBeLessThan(10);
+});
+
+test('the raw shader says that it has no Volume', async ({ editor, page, renderer }) => {
+    test.skip(renderer === 'three-nodes');
+    await editor.open('empty_graph.json');
+    await showVolume(page, {});
+    await expect.poll(() => page.evaluate(() => String(vik.app.compiler.material_error))).toContain('Volume only works in node materials');
+    await page.evaluate(() => vik.app.compiler.ready);
+    editor.errors.length = 0;
 });

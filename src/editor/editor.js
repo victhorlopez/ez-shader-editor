@@ -64,7 +64,7 @@ export class Editor {
             this.graph_view.draw();
         });
         LiteGraph.shader_textures = this.textures;
-        this.previews = new Previews(graph, this.textures);
+        this.previews = new Previews(graph, this.textures, getSceneProperties);
         this.previews.enabled = readChoice('previews', { on: 1, off: 1 }) !== 'off';
 
         this.graph_view = new GraphView(graph, {

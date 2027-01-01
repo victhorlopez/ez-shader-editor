@@ -28,10 +28,10 @@ test('the examples are found by name, tag, feature and type', async ({ editor, p
     await expect(search).toBeFocused();
     for (const [text, names] of [
         ['mossy br', ['Mossy_bricks']],
-        ['CAR', ['Car_paint', 'Carbon_fiber']],
+        ['CAR', ['Car_paint', 'Carbon_fiber', 'Cartoon_water']],
         ['clearcoat flakes', ['Car_paint']],
         ['cutout', ['Leaf', 'Dissolve', 'Explosion', 'Fake_volume']],
-        ['basic animated', ['Explosion', 'Fake_volume', 'Hologram']],
+        ['basic animated', ['Explosion', 'Fake_volume', 'Hologram', 'Nebula']],
     ]) {
         await search.fill(text);
         await expect.poll(() => shown(page), text).toEqual(names);
