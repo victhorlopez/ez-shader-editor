@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { test, expect } from './editor.mjs';
 
-const listed = fs.readFileSync(new URL('../graphs/list.txt', import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean).map((name) => `${name.toLowerCase()}.json`);
+const listed = JSON.parse(fs.readFileSync(new URL('../graphs/catalog/list.json', import.meta.url), 'utf8')).map(({ name }) => `${name.toLowerCase()}.json`);
 
 const settle = (page) => page.waitForTimeout(250);
 const code = (page) => page.evaluate(() => {

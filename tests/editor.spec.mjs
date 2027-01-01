@@ -102,7 +102,7 @@ test('Load menu opens a graph', async ({ editor, page }) => {
 });
 
 test('Load menu shows an image of each graph', async ({ editor, page }) => {
-    const names = fs.readFileSync(new URL('../graphs/list.txt', import.meta.url), 'utf8').split(/\r?\n/);
+    const names = JSON.parse(fs.readFileSync(new URL('../graphs/catalog/list.json', import.meta.url), 'utf8')).map(({ name }) => name);
     for (const name of names) {
         for (const file of [`${name}.json`, `thumbs/${name}.jpg`]) {
             expect(fs.existsSync(new URL(`../graphs/${file.toLowerCase()}`, import.meta.url)), `graphs/${file.toLowerCase()} should exist`).toBe(true);

@@ -1,5 +1,5 @@
 import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphMaterial, LGraphTexture, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
-import { loadGraph, loadGraphFile, loadList, paths } from './assets.js';
+import { loadGraph, loadExamples, loadGraphFile, loadList, paths } from './assets.js';
 import { Autosave } from './autosave.js';
 import { Copies } from './copies.js';
 import { FORMAT, readContent, readValues } from './format.js';
@@ -608,7 +608,7 @@ export class Editor {
     // Reads the original again, for all the nodes that use it
     async updateMaterial(node) {
         const name = node.properties.material;
-        const source = this.graph.getMaterial(name)?.source || (await loadList('graph')).find((example) => example.replace(/_/g, ' ') === name);
+        const source = this.graph.getMaterial(name)?.source || (await loadExamples()).find((example) => example.replace(/_/g, ' ') === name);
         if (!source) {
             this.#handlers.file?.({ node });
             return;

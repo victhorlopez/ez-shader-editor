@@ -127,7 +127,7 @@ export function App({ editor, agent }) {
     const popups = {
         graph: () => <GraphPicker title="Load Graph" onPick={(name) => editor.openGraph(`${name.toLowerCase()}.json`)}
             onLink={(text) => editor.openLink(text)} onClosed={closePopup} />,
-        material: ({ node }) => <GraphPicker title="Choose Material" onPick={(name) => editor.setMaterial(node, name)}
+        material: ({ node }) => <GraphPicker title="Choose Material" only_materials onPick={(name) => editor.setMaterial(node, name)}
             onFile={() => pickFile((file) => editor.setMaterialFromFile(node, file))} onClosed={closePopup} />,
         image: ({ kind, onPick }) => <ImagePicker kind={kind} onPick={onPick} onClosed={closePopup} />,
         clear: () => <Confirm message="Are you sure you want to delete the graph?" onYes={() => editor.clear()} onClosed={closePopup} />,

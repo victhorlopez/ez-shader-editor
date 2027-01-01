@@ -1,6 +1,6 @@
 // The changes that an agent asks for. They throw a ToolError if something is not valid, and Editor.edit leaves the graph as it was.
 import { EZShaderLib, LiteGraph } from '../editor/libraries.js';
-import { loadGraph, loadList, paths } from '../editor/assets.js';
+import { loadExamples, loadGraph, paths } from '../editor/assets.js';
 import { getInputName, getRows, getSlotType, getTypes } from '../editor/catalog.js';
 import { readContent } from '../editor/format.js';
 import { getMembers, makeGroup, removeEmpty, removeGroup } from './groups.js';
@@ -42,7 +42,7 @@ export async function loadMaterials(graph, changes) {
     }
     const loaded = new Map();
     if (!wanted.size) return loaded;
-    const examples = (await loadList('graph')).filter(Boolean);
+    const examples = await loadExamples();
     for (const name of wanted) {
         const example = findExample(examples, name);
         if (example) loaded.set(name, { name: example.replace(/_/g, ' '), source: example, data: readContent(await loadGraph(example)) });

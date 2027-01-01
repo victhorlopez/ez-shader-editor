@@ -5,7 +5,7 @@
  * run(input, editor) returns what the agent gets, as JSON. It can also have `images`, [{title, canvas}], that are taken out of the
  * answer: they are shown to the person, and an agent that can receive images gets them.
  */
-import { loadGraph, loadGraphFile, loadList } from '../editor/assets.js';
+import { loadExamples, loadGraph, loadGraphFile } from '../editor/assets.js';
 import { describeType, getOutputName, getTypes, isValue } from '../editor/catalog.js';
 import { readContent } from '../editor/format.js';
 import { LiteGraph, ShaderGraph } from '../editor/libraries.js';
@@ -72,10 +72,8 @@ function getScene(editor) {
 
 const readGroups = (graph) => (graph._groups.length ? { groups: describeGroups(graph, getNodeName) } : {});
 
-const getExamples = async () => (await loadList('graph')).filter(Boolean);
-
 async function needExample(name) {
-    const examples = await getExamples();
+    const examples = await loadExamples();
     const example = findExample(examples, name);
     if (!example) throw new ToolError(`There is no example "${name}". The examples are: ${examples.join(', ')}`);
     return example;
@@ -117,7 +115,7 @@ export const tools = [
         reads: true,
         async run(_, editor) {
             const names = (kind) => (editor.images[kind] || []).map((file) => file.replace(/\.[^.]*$/, ''));
-            return { textures: names('texture'), environments: names('cubemap'), meshes: MESHES, examples: await getExamples() };
+            return { textures: names('texture'), environments: names('cubemap'), meshes: MESHES, examples: await loadExamples() };
         },
     },
     {
