@@ -13,6 +13,13 @@ uniform mat4 projectionMatrix;
 uniform vec3 u_light_dir;
 uniform vec4 u_light_color;
 uniform float u_alpha_threshold;
+uniform float float_Energy_Size;
+uniform vec4 vec4_Energy_Hot_color;
+uniform float float_Armor_Panel_size;
+uniform vec4 vec4_Armor_Paint_color;
+uniform float float_Energy_Speed;
+uniform vec4 vec4_Energy_Glow_color;
+uniform float float_Energy_Brightness;
 void main() {
       v_normal = (modelMatrix * vec4(normal, 0.0)).xyz;
       vec3 pos = position;

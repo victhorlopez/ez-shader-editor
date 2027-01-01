@@ -119,12 +119,13 @@ Its `mode` can also give the distance from the camera to what is behind, in the 
 
 Materials inside other graphs
 -----
-Any graph can be a node of another one. Drag `Material` from the palette and choose its `graph` in Node Details, or with a double click on the node: one of the examples, or "From file..." for one that you saved. It can be changed for another one at any time. `Lava_rock` is an example: stones with lava in their cracks.
+Any graph can be a node of another one. Drag `Material` from the palette and choose its `graph` in Node Details, or with a double click on the node: one of the examples, or "From file..." for one that you saved. It can be changed for another one at any time. `Lava_rock` is an example: stones with lava in their cracks. `Reactor_core`, `Solar_core`, `Toxic_core` and `Warp_core` are the same two materials, `Plasma` and `Armor_panels`, with other colors and another mask. `Water_core` has `Cartoon_water` in the place of `Plasma`.
 
  * Its output `material` has everything, for the `material` input of Output or for `MaterialMix`. The others are the inputs that its Output node uses. What is connected to another input of Output replaces the one of the material.
  * `MaterialMix` goes from one material to another with a mask. If only one of them uses an input, the other has its default value. `refraction` is the exception: with it the whole object is seen as glass.
  * `UVs` replaces the texture coordinates of the material, keeping their tiling. What it makes from positions does not change.
  * The global nodes of the material are the properties of the node, and each node has its own values. They are also in `material.uniforms` of the exported file, with names like `float_Lava_Inner_speed`.
+ * Only `Number`, `Color`, `ConstVec2`, `ConstVec3`, `ConstVec4` and the images can be global. For the `Scale` of a pattern, multiply its coordinate by a global `Number`, like `Size` in `Plasma`.
 
 In the generated code each material is a function, like `material_Lava`, that returns what is used of it. If it has a normal that the rest of the material reads, that is another function, `material_Lava_normal`.
 
