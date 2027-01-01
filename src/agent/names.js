@@ -23,7 +23,9 @@ export function findNode(graph, name) {
     name = String(name).trim();
     if (name === 'Output' && getOutput(graph)) return getOutput(graph);
     if (isNumber(name)) return graph.getNodeById(Number(name.replace('#', ''))) || null;
-    const nodes = graph._nodes.filter((node) => getOwnTitle(node) === name);
+    let nodes = graph._nodes.filter((node) => getOwnTitle(node) === name);
+    // an agent can also give a node the name that its type has, like "Color"
+    if (!nodes.length) nodes = graph._nodes.filter((node) => node.title?.trim() === name);
     if (nodes.length > 1) throw new ToolError(`There are ${nodes.length} nodes called "${name}". Use their numbers: ${nodes.map(({ id }) => `#${id}`).join(', ')}`);
     return nodes[0] || null;
 }
@@ -38,7 +40,7 @@ export function needNode(graph, name) {
 export function checkNewName(graph, name) {
     if (typeof name !== 'string' || !name.trim()) throw new ToolError('Each new node needs a name, like "Moss mask"');
     if (isNumber(name.trim())) throw new ToolError(`"${name}" can't be the name of a node, it is a number`);
-    if (name.trim() === 'Output' || graph._nodes.some((node) => getOwnTitle(node) === name.trim())) throw new ToolError(`There is already a node called "${name}"`);
+    if (name.trim() === 'Output' || graph._nodes.some((node) => node.title?.trim() === name.trim())) throw new ToolError(`There is already a node called "${name}"`);
 }
 
 const list = (names) => names.map((name) => `"${name}"`).join(', ') || 'none';
