@@ -39,19 +39,20 @@ export function getFeatures(graph) {
 
 export function readCatalog() {
     const names = new Set();
-    return JSON.parse(fs.readFileSync(new URL('catalog/list.json', graphs), 'utf8')).map(({ name, kind, category, tags }) => {
+    return JSON.parse(fs.readFileSync(new URL('catalog/list.json', graphs), 'utf8')).map(({ name, kind, category, tags, description }) => {
         const check = (is_right, problem) => { if (!is_right) throw new Error(`graphs/catalog/list.json: ${name}: ${problem}`); };
         check(!names.has(name), 'it is repeated');
         names.add(name);
         check(KINDS.includes(kind), `kind has to be one of ${KINDS.join(', ')}`);
         check(CATEGORIES.includes(category), `category has to be one of ${CATEGORIES.join(', ')}`);
         check(Array.isArray(tags), 'tags has to be a list');
+        check(typeof description === 'string' && description.trim(), 'it needs a description, for materials.html and README.md');
         const file = new URL(`${name.toLowerCase()}.json`, graphs);
         check(fs.existsSync(file), 'there is no graph with that name');
         const graph = JSON.parse(fs.readFileSync(file, 'utf8'));
         check((graph.kind === 'postprocess') === (kind === 'postprocess'), 'kind is not the one of the graph');
-        if (kind === 'postprocess') return { name, kind, category, tags, material: 'post-process', graphs: ['postprocess'], features: getFeatures(graph) };
+        if (kind === 'postprocess') return { name, kind, category, tags, description, material: 'post-process', graphs: ['postprocess'], features: getFeatures(graph) };
         check(graph.material, 'the graph does not say its material, save it again with the editor');
-        return { name, kind, category, tags, material: graph.material, graphs: graph.post_process && changesScene(graph.post_process) ? ['material', 'postprocess'] : ['material'], features: getFeatures(graph) };
+        return { name, kind, category, tags, description, material: graph.material, graphs: graph.post_process && changesScene(graph.post_process) ? ['material', 'postprocess'] : ['material'], features: getFeatures(graph) };
     });
 }
