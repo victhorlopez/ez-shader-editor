@@ -43,7 +43,7 @@
     { "name": "Cartoon_water", "kind": "material", "category": "Glass & liquid", "tags": ["foam", "sea", "toon", "layer", "animated", "procedural"] },
     { "name": "Black_opal", "kind": "material", "category": "Stone & ground", "tags": ["gem", "jewel", "rainbow", "polished", "procedural"] },
     { "name": "Burning_ember", "kind": "material", "category": "Effects", "tags": ["fire", "coal", "ash", "hot", "animated", "procedural"] },
-    { "name": "Ocean", "kind": "material", "category": "Glass & liquid", "tags": ["sea", "water", "waves", "storm", "foam", "animated", "procedural"] },
+    { "name": "Ocean", "kind": "material", "category": "Glass & liquid", "tags": ["sea", "water", "waves", "storm", "foam", "animated", "infinite", "horizon", "instances", "procedural"] },
     { "name": "Nebula", "kind": "material", "category": "Effects", "tags": ["space", "star", "galaxy", "gas", "smoke", "volume", "glow", "animated", "procedural"] },
     { "name": "Vignette", "kind": "postprocess", "category": "Post-process", "tags": ["film", "grain", "old", "border"] },
     { "name": "Pixelate", "kind": "postprocess", "category": "Post-process", "tags": ["retro", "blocks", "8-bit"] },

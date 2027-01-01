@@ -418,6 +418,46 @@ test('the instances are drawn and exported', async ({ editor, page, renderer }) 
     await editor.expectCompiled();
 });
 
+test('the infinite floor has no holes and goes with the camera', async ({ editor, page, renderer }) => {
+    test.skip(renderer === 'ez', 'it has no instances');
+    await editor.open('empty_graph.json');
+    await page.evaluate(() => {
+        testGraph.clear();
+        testGraph.material = 'basic';
+        const add = (type, properties) => {
+            const node = LiteGraph.createNode(type);
+            Object.assign(node.properties, properties);
+            testGraph.add(node);
+            return node;
+        };
+        const output = add('core/Output', { instances: 25 });
+        const floor = add('coordinates/InfiniteFloor');
+        add('constants/Color', { color: '#ffffff' }).connect(0, output, testGraph.shader_target.materials ? 0 : 2);
+        if (!floor.connect(1, output, 8)) throw new Error('not connected');
+        Object.assign(vik.app.preview.view, { mesh: 'floor', show_grid: false, show_skybox: false });
+        vik.app.compiler.compile(true, true);
+    });
+    await editor.expectCompiled();
+    // from above the floor is all that is seen, also where the mesh alone does not reach
+    for (const camera of [[0, 9, 0.01], [3, 4, 3], [60, 90, 60]]) {
+        const darkest = await page.evaluate((camera) => new Promise((resolve) => {
+            vik.app.preview.view.camera = camera;
+            requestAnimationFrame(() => {
+                vik.app.preview.render();
+                const source = document.getElementById('preview_canvas');
+                const copy = document.createElement('canvas');
+                copy.width = source.width;
+                copy.height = source.height;
+                const context = copy.getContext('2d');
+                context.drawImage(source, 0, 0);
+                const { data } = context.getImageData(0, 0, copy.width, copy.height);
+                resolve(data.reduce((darkest, value, i) => (i % 4 === 0 ? Math.min(darkest, value) : darkest), 255));
+            });
+        }), camera);
+        expect(darkest, String(camera)).toBeGreaterThan(240);
+    }
+});
+
 test('the small calculations compile in both shaders', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     for (const type of ['math/OneMinus', 'math/Remap', 'math/PingPong', 'math/Random', 'procedural/Lines']) {
@@ -431,7 +471,7 @@ test('the small calculations compile in both shaders', async ({ editor, page }) 
 
 test('the normals can move the vertices', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    for (const type of ['NormalLocal', 'PixelNormalWS', 'InstanceGrid']) {
+    for (const type of ['NormalLocal', 'PixelNormalWS', 'InstanceGrid', 'InfiniteFloor']) {
         await page.evaluate(connectChain, { chain: [[`coordinates/${type}`, 0]], input: 8 });
         await editor.expectCompiled();
     }

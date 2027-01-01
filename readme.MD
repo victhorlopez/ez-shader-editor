@@ -147,6 +147,7 @@ Nodes that save work
 - `Lines`: a thin line at each integer, with the same width at any distance.
 - `NormalLocal`: the normal of the mesh, that `vertex offset` does not change. In a sphere it is the direction from the center.
 - `InstanceGrid`: places the copies of the mesh in a grid.
+- `InfiniteFloor`: places the copies of a flat mesh so they reach the horizon, around the camera. With 5 `Copies` the Output needs 25 `instances`. What is drawn on it, like `Waves`, has to use its `position`. `Ocean` is an example.
 
 Moving the vertices
 -----
