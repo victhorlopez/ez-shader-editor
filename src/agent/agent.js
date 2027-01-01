@@ -9,11 +9,12 @@ const WAIT = 30000;
 function summarize({ name, title }, input) {
     if (name === 'edit_graph' && Array.isArray(input.changes)) {
         const count = (...kinds) => input.changes.filter((change) => kinds.includes(change?.do)).length;
-        const parts = [[count('add'), 'new'], [count('set', 'connect', 'disconnect', 'rename'), 'changed'], [count('remove'), 'removed']];
+        const parts = [[count('add'), 'new'], [count('set', 'connect', 'disconnect', 'rename'), 'changed'], [count('remove'), 'removed'], [count('group', 'ungroup'), 'grouped']];
         return `${title}: ${parts.filter(([number]) => number).map(([number, text]) => `${number} ${text}`).join(', ')}`;
     }
     if (name === 'set_scene') return `${title}: ${Object.keys(input).join(', ').replace(/_/g, ' ')}`;
     if (name === 'look_at_nodes' && Array.isArray(input.nodes)) return `${title}: ${input.nodes.join(', ')}`;
+    if (name === 'look_at_preview' && Object.keys(input).length) return `${title}: ${Object.entries(input).map(([name, value]) => (name === 'zoom' ? `zoom ${value}` : value)).join(', ')}`;
     const detail = input.example ?? (Array.isArray(input.types) ? input.types.join(', ') : '');
     return detail ? `${title}: ${detail}` : title;
 }
@@ -35,6 +36,8 @@ function check(schema, value, path) {
         value.forEach((item, i) => check(schema.items, item, `${path}[${i}]`));
     } else if (typeof value !== schema.type) {
         fail(`a ${schema.type}`);
+    } else if (schema.type === 'number' && !(value >= (schema.minimum ?? -Infinity) && value <= (schema.maximum ?? Infinity))) {
+        fail(`a number from ${schema.minimum} to ${schema.maximum}`);
     } else if (schema.enum && !schema.enum.includes(value)) {
         fail(`one of ${schema.enum.join(', ')}`);
     }

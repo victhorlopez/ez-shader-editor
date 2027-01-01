@@ -10,6 +10,7 @@ import { describeType, getOutputName, getTypes, isValue } from '../editor/catalo
 import { readContent } from '../editor/format.js';
 import { LiteGraph, ShaderGraph } from '../editor/libraries.js';
 import { getPalette } from '../editor/palette.js';
+import { describeGroups } from './groups.js';
 import { describePreview, describeValue } from './look.js';
 import { ToolError, getNodeName, parseOutput } from './names.js';
 import { describeGraph, getWarnings } from './read.js';
@@ -18,12 +19,25 @@ import { applyChanges, applyScene, findExample, isLinear, loadMaterials } from '
 const MESHES = ['sphere', 'box', 'plane', 'floor', 'pool', 'torus', 'lee', 'suzanne', 'grass'];
 const IMAGE_WIDTH = 512;
 
+// Where the preview is seen from: the meshes are at 0, 0.5, 0. The ones that are flat on the floor are only seen from above
+const VIEWS = { front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0], top: [0, 1, 0.001] };
+const FLAT = ['floor', 'pool'];
+
+function getPlace({ view = 'front', zoom = 1, mesh }, editor) {
+    mesh ??= editor.view.mesh;
+    const [x, y, z] = VIEWS[view];
+    const is_flat = FLAT.includes(mesh);
+    const distance = is_flat ? 2.6 : 2;
+    return { position: [x * distance, 0.5 + y * distance + (is_flat && !y ? 1.5 : 0), z * distance], zoom, mesh };
+}
+
 const GUIDE = [
     'A material is a graph of nodes that ends in the node Output. Work in this order: see the nodes here, read the ones that you need with describe_nodes, make the graph with edit_graph, and check it with look_at_preview.',
     'If something does not look right, use look_at_nodes from the first nodes to the last ones: it says which step is wrong. A mask that is all 0 or all 1 is the most common problem.',
     'Build in layers: a pattern (Noise, Voronoi or an image), a mask from it (SmoothStep with close limits), and Mix with that same mask for the color, the roughness and the metalness.',
     'Real surfaces are never the same everywhere. Give the color at least two or three tones with Gradient or Mix, change the roughness with a noise, and add relief with HeightToNormal from the same height.',
     'Use the material "standard", or "physical" for glass, water, varnish and cloth. It is changed with set_scene. Colors of real things are not pure: avoid 0 and 255.',
+    'When there are more than about ten nodes, put them in groups by what they make, like "Stone", "Moss" and "Relief", with the change "group" of edit_graph.',
     'Give each node a short name that says what it is, like "Moss mask": the person reads them, and they are in the exported code.',
     'The numbers of the nodes have three decimals.',
 ];
@@ -55,6 +69,8 @@ function getScene(editor) {
         show_skybox: view.show_skybox,
     };
 }
+
+const readGroups = (graph) => (graph._groups.length ? { groups: describeGroups(graph, getNodeName) } : {});
 
 const getExamples = async () => (await loadList('graph')).filter(Boolean);
 
@@ -111,11 +127,11 @@ export const tools = [
         input: object({ example: text('one of the examples of list_assets. Leave it out for the graph that is open') }),
         reads: true,
         async run({ example }, editor) {
-            if (example === undefined) return { nodes: describeGraph(editor.graph), scene: getScene(editor), ...getState(editor) };
+            if (example === undefined) return { nodes: describeGraph(editor.graph), ...readGroups(editor.graph), scene: getScene(editor), ...getState(editor) };
             const name = await needExample(example);
             const data = readContent(await loadGraph(name));
             const graph = ShaderGraph.createTemporary(data);
-            return { example: name, nodes: describeGraph(graph), scene: { mesh: data.mesh, material: graph.material } };
+            return { example: name, nodes: describeGraph(graph), ...readGroups(graph), scene: { mesh: data.mesh, material: graph.material } };
         },
     },
     {
@@ -129,26 +145,28 @@ export const tools = [
                 minItems: 1,
                 description: '{"do":"add","name":"Moss mask","type":"math/SmoothStep","properties":{"lower":0.5,"upper":0.55},"inputs":{"C":"Stains.result"}} adds a node. ' +
                     '{"do":"set","node":"Stains","properties":{"Scale":8},"inputs":{"coordinate":null}} changes one, and null disconnects an input. ' +
-                    '{"do":"connect","from":"Moss color.Result","to":"Output.albedo"}, {"do":"disconnect","to":"Output.alpha"}, {"do":"remove","node":"#12"} and {"do":"rename","node":"#12","name":"Rust"}.',
+                    '{"do":"connect","from":"Moss color.Result","to":"Output.albedo"}, {"do":"disconnect","to":"Output.alpha"}, {"do":"remove","node":"#12"} and {"do":"rename","node":"#12","name":"Rust"}. ' +
+                    '{"do":"group","name":"Moss","nodes":["Moss mask","Moss color"],"color":"#88a055"} puts nodes in a box with a title, or changes which ones are in it, and {"do":"ungroup","name":"Moss"} removes only the box.',
                 items: object({
-                    do: { type: 'string', enum: ['add', 'set', 'connect', 'disconnect', 'remove', 'rename'] },
-                    name: text('the name of the new node, or the new name'),
+                    do: { type: 'string', enum: ['add', 'set', 'connect', 'disconnect', 'remove', 'rename', 'group', 'ungroup'] },
+                    name: text('the name of the new node, the new name, or the one of the group'),
                     type: text('the type of the new node, like "procedural/Noise"'),
                     node: text('the node to set, remove or rename'),
                     properties: { type: 'object', description: 'values by name of the property' },
                     inputs: { type: 'object', description: 'for each input, the output that is connected to it, or null' },
                     from: text('an output'),
                     to: text('an input'),
+                    nodes: { type: 'array', items: { type: 'string' }, description: 'all the nodes of the group' },
+                    color: text('the color of the group, like "#88a055"'),
                 }, ['do']),
             },
-            arrange: { type: 'boolean', description: 'false to leave the nodes where they are. By default they are placed again when there are new ones' },
+            arrange: { type: 'boolean', description: 'false to leave the nodes where they are. By default they are placed again when there are new ones or new groups' },
         }, ['changes']),
         async run({ changes, arrange = true }, editor) {
             const materials = await loadMaterials(editor.graph, changes);
-            let added = 0;
             editor.edit(() => {
-                added = applyChanges(editor, changes, materials);
-                if (added && arrange) editor.arrange();
+                const has_to_arrange = applyChanges(editor, changes, materials);
+                if (has_to_arrange && arrange) editor.arrange();
             });
             await editor.settle();
             return { done: true, ...getState(editor) };
@@ -181,11 +199,13 @@ export const tools = [
     {
         name: 'open_graph',
         title: 'Open an example or an empty graph',
-        description: 'Replaces the graph that is open with one of the examples, or with an empty one. The person can go back with Undo. Use it for a new material, and not to change the one that is open.',
+        description: 'Replaces the graph that is open with one of the examples, or with an empty one. The person can go back with Undo, and a copy of theirs is kept in the tab Prompt. Use it for a new material, and not to change the one that is open.',
         input: object({ example: text('one of the examples of list_assets, or "empty"') }, ['example']),
         async run({ example }, editor) {
             const data = example === 'empty' ? await loadGraphFile('empty_graph.json') : await loadGraph(await needExample(example));
+            const previous = editor.getContent();
             editor.setContent(data);
+            editor.keepCopy(previous);
             await editor.settle();
             return { done: true, nodes: describeGraph(editor.graph), scene: getScene(editor), ...getState(editor) };
         },
@@ -193,12 +213,28 @@ export const tools = [
     {
         name: 'look_at_preview',
         title: 'Look at the preview',
-        description: 'How the material looks now, seen by the camera of the preview: a small map of its colors, its brightness, and the errors. The image itself is in the tab Prompt of the page and in the panel Preview, take a screenshot if you can.',
-        input: object({}),
+        description: 'How the material looks now, seen by the camera of the preview: a small map of its colors, its brightness, and the errors. The image itself is in the tab Prompt of the page and in the panel Preview, take a screenshot if you can. ' +
+            'With `view`, `zoom` or `mesh` it is seen in another way, without changing what the person sees: look at the back, and closer for the small details. ' +
+            '`contrast` is from the dark to the bright parts, `saturation` is 0 for grey, and `detail` is how much the brightness changes between close pixels: under 0.01 is smooth.',
+        input: object({
+            view: { type: 'string', enum: Object.keys(VIEWS), description: 'the side to look at. The front if only the others are given' },
+            zoom: { type: 'number', minimum: 1, maximum: 6, description: '1 is the whole mesh' },
+            mesh: { type: 'string', enum: MESHES, description: 'another mesh, only for this look' },
+        }),
         reads: true,
-        async run(_, editor) {
-            const clean = await editor.capturePreview(IMAGE_WIDTH, true);
-            return { mesh: editor.view.mesh, ...describePreview(clean), ...getState(editor), images: [{ title: 'Preview', canvas: await editor.capturePreview(IMAGE_WIDTH, false) }] };
+        async run(input, editor) {
+            const is_other = Object.keys(input).length > 0;
+            if (is_other && !editor.can_look_around) throw new ToolError('This renderer can only be seen as the person sees it: leave out view, zoom and mesh');
+            const from = is_other ? getPlace(input, editor) : undefined;
+            const clean = await editor.capturePreview(IMAGE_WIDTH, true, from);
+            const image = await editor.capturePreview(IMAGE_WIDTH, false, from);
+            return {
+                mesh: from?.mesh ?? editor.view.mesh,
+                ...(from && { view: input.view ?? 'front', zoom: from.zoom }),
+                ...describePreview(clean),
+                ...getState(editor),
+                images: [{ title: 'Preview', canvas: image }],
+            };
         },
     },
     {
@@ -236,6 +272,27 @@ export const tools = [
         reads: true,
         run(_, editor) {
             return { kind: editor.code?.label, parts: (editor.code?.parts || []).map(({ title, language, text }) => ({ title, language, code: text })) };
+        },
+    },
+    {
+        name: 'share_link',
+        title: 'Make a link of the graph',
+        description: 'A link that opens this graph in the editor, for the person to keep it or send it. The graph is inside of the link, it is not uploaded. Images and meshes that the person added are not in it, and the answer says which ones.',
+        input: object({}),
+        reads: true,
+        async run(_, editor) {
+            const { url, missing, has_mesh } = await editor.createLink();
+            return { url, ...(missing.length && { missing_images: missing }), ...(has_mesh && { missing_mesh: true }) };
+        },
+    },
+    {
+        name: 'save_graph',
+        title: 'Read the file of the graph',
+        description: 'The whole graph as the JSON of the button Download, to write it in a .json file that the button Load opens. It is long: only use it if you can write files and the person wants one. To keep it or send it share_link is shorter, and to understand the graph get_graph is better.',
+        input: object({}),
+        reads: true,
+        run(_, editor) {
+            return { file_name: 'graph.json', graph: JSON.parse(JSON.stringify(editor.getContent())) };
         },
     },
     {

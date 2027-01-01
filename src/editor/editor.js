@@ -1,6 +1,7 @@
 import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphMaterial, LGraphTexture, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
 import { loadGraph, loadGraphFile, loadList, paths } from './assets.js';
 import { Autosave } from './autosave.js';
+import { Copies } from './copies.js';
 import { FORMAT, readContent, readValues } from './format.js';
 import { History } from './history.js';
 import { known, readChoice, saveChoice } from './preferences.js';
@@ -64,6 +65,7 @@ export class Editor {
         onEdit: () => this.#autosave.schedule(),
     });
     #autosave = new Autosave(() => this.getContent());
+    #copies = new Copies();
     #open_request = 0;
 
     #listeners = new Set();
@@ -468,6 +470,21 @@ export class Editor {
         return this.#tryOpen('The last graph', () => content);
     }
 
+    // The graphs that an agent replaced, the last one first
+    get copies() {
+        return this.#copies.list;
+    }
+
+    keepCopy(content) {
+        this.#copies.add(content);
+        this.#notify();
+    }
+
+    restoreCopy(id) {
+        const copy = this.copies.find((copy) => copy.id === id);
+        return !!copy && this.#tryOpen('The graph', () => structuredClone(copy.content));
+    }
+
     forgetSaved(keep) {
         this.saved_content = null;
         if (!keep) this.#autosave.forget();
@@ -707,10 +724,18 @@ export class Editor {
         if (await this.textures.wait(names)) await this.#renderer.material_result;
     }
 
+    // If the preview can be captured from another place
+    get can_look_around() {
+        return !!this.#renderer?.lookFrom;
+    }
+
     // A copy of the preview, without the grid and the skybox if `is_clean`. A canvas can only be read just after it is drawn.
-    async capturePreview(width, is_clean) {
+    // `from` is {position, zoom, mesh}, to see it in another way than the person, who does not notice it
+    async capturePreview(width, is_clean, from) {
         await this.settle();
-        this.#renderer.render(is_clean ? { ...this.view, show_grid: false, show_skybox: false } : this.view);
+        const view = { ...this.view, ...(is_clean && { show_grid: false, show_skybox: false }), ...(from && { mesh: from.mesh }) };
+        if (from) this.#renderer.lookFrom(from.position, from.zoom, () => this.#renderer.render(view));
+        else this.#renderer.render(view);
         const source = this.#renderer.canvas;
         const copy = document.createElement('canvas');
         copy.width = Math.min(width, source.width);

@@ -25,6 +25,25 @@ function getGrid(image, columns, rows, isSeen, getCell) {
     return cells.map((row) => row.map((colors) => (colors.length ? getCell(colors) : null)));
 }
 
+const getBrightness = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+const getSaturation = (color) => (Math.max(...color) ? 1 - Math.min(...color) / Math.max(...color) : 0);
+
+// How much the brightness changes from one pixel to the next ones, without the edge of the mesh
+function getDetail({ width, height, data }, isSeen) {
+    const read = (x, y) => { const at = (y * width + x) * 4; return [data[at], data[at + 1], data[at + 2]]; };
+    let sum = 0, count = 0;
+    for (let y = 0; y < height - 1; ++y) {
+        for (let x = 0; x < width - 1; ++x) {
+            const colors = [read(x, y), read(x + 1, y), read(x, y + 1)];
+            if (!colors.every(isSeen)) continue;
+            const [here, right, down] = colors.map(getBrightness);
+            sum += Math.abs(right - here) + Math.abs(down - here);
+            count += 2;
+        }
+    }
+    return count ? sum / count : 0;
+}
+
 const getMeanColor = (colors) => toHex([0, 1, 2].map((channel) => mean(colors.map((color) => color[channel]))));
 
 // The preview on a plain background
@@ -35,13 +54,16 @@ export function describePreview(canvas) {
     const colors = [];
     readPixels(image, (color) => { if (isSeen(color)) colors.push(color); });
     if (!colors.length) return { visible: false, note: 'Nothing is seen: the material can be transparent, clipped, or exactly of the color of the background' };
-    const brightness = colors.map(([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255).sort((a, b) => a - b);
+    const brightness = colors.map(getBrightness).sort((a, b) => a - b);
     const at = (part) => round(brightness[Math.min(brightness.length - 1, Math.floor(part * brightness.length))]);
     return {
         visible: true,
         covers: round(colors.length / (image.width * image.height)),
         average_color: getMeanColor(colors),
         brightness: { dark_parts: at(0.05), middle: at(0.5), bright_parts: at(0.95) },
+        contrast: round(at(0.95) - at(0.05)),
+        saturation: round(mean(colors.map(getSaturation))),
+        detail: round(getDetail(image, isSeen)),
         white_part: round(brightness.filter((value) => value > 0.98).length / brightness.length),
         colors: getGrid(image, 10, 8, isSeen, getMeanColor).map((row) => row.map((color) => color || '.').join(' ')),
     };

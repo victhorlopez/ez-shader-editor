@@ -236,10 +236,33 @@ export class ThreePreview {
 
     // Only when it has to be another one, the person can move it after that
     setCamera(position) {
+        if (this.is_looking_around) return;
         if (this.camera_start === String(position)) return;
         this.camera_start = String(position);
         this.camera.position.fromArray(position);
         this.controls.update();
+    }
+
+    // Calls `draw` with the camera in another place, looking at the mesh. The one of the person is the same after it
+    lookFrom(position, zoom, draw) {
+        const { camera } = this;
+        const before = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), zoom: camera.zoom };
+        const move = ({ position, quaternion, zoom }) => {
+            camera.position.copy(position);
+            if (quaternion) camera.quaternion.copy(quaternion);
+            else camera.lookAt(this.main.position);
+            camera.zoom = zoom;
+            camera.updateProjectionMatrix();
+            camera.updateMatrixWorld();
+        };
+        this.is_looking_around = true;
+        try {
+            move({ position: new THREE.Vector3(...position), zoom });
+            draw();
+        } finally {
+            move(before);
+            this.is_looking_around = false;
+        }
     }
 
     // seconds since the last frame
