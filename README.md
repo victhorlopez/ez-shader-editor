@@ -67,7 +67,7 @@ Glass, water and seas, with refraction, foam and waves.
 - [Cartoon water](https://victhorlopez.github.io/editor/?graph=cartoon_water.json): Flat blue water with white lines of foam, in the style of a cartoon.
 - [Ocean](https://victhorlopez.github.io/editor/?graph=ocean.json): A dark sea with waves and foam that reaches the horizon.
 - [Galaxy marble](https://victhorlopez.github.io/editor/?graph=galaxy_marble.json): A glass marble with a nebula and stars inside, that have real depth when the camera moves.
-- [Deep ice](https://victhorlopez.github.io/editor/?graph=deep_ice.json): Blue ice with cracks and bubbles at different depths under its surface.
+- [Deep ice](https://victhorlopez.github.io/editor/?graph=deep_ice.json): A clear block of blue ice with a milky middle and white cracks inside, drawn as a real volume.
 - [Diamond](https://victhorlopez.github.io/editor/?graph=diamond.json): A cut diamond that follows the light while it bounces inside, and separates its colors.
 
 ### Stone & ground

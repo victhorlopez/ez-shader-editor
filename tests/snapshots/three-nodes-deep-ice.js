@@ -1,3 +1,59 @@
+// The noise of 16 cells in each direction, that repeats: reading it is much faster than calculating it in each step
+const createVolumePattern = () => {
+    const cells = 16, size = 64;
+    const part = (x) => x - Math.floor(x);
+    const gradients = new Float32Array(cells ** 3 * 3);
+    for (let i = 0; i < cells ** 3; i++) {
+        const [x, y, z] = [part((i % cells) * 0.1031), part((Math.floor(i / cells) % cells) * 0.1030), part(Math.floor(i / cells ** 2) * 0.0973)];
+        const sum = x * (y + 33.33) + y * (x + 33.33) + z * (z + 33.33);
+        const [a, b, c] = [x + sum, y + sum, z + sum];
+        gradients.set([part((a + b) * c) * 2 - 1, part((a + a) * b) * 2 - 1, part((b + a) * a) * 2 - 1], i * 3);
+    }
+    const soft = (x) => x * x * x * (x * (x * 6 - 15) + 10);
+    const data = new Uint16Array(size ** 3);
+    for (let i = 0; i < data.length; i++) {
+        const point = [i % size, Math.floor(i / size) % size, Math.floor(i / size ** 2)].map((value) => (value + 0.5) * cells / size);
+        const cell = point.map(Math.floor);
+        const [x, y, z] = point.map(part);
+        let value = 0;
+        for (let corner = 0; corner < 8; corner++) {
+            const [cx, cy, cz] = [corner & 1, (corner >> 1) & 1, corner >> 2];
+            const at = ((cell[0] + cx) % cells + ((cell[1] + cy) % cells) * cells + ((cell[2] + cz) % cells) * cells ** 2) * 3;
+            value += (gradients[at] * (x - cx) + gradients[at + 1] * (y - cy) + gradients[at + 2] * (z - cz))
+                * (cx ? soft(x) : 1 - soft(x)) * (cy ? soft(y) : 1 - soft(y)) * (cz ? soft(z) : 1 - soft(z));
+        }
+        data[i] = THREE.DataUtils.toHalfFloat(value);
+    }
+    const pattern = new THREE.Data3DTexture(data, size, size, size);
+    pattern.format = THREE.RedFormat;
+    pattern.type = THREE.HalfFloatType;
+    pattern.minFilter = pattern.magFilter = THREE.LinearFilter;
+    pattern.wrapS = pattern.wrapT = pattern.wrapR = THREE.RepeatWrapping;
+    pattern.needsUpdate = true;
+    return pattern;
+};
+const volume_pattern = createVolumePattern();
+const volumeNoise = (p) => texture3D(volume_pattern, p.div(16.0)).level(0).r;
+const fractalVolumeNoise = (p, octaves) => {
+    let sum = float(0.0), total = 0, amplitude = 1;
+    for (let i = 0; i < octaves; i++) {
+        sum = sum.add(volumeNoise(p).mul(amplitude));
+        total += amplitude;
+        amplitude *= 0.5;
+        p = p.mul(2.0).add(17.3);
+    }
+    return clamp(sum.mul(0.9 / total).add(0.5), 0.0, 1.0);
+};
+const ridgedVolumeNoise = (p, octaves) => {
+    let sum = float(0.0), total = 0, amplitude = 1;
+    for (let i = 0; i < octaves; i++) {
+        sum = sum.add(pow(sub(1.0, min(abs(volumeNoise(p)).mul(2.5), 1.0)), 2.0).mul(amplitude));
+        total += amplitude;
+        amplitude *= 0.5;
+        p = p.mul(2.0).add(17.3);
+    }
+    return sum.div(total);
+};
 const noiseGradient = Fn(([position]) => {
     const p = fract(position.mul(vec3(0.1031, 0.1030, 0.0973))).toVar();
     p.addAssign(dot(p, p.yxz.add(33.33)));
@@ -21,138 +77,120 @@ const fractalNoise = (p, octaves) => {
     }
     return clamp(sum.mul(0.9 / total).add(0.5), 0.0, 1.0);
 };
-const ridgedNoise = (p, octaves) => {
-    let sum = float(0.0), total = 0, amplitude = 1;
-    for (let i = 0; i < octaves; i++) {
-        sum = sum.add(pow(sub(1.0, min(abs(gradientNoise(p)).mul(2.5), 1.0)), 2.0).mul(amplitude));
-        total += amplitude;
-        amplitude *= 0.5;
-        p = p.mul(2.0).add(17.3);
-    }
-    return sum.div(total);
+// the same for the cube. A direction can't be 0, it divides
+const leaveBox = (start, ray) => {
+    const safe = select(abs(ray).lessThan(0.00001), vec3(0.00001), ray).toVar();
+    const sides = max(start.negate().sub(0.5).div(safe), start.negate().add(0.5).div(safe)).toVar();
+    return max(min(min(sides.x, sides.y), sides.z), 0.0);
 };
-const voronoi3Hash = Fn(([cell]) => {
-    const p = fract(cell.mul(vec3(0.1031, 0.1030, 0.0973))).toVar();
-    p.addAssign(dot(p, p.yxz.add(33.33)));
-    return fract(p.xxy.add(p.yxx).mul(p.zyx));
-}, { cell: 'vec3', return: 'vec3' });
-// x: distance to the nearest point, y: more or less the distance to the edge of the cell, z: random number of the cell
-const voronoi3 = Fn(([p, time, jitter]) => {
-    const cell = floor(p).toVar();
-    const f = fract(p).toVar();
-    const nearest = float(8.0).toVar();
-    const second = float(8.0).toVar();
-    const nearest_cell = vec3(0.0).toVar();
-    const range = { start: -1, end: 1, condition: '<=' };
-    Loop(range, range, range, ({ i, j, k }) => {
-        const g = vec3(float(k), float(j), float(i)).toVar();
-        const hash = voronoi3Hash(cell.add(g)).toVar();
-        const d = length(g.add(0.5).add(sin(hash.mul(6.2831853).add(time)).mul(jitter).mul(0.5)).sub(f)).toVar();
-        If(d.lessThan(nearest), () => {
-            second.assign(nearest);
-            nearest.assign(d);
-            nearest_cell.assign(g);
-        }).Else(() => {
-            second.assign(min(second, d));
+// Goes through the mesh from the camera, and adds the color of what it finds in each step. Each pixel starts in a different part of the
+// first step: without it the steps are seen as bands. With shadow_steps it also looks at how much there is between each step and the light.
+// xyz: color, w: how much of it is seen
+const marchVolume = (inside, leave, start, steps, strength, shadow_steps, direction, bright, dark, refraction = 1) => Fn(() => {
+    const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz;
+    const ray = normalize(start.sub(eye)).toVar();
+    if (refraction > 1) ray.assign(refract(ray, normalize(normalLocal), 1 / refraction)); // like inside of glass
+    const stride = leave(start, ray).div(steps).toVar();
+    const grain = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189)).toVar();
+    const light_step = normalize(modelWorldMatrixInverse.mul(vec4(direction, 0.0)).xyz).mul(0.3 / Math.max(shadow_steps, 1)).toVar();
+    const behind = float(1.0).toVar(); // how much is still seen of what is behind
+    const sum = vec3(0.0).toVar();
+    Loop({ start: int(0), end: int(steps), type: 'int', condition: '<' }, ({ i }) => {
+        const place = start.add(ray.mul(stride).mul(float(i).add(grain))).toVar();
+        const found = inside(place);
+        const amount = max(found.density, 0.0).mul(strength).toVar();
+        If(amount.greaterThan(0.001), () => {
+            const seen = behind.mul(exp(amount.mul(stride).negate()).oneMinus()).toVar();
+            const tint = vec3(found.color).toVar();
+            if (shadow_steps > 0) {
+                const shadow = float(0.0).toVar();
+                Loop({ start: int(0), end: int(shadow_steps), type: 'int', condition: '<', name: 'j' }, ({ j }) => {
+                    shadow.addAssign(max(inside(place.add(light_step.mul(float(j).add(0.5)))).density, 0.0));
+                });
+                const depth = shadow.mul(strength).mul(0.3 / shadow_steps).toVar();
+                // some of the light arrives after bouncing, so the thick parts are not black
+                tint.mulAssign(mix(dark, bright, mix(exp(depth.negate()), exp(depth.mul(-0.2)), 0.4)));
+            }
+            sum.addAssign(tint.mul(seen));
+            behind.subAssign(seen);
         });
+        If(behind.lessThan(0.01), () => { Break(); }); // nothing else is seen
     });
-    // not inside of the loop: with Direct3D, that WebGL uses in Windows, the sum is 0 there
-    const number = fract(dot(voronoi3Hash(cell.add(nearest_cell)), vec3(1.0)));
-    return vec3(nearest, second.sub(nearest).mul(0.5), number);
-}, { p: 'vec3', time: 'float', jitter: 'float', return: 'vec3' });
+    return vec4(sum.div(max(behind.oneMinus(), 0.0001)), behind.oneMinus());
+})();
 const material = new THREE.MeshPhysicalNodeMaterial();
 const v_pos = positionWorld;
 const v_local_pos = positionLocal;
-const v_local_normal = normalLocal;
-const local_eye = mul(modelWorldMatrixInverse, vec4(cameraPosition, 1.0)).xyz;
 let normal = negateOnBackSide(normalWorldGeometry);
+const density_Inside = (v_local_pos) => {
+    const vec4_Blue = vec4(0.01165, 0.23791, 0.50861, 1.00000).toVar();
+    const vec4_White = vec4(0.88788, 0.96399, 1.00000, 1.00000).toVar();
+    const noise_Wander = fractalVolumeNoise(add(mul(v_local_pos, 2.000), vec3(0.0, 0.0, 0.0)), 2.0);
+    const noise_Broken = fractalVolumeNoise(add(mul(v_local_pos, 6.000), vec3(0.0, 0.0, 0.0)), 3.0);
+    const length_Radius = length(v_local_pos);
+    const float_Wander_size_inB = float(0.250).toVar();
+    const float_Where_in1 = float(0.620).toVar();
+    const float_Where_in0 = float(0.450).toVar();
+    const mul_Wander_size = mul(noise_Wander, float_Wander_size_inB);
+    const smoothstep_Where = smoothstep(float_Where_in0, float_Where_in1, noise_Broken);
+    const add_Bent = add(v_local_pos, mul_Wander_size);
+    const add_Ragged = add(length_Radius, mul_Wander_size);
+    const float_Outside_in1 = float(0.500).toVar();
+    const float_Outside_in0 = float(0.150).toVar();
+    const noise_Sheets = ridgedVolumeNoise(add(mul(add_Bent, 1.700), vec3(0.0, 0.0, 0.0)), 1.0);
+    const float_Thin_sheets_in1 = float(0.990).toVar();
+    const smoothstep_Outside = smoothstep(float_Outside_in0, float_Outside_in1, add_Ragged);
+    const float_Thin_sheets_in0 = float(0.900).toVar();
+    const smoothstep_Thin_sheets = smoothstep(float_Thin_sheets_in0, float_Thin_sheets_in1, noise_Sheets);
+    const oneminus_Middle = sub(1.0, smoothstep_Outside);
+    const mul_Cracks = mul(smoothstep_Thin_sheets, smoothstep_Where);
+    const float_Milk_shape_in0 = float(0.200).toVar();
+    const mul_Milk = mul(oneminus_Middle, noise_Broken);
+    const float_Milk_shape_in1 = float(0.600).toVar();
+    const smoothstep_Milk_shape = smoothstep(float_Milk_shape_in0, float_Milk_shape_in1, mul_Milk);
+    const float_Milk_amount_inB = float(0.100).toVar();
+    const float_Body_inB = float(0.035).toVar();
+    const mul_Milk_amount = mul(smoothstep_Milk_shape, float_Milk_amount_inB);
+    const add_Body = add(mul_Milk_amount, float_Body_inB);
+    const float_Whiteness_in1 = float(0.300).toVar();
+    const float_Whiteness_in0 = float(0.030).toVar();
+    const add_White_ice = add(mul_Cracks, add_Body);
+    const smoothstep_Whiteness = smoothstep(float_Whiteness_in0, float_Whiteness_in1, add_White_ice);
+    const mix_Ice_color = mix(vec4_Blue, vec4_White, smoothstep_Whiteness);
+    return { density: add_White_ice, color: mix_Ice_color.xyz };
+};
 const v_local_pos_ny = add(v_local_pos, dFdy(v_local_pos));
 const v_local_pos_nx_ny = add(v_local_pos_ny, dFdx(v_local_pos_ny));
 const v_local_pos_nx = add(v_local_pos, dFdx(v_local_pos));
-const noise_Uneven = fractalNoise(add(mul(v_local_pos, 9.000), vec3(0.0, 0.0, 0.0)), 2.0);
-const noise_Uneven_ny = fractalNoise(add(mul(v_local_pos_ny, 9.000), vec3(0.0, 0.0, 0.0)), 2.0);
-const noise_Uneven_nx = fractalNoise(add(mul(v_local_pos_nx, 9.000), vec3(0.0, 0.0, 0.0)), 2.0);
-const noise_Uneven_nx_ny = fractalNoise(add(mul(v_local_pos_nx_ny, 9.000), vec3(0.0, 0.0, 0.0)), 2.0);
+const noise_Bumps = fractalNoise(add(mul(v_local_pos, 5.000), vec3(0.0, 0.0, 0.0)), 3.0);
+const noise_Bumps_nx = fractalNoise(add(mul(v_local_pos_nx, 5.000), vec3(0.0, 0.0, 0.0)), 3.0);
+const noise_Bumps_ny = fractalNoise(add(mul(v_local_pos_ny, 5.000), vec3(0.0, 0.0, 0.0)), 3.0);
+const noise_Bumps_nx_ny = fractalNoise(add(mul(v_local_pos_nx_ny, 5.000), vec3(0.0, 0.0, 0.0)), 3.0);
 const bump_Relief_x = cross(dFdy(v_pos), normal);
 const bump_Relief_y = cross(normal, dFdx(v_pos));
 const bump_Relief_det = dot(dFdx(v_pos), bump_Relief_x);
-const bump_Relief_slope = mul(sign(bump_Relief_det), add(mul(sub(noise_Uneven_nx, noise_Uneven), bump_Relief_x), mul(sub(noise_Uneven_ny, noise_Uneven), bump_Relief_y)));
+const bump_Relief_slope = mul(sign(bump_Relief_det), add(mul(sub(noise_Bumps_nx, noise_Bumps), bump_Relief_x), mul(sub(noise_Bumps_ny, noise_Bumps), bump_Relief_y)));
 const bump_Relief = normalize(sub(mul(abs(bump_Relief_det), normal), mul(bump_Relief_slope, 0.0300)));
 normal = normalize(bump_Relief.xyz);
-const inside_Near_1 = local_eye;
-const inside_Near_2 = sub(v_local_pos, inside_Near_1);
-const inside_Near_3 = normalize(inside_Near_2);
-const inside_Near_4 = normalize(v_local_normal);
-const inside_Near_5 = refract(inside_Near_3, inside_Near_4, 0.76336);
-const inside_Near_6 = dot(inside_Near_5, inside_Near_4);
-const inside_Near_7 = sub(0.0, inside_Near_6);
-const inside_Near_8 = max(inside_Near_7, 0.1);
-const inside_Near_9 = div(0.03000, inside_Near_8);
-const inside_Near_10 = mul(inside_Near_5, inside_Near_9);
-const inside_Near = add(v_local_pos, inside_Near_10);
-const inside_Middle_1 = local_eye;
-const inside_Middle_2 = sub(v_local_pos, inside_Middle_1);
-const inside_Middle_3 = normalize(inside_Middle_2);
-const inside_Middle_4 = normalize(v_local_normal);
-const inside_Middle_5 = refract(inside_Middle_3, inside_Middle_4, 0.76336);
-const inside_Middle_6 = dot(inside_Middle_5, inside_Middle_4);
-const inside_Middle_7 = sub(0.0, inside_Middle_6);
-const inside_Middle_8 = max(inside_Middle_7, 0.1);
-const inside_Middle_9 = div(0.07000, inside_Middle_8);
-const inside_Middle_10 = mul(inside_Middle_5, inside_Middle_9);
-const inside_Middle = add(v_local_pos, inside_Middle_10);
-const inside_Deep_1 = local_eye;
-const inside_Deep_2 = sub(v_local_pos, inside_Deep_1);
-const inside_Deep_3 = normalize(inside_Deep_2);
-const inside_Deep_4 = normalize(v_local_normal);
-const inside_Deep_5 = refract(inside_Deep_3, inside_Deep_4, 0.76336);
-const inside_Deep_6 = dot(inside_Deep_5, inside_Deep_4);
-const inside_Deep_7 = sub(0.0, inside_Deep_6);
-const inside_Deep_8 = max(inside_Deep_7, 0.1);
-const inside_Deep_9 = div(0.14000, inside_Deep_8);
-const inside_Deep_10 = mul(inside_Deep_5, inside_Deep_9);
-const inside_Deep = add(v_local_pos, inside_Deep_10);
-const vec4_White = vec4(0.85430, 0.95510, 1.00000, 1.00000).toVar();
-const float_Polish = float(1.000).toVar();
-const noise_Near_noise = ridgedNoise(add(mul(inside_Near, 4.000), vec3(0.0, 0.0, 0.0)), 4.0);
-const voronoi_Bubble_cells = voronoi3(mul(inside_Middle, 20.000), 0.0, 1.000);
-const noise_Deep_noise = ridgedNoise(add(mul(inside_Deep, 6.000), vec3(0.0, 0.0, 0.0)), 4.0);
-const noise_Clouds = fractalNoise(add(mul(inside_Deep, 3.000), vec3(0.0, 0.0, 0.0)), 3.0);
-const float_Near_cracks_in1 = float(0.950).toVar();
-const float_Near_cracks_in0 = float(0.700).toVar();
-const smoothstep_Near_cracks = smoothstep(float_Near_cracks_in0, float_Near_cracks_in1, noise_Near_noise);
-const float_Bubble_size_in0 = float(0.080).toVar();
-const float_Bubble_size_in1 = float(0.160).toVar();
-const smoothstep_Bubble_size = smoothstep(float_Bubble_size_in0, float_Bubble_size_in1, voronoi_Bubble_cells.x);
-const float_Deep_mask_in1 = float(0.900).toVar();
-const float_Deep_mask_in0 = float(0.600).toVar();
-const smoothstep_Deep_mask = smoothstep(float_Deep_mask_in0, float_Deep_mask_in1, noise_Deep_noise);
-const float_Frost_in1 = float(0.900).toVar();
-const gradient_Ice_color_1 = sub(noise_Clouds, 0.32000);
-const gradient_Ice_color_2 = div(gradient_Ice_color_1, 0.18000);
-const gradient_Ice_color_3 = clamp(gradient_Ice_color_2, 0.0, 1.0);
-const gradient_Ice_color_4 = mix(vec4(0.00093, 0.01034, 0.02721, 1.00000), vec4(0.00657, 0.14436, 0.30472, 1.00000), gradient_Ice_color_3);
-const gradient_Ice_color_5 = sub(noise_Clouds, 0.50000);
-const gradient_Ice_color_6 = div(gradient_Ice_color_5, 0.22000);
-const gradient_Ice_color_7 = clamp(gradient_Ice_color_6, 0.0, 1.0);
-const gradient_Ice_color = mix(gradient_Ice_color_4, vec4(0.27491, 0.68658, 0.85430, 1.00000), gradient_Ice_color_7);
-const float_Frost_in0 = float(0.500).toVar();
-const smoothstep_Frost = smoothstep(float_Frost_in0, float_Frost_in1, v_local_normal.y);
-const oneminus_Bubble = sub(1.0, smoothstep_Bubble_size);
-const float_Deep_cracks_inB = float(0.500).toVar();
-const float_Inner_light_inB = float(0.150).toVar();
-const mul_Deep_cracks = mul(smoothstep_Deep_mask, float_Deep_cracks_inB);
-const mul_Inner_light = mul(gradient_Ice_color, float_Inner_light_inB);
-const remap_Roughness_1 = sub(smoothstep_Frost, 0.00000);
-const remap_Roughness_2 = mul(remap_Roughness_1, 0.44000);
-const remap_Roughness = add(remap_Roughness_2, 0.06000);
-const float_Bubbles_inB = float(0.600).toVar();
-const mul_Bubbles = mul(oneminus_Bubble, float_Bubbles_inB);
-const max_Cracks = max(smoothstep_Near_cracks, mul_Deep_cracks);
-const max_White_parts = max(max_Cracks, mul_Bubbles);
-const mix_Surface = mix(gradient_Ice_color, vec4_White, max_White_parts);
-material.colorNode = mix_Surface.xyz;
-material.emissiveNode = mul_Inner_light.xyz;
-material.roughnessNode = remap_Roughness;
-material.clearcoatNode = float_Polish;
+const float_Wet_skin = float(1.000).toVar();
+const float_Wet_shine = float(0.040).toVar();
+const vec4_Tint = vec4(0.46236, 0.75999, 0.91356, 1.00000).toVar();
+const float_Index = float(1.310).toVar();
+const float_Thick = float(0.600).toVar();
+const remap_Wet_1 = sub(noise_Bumps, 0.40000);
+const remap_Wet_2 = mul(remap_Wet_1, 0.63333);
+const remap_Wet = add(remap_Wet_2, 0.03000);
+const volume_Inside = marchVolume(density_Inside, leaveBox, v_local_pos, 128.0, 22.00000, 3.0, vec3(-0.50000, 0.75000, 0.40000), vec4(1.00000, 1.00000, 1.00000, 1.00000).xyz, vec4(0.06838, 0.33273, 0.57706, 1.00000).xyz, 1.31000);
+const oneminus_Clear = sub(1.0, volume_Inside.w);
+const mul_Seen_ice = mul(volume_Inside.xyz, volume_Inside.w);
+const float_Ice_light_inB = float(0.800).toVar();
+const mul_Ice_light = mul(mul_Seen_ice, float_Ice_light_inB);
+material.colorNode = vec4_Tint.xyz;
+material.emissiveNode = mul_Ice_light.xyz;
+material.roughnessNode = remap_Wet;
+material.iorNode = float_Index;
+material.clearcoatNode = float_Wet_skin;
+material.clearcoatRoughnessNode = float_Wet_shine;
+material.transmissionNode = oneminus_Clear;
+material.thicknessNode = float_Thick;
 material.normalNode = transformDirection(normal, cameraViewMatrix); // three.js wants it in view space
