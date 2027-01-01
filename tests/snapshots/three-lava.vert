@@ -13,8 +13,8 @@ uniform mat4 projectionMatrix;
 uniform vec3 u_light_dir;
 uniform vec4 u_light_color;
 uniform float u_alpha_threshold;
-uniform float float_134;
-uniform float float_135;
+uniform float float_Inner_speed;
+uniform float float_Outer_speed;
 void main() {
       v_coord = uv;
       v_normal = (modelMatrix * vec4(normal, 0.0)).xyz;

@@ -15,16 +15,16 @@ void main() {
       vec3 view_dir = normalize(v_pos - u_eye);
       vec3 light_dir = normalize(u_light_dir);
       vec3 half_dir = normalize(view_dir + light_dir);
-      float float_13 = 0.300;
-      float float_9 = 73.000;
-      vec4 color_10 = texture2D(u_leaf_texture, v_coord);
-       if (color_10.a < u_alpha_threshold)
+      float float_Specular = 0.300;
+      float float_Gloss = 73.000;
+      vec4 color_Leaf = texture2D(u_leaf_texture, v_coord);
+       if (color_Leaf.a < u_alpha_threshold)
       {
            discard;
       }
-      float specular_intensity = float_13;
-      float gloss = float_9;
-      vec3 diffuse_color = color_10.xyz;
+      float specular_intensity = float_Specular;
+      float gloss = float_Gloss;
+      vec3 diffuse_color = color_Leaf.xyz;
       float lambertian = max(dot(light_dir,normal), 0.0);
       vec3 diffuse_light = lambertian * vec3(1.0);
       float ambient_intensity = 0.2;

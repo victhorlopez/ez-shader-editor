@@ -18,106 +18,67 @@ void main() {
       vec3 view_dir = normalize(v_pos - u_eye);
       vec3 light_dir = normalize(u_light_dir);
       vec3 half_dir = normalize(view_dir + light_dir);
-      vec2 vec2_7 = vec2(1.500,-1.500);
-      vec2 vec2_11 = vec2(-0.500,2.000);
-      float float_63 = 1.000;
-      float float_68 = 1.000;
       float float_123 = 1.000;
-      float float_52 = 1.000;
-      vec3 vec3_88 = vec3(0.000,0.000,0.000);
-      float float_90 = -1.400;
-      float float_49 = 0.000;
+      vec3 vec3_Fog_color = vec3(0.000,0.000,0.000);
+      float float_Fog_amount = -1.400;
+      float float_Specular = 0.000;
       vec2 uvs_132 = v_coord * vec2(3.000,1.000);
-      float float_B45 = 0.010;
-      float mul_45 = u_time * float_B45;
-      vec2 mul_48 = vec2_7 * u_time;
+      float float_Inner_speed_inB = 0.010;
+      vec2 vec2_Distortion_size = vec2(-0.200,0.200);
+      float float_Outer_speed_inB = 0.020;
+      float mul_Inner_speed = u_time * float_Inner_speed_inB;
+      float mul_Outer_speed = u_time * float_Outer_speed_inB;
       float mul_128 = depth * depth;
-      vec4 color_6 = texture2D(u_cloud_texture, uvs_132);
-      vec2 add_104 = mul_45 + vec2_11;
-      float float_B10 = 0.020;
-      vec2 mul_10 = mul_48 * float_B10;
-      float float_B130 = 0.200;
-      float mul_129 = mul_128 * float_90;
+      vec4 color_Distortion_clouds = texture2D(u_cloud_texture, uvs_132);
+      vec2 panner_Slow_flow = uvs_132;
+      panner_Slow_flow.x += 1.000 * mul_Inner_speed;
+      panner_Slow_flow.y += 1.000 * mul_Inner_speed;
+      vec2 panner_Fast_flow = uvs_132;
+      panner_Fast_flow.x += 1.500 * mul_Outer_speed;
+      panner_Fast_flow.y += -1.500 * mul_Outer_speed;
       float float_B131 = 2.000;
-      vec4 mul_130 = color_6 * float_B130;
-      vec4 mul_131 = color_6 * float_B131;
-      vec2 add_99 = add_104 + uvs_132;
-      vec2 add_101 = uvs_132 + mul_10;
+      float mul_129 = mul_128 * float_Fog_amount;
+      vec4 mul_131 = color_Distortion_clouds * float_B131;
+      vec2 vec2_136 = vec2(color_Distortion_clouds.g,color_Distortion_clouds.r);
       float float_B127 = 0.203;
       float mul_127 = mul_129 * float_B127;
       vec2 vec2_112 = mul_131.xy;
-      float float_B31 = -1.000;
+      vec2 mul_138 = vec2_136 * vec2_Distortion_size;
       float exp2_93 = exp2(mul_127);
-      float mul_31 = mul_130.y * float_B31;
-      vec2 add_102 = add_101 + vec2_112;
-      float sub_120 = float_123 - exp2_93;
+      vec2 add_102 = panner_Fast_flow + vec2_112;
+      vec2 add_32 = panner_Slow_flow + mul_138;
       float float_B34 = 2.000;
-      vec2 vec2_110 = vec2(mul_31,mul_130.x);
+      float sub_120 = float_123 - exp2_93;
       vec2 mul_34 = add_102 * float_B34;
-      float float_802 = 1.000;
-      float float_801 = 0.000;
-      float clamp_80 = clamp(sub_120,float_801,float_802);
-      vec2 add_32 = add_99 + vec2_110;
-      vec4 color_33 = texture2D(u_cloud_texture, mul_34);
       float float_B36 = 2.000;
-      float float_B39 = 2.000;
+      float float_Fog_in2 = 1.000;
+      float float_Fog_in1 = 0.000;
       vec2 mul_36 = add_32 * float_B36;
-      float mul_39 = color_33.a * float_B39;
-      vec4 color_35 = texture2D(u_lava_texture, mul_36);
-      vec4 mul_40 = color_35 * color_35;
-      vec4 mul_43 = mul_39 * color_35;
+      float clamp_Fog = clamp(sub_120,float_Fog_in1,float_Fog_in2);
+      vec4 color_Heat_clouds = texture2D(u_cloud_texture, mul_34);
+      float float_Heat_inB = 2.000;
+      vec4 color_Lava = texture2D(u_lava_texture, mul_36);
+      float mul_Heat = color_Heat_clouds.a * float_Heat_inB;
+      vec4 mul_40 = color_Lava * color_Lava;
+      vec4 mul_43 = mul_Heat * color_Lava;
       float float_B41 = -0.100;
       vec4 add_41 = mul_40 + float_B41;
-      vec4 add_42 = mul_43 + add_41;
-      vec3 if_113;
-      if(add_42.x > float_52)
-      {
-         float float_B53 = -2.000;
-         float float_551 = 0.000;
-         float add_53 = add_42.x + float_B53;
-         float float_552 = 100.000;
-         float clamp_55 = clamp(add_53,float_551,float_552);
-         float add_56 = add_42.y + clamp_55;
-         float add_57 = add_42.z + clamp_55;
-         vec3 vec3_114 = vec3(add_42.x,add_56,add_57);
-         if_113 = vec3_114;
-      } else if (add_42.x < float_52){
-         vec3 vec3_115 = add_42.xyz;
-         if_113 = vec3_115;
-      } else {
-         vec3 vec3_115 = add_42.xyz;
-         if_113 = vec3_115;
-      }
-      vec3 if_116;
-      if(if_113.y > float_63)
-      {
-         float float_B62 = -1.000;
-         float add_62 = if_113.y + float_B62;
-         float add_64 = if_113.x + add_62;
-         float add_65 = add_62 + if_113.z;
-         vec3 vec3_117 = vec3(add_64,if_113.y,add_65);
-         if_116 = vec3_117;
-      } else if (if_113.y < float_63){
-         if_116 = if_113;
-      } else {
-         if_116 = if_113;
-      }
-      vec3 if_119;
-      if(if_116.z > float_68)
-      {
-         float float_B69 = -1.000;
-         float add_69 = if_116.z + float_B69;
-         float add_71 = if_116.x + add_69;
-         float add_72 = if_116.y + add_69;
-         vec3 vec3_118 = vec3(add_71,add_72,if_116.z);
-         if_119 = vec3_118;
-      } else if (if_116.z < float_68){
-         if_119 = if_116;
-      } else {
-         if_119 = if_116;
-      }
-      vec3 mix_126 = mix(if_119,vec3_88,clamp_80);
-      float specular_intensity = float_49;
+      vec4 add_Hot_lava = mul_43 + add_41;
+      float coloroverflow_139_1 = add_Hot_lava.x - 2.00000;
+      float coloroverflow_139_2 = max(coloroverflow_139_1,0.0);
+      float coloroverflow_139_3 = add_Hot_lava.y + coloroverflow_139_2;
+      float coloroverflow_139_4 = add_Hot_lava.z + coloroverflow_139_2;
+      float coloroverflow_139_5 = coloroverflow_139_3 - 1.00000;
+      float coloroverflow_139_6 = max(coloroverflow_139_5,0.0);
+      float coloroverflow_139_7 = add_Hot_lava.x + coloroverflow_139_6;
+      float coloroverflow_139_8 = coloroverflow_139_4 + coloroverflow_139_6;
+      float coloroverflow_139_9 = coloroverflow_139_8 - 1.00000;
+      float coloroverflow_139_10 = max(coloroverflow_139_9,0.0);
+      float coloroverflow_139_11 = coloroverflow_139_7 + coloroverflow_139_10;
+      float coloroverflow_139_12 = coloroverflow_139_3 + coloroverflow_139_10;
+      vec3 coloroverflow_139 = vec3(coloroverflow_139_11,coloroverflow_139_12,coloroverflow_139_8);
+      vec3 mix_126 = mix(coloroverflow_139,vec3_Fog_color,clamp_Fog);
+      float specular_intensity = float_Specular;
       float gloss = 1.0;
       vec3 diffuse_color = mix_126.xyz;
       float lambertian = max(dot(light_dir,normal), 0.0);

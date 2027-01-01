@@ -47,10 +47,10 @@ void main() {
       vec3 pos = a_vertex;
       float float_B8 = 0.600;
       float mul_8 = u_time * float_B8;
-      float noise_10 = fractalNoise(vec3(v_coord * 7.000, mul_8), 2.0);
-      float float_B33 = 0.030;
-      float mul_33 = noise_10 * float_B33;
-      pos += a_normal * mul_33;
+      float noise_Waves = fractalNoise(vec3(v_coord * 7.000, mul_8), 2.0);
+      float float_Height_inB = 0.030;
+      float mul_Height = noise_Waves * float_Height_inB;
+      pos += a_normal * mul_Height;
       v_pos = (u_model * vec4(pos,1.0)).xyz;
       gl_Position = u_mvp * vec4(pos,1.0);
 }

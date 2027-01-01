@@ -18,10 +18,10 @@ void main() {
       v_normal = (u_model * vec4(a_normal, 0.0)).xyz;
       vec3 pos = a_vertex;
       vec2 uvs_57 = v_coord * vec2(4.000,2.000);
-      vec4 color_32 = texture2D(u_ancientbrick_height_texture, uvs_57);
-      float float_B56 = 0.030;
-      float mul_56 = color_32.r * float_B56;
-      pos += a_normal * mul_56;
+      vec4 color_Bricks_height = texture2D(u_ancientbrick_height_texture, uvs_57);
+      float float_Height_inB = 0.030;
+      float mul_Height = color_Bricks_height.r * float_Height_inB;
+      pos += a_normal * mul_Height;
       v_pos = (u_model * vec4(pos,1.0)).xyz;
       gl_Position = u_mvp * vec4(pos,1.0);
 }

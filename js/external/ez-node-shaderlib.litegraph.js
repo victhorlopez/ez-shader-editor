@@ -3746,9 +3746,10 @@ var number = PFormula.number;
  * @param {Object} properties
  * @param {Object} options of the properties
  * @param {Object} accepts null if it accepts a float or a vector, and gives the same. {float:1} if it is only for numbers
+ * @param {Object} gives if the type of the result is not the one of the input
  * @param {Function} write see PFormula. After the writer it gets the input, the type of the result and the properties
  */
-function addFormulaNode(type, desc, properties, options, accepts, write)
+function addFormulaNode(type, desc, properties, options, accepts, write, gives)
 {
     var title = type.split("/")[1];
     function LGraphFormula()
@@ -3756,7 +3757,7 @@ function addFormulaNode(type, desc, properties, options, accepts, write)
         this._ctor(title);
         this.properties = Object.assign({}, properties);
         this.options = LiteGraph.cloneObject(options);
-        this.output_types = accepts;
+        this.output_types = gives || accepts;
         this.out_extra_info = accepts ? {} : any_type;
         this.intput_types = accepts;
         this.in_extra_info = accepts ? {} : any_type;
@@ -3822,6 +3823,19 @@ addFormulaNode("procedural/Lines", "1 where the value is an integer and 0 in the
     var distance = w.op("float", "/", w.call("float", "abs", [turn]), size);
     return ["float", w.target.call("clamp", [w.op("float", "-", number(p.width / 2 + 0.5), distance), "0.0", "1.0"], "float")];
 });
+
+addFormulaNode("math/ColorOverflow", "What a channel has over its limit goes to the other two, so the colors that are too bright become white, like something very hot",
+    {limit_red:1.0, limit_green:1.0, limit_blue:1.0}, {limit_red:{step:0.01}, limit_green:{step:0.01}, limit_blue:{step:0.01}}, {vec3:1, vec4:1}, function(w, a, type, p){
+    var getExtra = function(value, limit){ return w.call("float", "max", [w.op("float", "-", value, number(limit)), "0.0"]); };
+    var extra = getExtra(a + ".x", p.limit_red);
+    var green = w.op("float", "+", a + ".y", extra);
+    var blue = w.op("float", "+", a + ".z", extra);
+    extra = getExtra(green, p.limit_green);
+    var red = w.op("float", "+", a + ".x", extra);
+    blue = w.op("float", "+", blue, extra);
+    extra = getExtra(blue, p.limit_blue);
+    return ["vec3", "vec3(" + w.op("float", "+", red, extra) + "," + w.op("float", "+", green, extra) + "," + blue + ")"];
+}, {vec3:1});
 
 })();
 

@@ -18,15 +18,15 @@ void main() {
       v_coord = uv;
       v_normal = (modelMatrix * vec4(normal, 0.0)).xyz;
       vec3 pos = position;
-      vec4 color_32 = texture(u_ancientbrick_height_texture, v_coord);
+      vec4 color_Bricks_height = texture(u_ancientbrick_height_texture, v_coord);
       float float_B63 = 2.200;
       float mul_63 = u_time * float_B63;
       float sin_60 = sin(mul_63);
-      float abs_61 = abs(sin_60);
-      float mul_56 = color_32.r * abs_61;
-      float float_B62 = 0.500;
-      float mul_62 = mul_56 * float_B62;
-      pos += normal * mul_62;
+      float abs_Pulse = abs(sin_60);
+      float mul_56 = color_Bricks_height.r * abs_Pulse;
+      float float_Height_inB = 0.500;
+      float mul_Height = mul_56 * float_Height_inB;
+      pos += normal * mul_Height;
       v_pos = (modelMatrix * vec4(pos,1.0)).xyz;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(pos,1.0);
 }

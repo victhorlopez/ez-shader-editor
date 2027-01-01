@@ -12,7 +12,7 @@ uniform mat4 u_viewprojection;
 uniform vec3 u_light_dir;
 uniform vec4 u_light_color;
 uniform float u_alpha_threshold;
-uniform vec4 vec4_11;
+uniform vec4 vec4_Ball_color;
 void main() {
       v_coord = a_coord;
       v_normal = (u_model * vec4(a_normal, 0.0)).xyz;

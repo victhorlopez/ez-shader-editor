@@ -442,3 +442,14 @@ test('the gradient has the colors of its stops', async ({ editor, page }) => {
         }
     }
 });
+
+test('the colors over the limit compile with vec3 and vec4, in both shaders', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    for (const type of ['constants/Color', 'constants/ConstVec3']) {
+        for (const input of [0, 8]) {
+            await page.evaluate(connectChain, { chain: [[type, 0, 0], ['math/ColorOverflow', 0]], input });
+            const { vertex, fragment } = await editor.expectCompiled();
+            expect(input === 8 ? vertex : fragment, type).toMatch(/coloroverflow_\d+ = vec3\(/);
+        }
+    }
+});

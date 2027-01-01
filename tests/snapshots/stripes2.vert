@@ -23,15 +23,15 @@ void main() {
       float float_B41 = 0.500;
       vec2 fract_40 = fract(panner_39);
       vec2 sub_41 = fract_40 - float_B41;
+      float float_Stripes_inB = 2.000;
       vec2 abs_42 = abs(sub_41);
-      float float_B43 = 2.000;
-      vec2 mul_43 = abs_42 * float_B43;
+      vec2 mul_Stripes = abs_42 * float_Stripes_inB;
       float float_B45 = 2.000;
-      float float_44 = mul_43.x;
+      float float_44 = mul_Stripes.x;
       float pow_45 = pow(float_44,float_B45);
-      float float_B46 = 0.330;
-      float mul_46 = pow_45 * float_B46;
-      pos += a_normal * mul_46;
+      float float_Height_inB = 0.330;
+      float mul_Height = pow_45 * float_Height_inB;
+      pos += a_normal * mul_Height;
       v_pos = (u_model * vec4(pos,1.0)).xyz;
       gl_Position = u_mvp * vec4(pos,1.0);
 }

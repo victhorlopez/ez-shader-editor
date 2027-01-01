@@ -12,7 +12,7 @@ uniform mat4 projectionMatrix;
 uniform vec3 u_light_dir;
 uniform vec4 u_light_color;
 uniform float u_alpha_threshold;
-uniform vec4 vec4_27;
+uniform vec4 vec4_Rim_color;
 void main() {
       v_coord = uv;
       v_normal = (modelMatrix * vec4(normal, 0.0)).xyz;

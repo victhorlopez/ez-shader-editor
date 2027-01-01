@@ -42,6 +42,7 @@ Nodes that save work
 - `Remap`: changes the range of a value, like from -1..1 to 0..1. `OneMinus` turns it around.
 - `PingPong`: goes up to a value and back. With `Time` it is an animation without jumps.
 - `Random`: a random number for each number, like the one of `InstanceID`.
+- `ColorOverflow`: the colors that are too bright become white, like something very hot. See `Lava`.
 - `Lines`: a thin line at each integer, with the same width at any distance.
 - `NormalLocal`: the normal of the mesh, that `vertex offset` does not change. In a sphere it is the direction from the center.
 - `InstanceGrid`: places the copies of the mesh in a grid.

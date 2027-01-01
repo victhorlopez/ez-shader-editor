@@ -13,17 +13,17 @@ uniform mat4 projectionMatrix;
 uniform vec3 u_light_dir;
 uniform vec4 u_light_color;
 uniform float u_alpha_threshold;
-uniform float float_134;
-uniform float float_135;
+uniform float float_Inner_speed;
 uniform sampler2D u_ancientbrick_height_texture;
+uniform float float_Outer_speed;
 void main() {
       v_coord = uv;
       v_normal = (modelMatrix * vec4(normal, 0.0)).xyz;
       vec3 pos = position;
-      vec4 color_143 = texture(u_ancientbrick_height_texture, v_coord);
-      float float_B144 = 0.100;
-      float mul_144 = color_143.r * float_B144;
-      pos += normal * mul_144;
+      vec4 color_Bricks_height = texture(u_ancientbrick_height_texture, v_coord);
+      float float_Height_inB = 0.100;
+      float mul_Height = color_Bricks_height.r * float_Height_inB;
+      pos += normal * mul_Height;
       v_pos = (modelMatrix * vec4(pos,1.0)).xyz;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(pos,1.0);
 }
