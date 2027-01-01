@@ -50,7 +50,7 @@ test('a category and a type filter together', async ({ editor, page }) => {
     await expect(button).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => shown(page)).toEqual(getNames(stones));
     await filters(page).getByRole('combobox').selectOption('physical');
-    await expect.poll(() => shown(page)).toEqual(['Material_physical', 'Marble']);
+    await expect.poll(() => shown(page)).toEqual(['Material_physical', 'Marble', 'Black_opal']);
     await filters(page).getByRole('button', { name: 'All' }).click();
     await expect.poll(() => shown(page)).toEqual(getNames(catalog.filter(({ material }) => material === 'physical')));
     await page.locator('#popup-list #Glass').click();
