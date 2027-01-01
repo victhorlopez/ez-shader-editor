@@ -25,6 +25,14 @@ async function setProperty(editor, name, value) {
 
 test('opens the default graph and draws the preview', async ({ editor, page }) => {
     await editor.open();
+    expect(await editor.nodeTypes()).toHaveLength(11);
+    await editor.expectCompiled();
+    const [red, green, blue] = await editor.previewColor(200);
+    expect(blue > Math.max(red, green) * 1.1, `blue energy expected, got ${[red, green, blue]}`).toBe(true);
+});
+
+test('draws the textures of Lee', async ({ editor, page }) => {
+    await editor.open('lee.json');
     expect(await editor.nodeTypes()).toHaveLength(14);
     await editor.expectCompiled();
     await page.locator('#cubemap').click(); // hide the skybox, leaving a grey background

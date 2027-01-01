@@ -663,3 +663,11 @@ test('only a graph that gives the scene as it is changes nothing', async ({ edit
         return results;
     })).toEqual([false, false, true, true]);
 });
+
+test('without a graph in the address, Reactor core opens with its glow', async ({ editor, page }) => {
+    await editor.open();
+    const { mesh, nodes, post_process } = await page.evaluate(() => vik.app.document.getContent());
+    expect(mesh).toBe('sphere');
+    expect(nodes.map(({ title }) => title)).toContain('Plate mask');
+    expect(post_process.nodes.find(({ type }) => type === 'postprocess/Bloom').properties.strength).toBe(0.8);
+});

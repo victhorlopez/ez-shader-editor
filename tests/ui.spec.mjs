@@ -345,7 +345,7 @@ test('New can be refused', async ({ editor, page }) => {
     await expect(page.locator('#new_material')).toBeVisible();
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(page.locator('#w2ui-popup')).toHaveCount(0);
-    expect(await editor.nodeTypes()).toHaveLength(14);
+    expect(await editor.nodeTypes()).toHaveLength(11);
 });
 
 test('a mesh dropped on the preview is shown', async ({ editor, page }) => {
