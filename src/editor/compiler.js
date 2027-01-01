@@ -2,6 +2,7 @@
 import { EZShaderLib, LiteGraph } from './libraries.js';
 import { CopyShaders, getKind, hasPostProcess, plain_subject } from './postprocess.js';
 import { createLive } from './renderers.js';
+import { addSceneGlobals } from './scene-globals.js';
 
 const node_target = EZShaderLib.targets['three-nodes'];
 
@@ -61,7 +62,7 @@ export class Compiler {
         }
 
         const shader = graph.shader_output;
-        if (shader) this.#addSceneGlobals(shader);
+        if (shader) addSceneGlobals(shader, this.#options.getSceneProperties());
         // what goes with it. Without the shader of the graph the preview shows that there is an error
         const is_material = getKind(graph) === 'material';
         // the grey one also needs a shader, because the light is in it. The raw shaders can't draw post-processes, and have their own grey one
@@ -97,7 +98,7 @@ export class Compiler {
         if (!copy) return null;
         try {
             const shader = this.#copy_shaders.get(copy, this.#graph.shader_target, this.#options.getSceneProperties());
-            if (shader) this.#addSceneGlobals(shader);
+            if (shader) addSceneGlobals(shader, this.#options.getSceneProperties());
             return shader;
         } catch (error) {
             errors.push(`${copy.name}: ${error.message || error}`);
@@ -114,13 +115,6 @@ export class Compiler {
         return this.#getEffects(errors).map(({ shader }) => shader);
     }
 
-    #addSceneGlobals(shader) {
-        const value = this.#options.getSceneProperties();
-        shader.globals.light_dir = { name: 'u_light_dir', value, getValue() { return [this.value.light_dir_x, this.value.light_dir_y, this.value.light_dir_z]; } };
-        shader.globals.light_color = { name: 'u_light_color', is_color: true, value, getValue() { return LiteGraph.hexToColor(this.value.color, true); } };
-        shader.globals.alpha_threshold = { name: 'u_alpha_threshold', value, getValue() { return this.value.alpha_threshold; } };
-    }
-
     // Names of the images of all that is seen
     getImageNames() {
         const shaders = [this.#graph.shader_output, this.#getCopyShader(this.#options.getSubject()), ...this.#getEffectShaders()];
@@ -134,7 +128,7 @@ export class Compiler {
         if (!shader) return null;
         if (this.live_update) { // the globals can have other values since it was compiled
             shader = this.#graph.generateShader(shader_target);
-            this.#addSceneGlobals(shader);
+            addSceneGlobals(shader, this.#options.getSceneProperties());
         }
         return { shader, file: shader_target.exportFile(shader, flags) };
     }
