@@ -246,10 +246,14 @@ export class Editor {
 
     // Places all the nodes again
     arrange() {
+        this.#arrange();
+        this.history.look();
+    }
+
+    #arrange() {
         this.graph.arrange();
         this.#graph_canvas.showArea(this.graph.getArea());
         this.draw();
-        this.history.look();
     }
 
     // The nodes with a text in their title, their type or their global name, from left to right
@@ -456,7 +460,7 @@ export class Editor {
             const { content, missing: names } = await unpack(text, this.images);
             missing = names;
             return request === this.#open_request ? content : null;
-        }, text === location.hash);
+        }, { keeps_address: text === location.hash });
         if (is_open && missing.length) {
             this.missing_images = missing;
             this.#notify();
@@ -473,7 +477,7 @@ export class Editor {
     restoreSaved() {
         const content = this.saved_content;
         this.forgetSaved(true);
-        return this.#tryOpen('The last graph', () => content);
+        return this.#tryOpen('The last graph', () => content, { keeps_places: true });
     }
 
     // The graphs that an agent replaced, the last one first
@@ -488,7 +492,7 @@ export class Editor {
 
     restoreCopy(id) {
         const copy = this.copies.find((copy) => copy.id === id);
-        return !!copy && this.#tryOpen('The graph', () => structuredClone(copy.content));
+        return !!copy && this.#tryOpen('The graph', () => structuredClone(copy.content), { keeps_places: true });
     }
 
     forgetSaved(keep) {
@@ -497,12 +501,13 @@ export class Editor {
         this.#notify();
     }
 
-    // Returns if it was opened. keeps_address is for the graph that is in the address of the page
-    async #tryOpen(name, read, keeps_address) {
+    // Returns if it was opened. keeps_address is for the graph that is in the address of the page, and keeps_places for the ones
+    // that come back as the person left them
+    async #tryOpen(name, read, { keeps_address = false, keeps_places = false } = {}) {
         try {
             const data = await read();
             if (!data) return false;
-            this.setContent(data);
+            this.setContent(data, { keeps_places });
             this.missing_images = [];
             if (!keeps_address) clearLink();
             this.#notify();
@@ -528,8 +533,8 @@ export class Editor {
         return content;
     }
 
-    // Opens a graph. If it can't be opened it throws an error, and the one that was there stays.
-    setContent(data) {
+    // Opens a graph, and reorganizes it. If it can't be opened it throws an error, and the one that was there stays.
+    setContent(data, { keeps_places = false } = {}) {
         const content = readContent(data);
         this.history.finish();
         const previous = JSON.stringify(this.getContent());
@@ -543,6 +548,7 @@ export class Editor {
             throw error;
         }
         if (!this.live_update) this.compile(true, true); // a graph just opened is always shown
+        if (!keeps_places) this.#arrange(); // before the history, so it is part of opening it and not another step
         this.history.open();
     }
 

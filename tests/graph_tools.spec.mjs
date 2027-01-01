@@ -184,6 +184,48 @@ test('Reorganize leaves nothing over something else, and the groups keep their n
     expect(await page.evaluate(() => testGraph._nodes[0].pos.join())).not.toBe(moved);
 });
 
+test('a graph is reorganized and centered when it is opened', async ({ editor, page }) => {
+    await editor.open('lava.json');
+    const look = () => page.evaluate(() => {
+        const { ds, canvas } = testGraph.list_of_graphcanvas[0];
+        const [x, y, width, height] = testGraph.getArea();
+        return {
+            places: testGraph._nodes.map(({ id, pos }) => [id, ...pos].map(Math.round).join()).sort(),
+            center: [(x + width / 2 + ds.offset[0]) * ds.scale - canvas.width / 2, (y + height / 2 + ds.offset[1]) * ds.scale - canvas.height / 2],
+            fits: width * ds.scale <= canvas.width && height * ds.scale <= canvas.height,
+        };
+    });
+    const expectCentered = ({ center, fits }) => {
+        for (const distance of center) expect(Math.abs(distance)).toBeLessThan(2);
+        expect(fits).toBe(true);
+    };
+    expectCentered(await look());
+
+    // one saved with all its nodes in the same place, seen from far away
+    const steps = await page.evaluate(() => {
+        const content = JSON.parse(JSON.stringify(vik.app.getContent()));
+        for (const node of content.nodes) node.pos = [5000, 5000];
+        content.groups = [];
+        vik.app.setContent(content);
+        return vik.app.history.can_undo;
+    });
+    expect(steps).toBe(true); // opening it
+    await settle(page);
+    const opened = await look();
+    expect(new Set(opened.places.map((place) => place.split(',').slice(1).join())).size).toBe(opened.places.length);
+    expectCentered(opened);
+
+    // it is only one step, that goes back to the other graph
+    await page.evaluate(() => vik.app.history.undo());
+    expect(await page.evaluate(() => vik.app.history.can_undo)).toBe(false);
+    await page.evaluate(() => vik.app.history.redo());
+    expect((await look()).places).toEqual(opened.places);
+
+    // and it is the same as the button
+    await page.locator('#arrange').click();
+    expect((await look()).places).toEqual(opened.places);
+});
+
 test('F shows everything, or what is selected', async ({ editor, page }) => {
     await editor.open('lava_rock.json');
     const visible = (selected) => page.evaluate((selected) => {
@@ -193,6 +235,8 @@ test('F shows everything, or what is selected', async ({ editor, page }) => {
         const [x, y, right, bottom] = [-dx, -dy, canvas.canvas.clientWidth / scale - dx, canvas.canvas.clientHeight / scale - dy];
         return area[0] >= x && area[1] >= y && area[0] + area[2] <= right && area[1] + area[3] <= bottom;
     }, selected);
+    expect(await visible()).toBe(true); // it opens like this
+    await page.evaluate(() => { testGraph.list_of_graphcanvas[0].ds.offset[0] += 2000; });
     expect(await visible()).toBe(false);
     await page.keyboard.press('f');
     expect(await visible()).toBe(true);
