@@ -67,6 +67,8 @@ Patterns
 -----
 The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the texture coordinates if there is nothing connected, or a solid pattern with a position, and they only move with a `Time` connected. `HeightToNormal` makes the normal of Output from any height. `Stylized_water` is an example with the three.
 
+`Noise` has three types: Smooth, Ridged, with bright lines like veins, and Turbulence, round like smoke. `Bricks`, `Checker`, `Dots` and `Hexagons` repeat in the texture coordinates, and give a mask and a random number for each cell. `Softness` makes their edges round, for `HeightToNormal`. `Shape` is only one circle, box, ring or polygon: with the `coordinate` of `Bricks` it is in each brick. `Brick_wall` and `Hex_panels` are examples.
+
 `Triplanar`, in `texture`, puts an image on the mesh from its three axes, so it needs no texture coordinates. It also does it with normal maps. `NormalBlend`, in `math`, joins two normals and keeps the details of both. `Mossy_bricks` is an example: the moss is where the bricks look up, and `RotateUV` turns its image.
 
 The nodes of `color` work with the numbers that the material has. In node materials the colors are linear, so the lightness of `RGBToHSL` is not the one of an image editor.

@@ -34,7 +34,7 @@ function getPlace({ view = 'front', zoom = 1, mesh }, editor) {
 const GUIDE = [
     'A material is a graph of nodes that ends in the node Output. Work in this order: see the nodes here, read the ones that you need with describe_nodes, make the graph with edit_graph, and check it with look_at_preview.',
     'If something does not look right, use look_at_nodes from the first nodes to the last ones: it says which step is wrong. A mask that is all 0 or all 1 is the most common problem.',
-    'Build in layers: a pattern (Noise, Voronoi or an image), a mask from it (SmoothStep with close limits), and Mix with that same mask for the color, the roughness and the metalness.',
+    'Build in layers: a pattern (Noise, Voronoi, Bricks, Hexagons or an image), a mask from it (SmoothStep with close limits), and Mix with that same mask for the color, the roughness and the metalness.',
     'Real surfaces are never the same everywhere. Give the color at least two or three tones with Gradient or Mix, change the roughness with a noise, and add relief with HeightToNormal from the same height.',
     'Use the material "standard", or "physical" for glass, water, varnish and cloth, and "subsurface" for skin, wax, leaves and jade. It is changed with set_scene. Colors of real things are not pure: avoid 0 and 255.',
     'When there are more than about ten nodes, put them in groups by what they make, like "Stone", "Moss" and "Relief", with the change "group" of edit_graph.',

@@ -461,3 +461,26 @@ test('the colors over the limit compile with vec3 and vec4, in both shaders', as
         }
     }
 });
+
+test('the noises of older graphs are smooth, and they can have another type', async ({ editor, page }) => {
+    await editor.open('wood.json');
+    const before = (await editor.expectCompiled()).fragment;
+    await page.evaluate(() => vik.app.select(testGraph.findNodesByType('procedural/Noise')[0]));
+    await editor.property('Type').locator('select').selectOption('Ridged');
+    expect(before).not.toContain('ridgedNoise');
+    await expect.poll(async () => (await editor.expectCompiled()).fragment).toContain('ridgedNoise');
+    expect((await editor.expectCompiled()).fragment).toContain('fractalNoise('); // the other one
+});
+
+test('Shape only shows the properties of its shape', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.evaluate(() => {
+        const node = LiteGraph.createNode('procedural/Shape');
+        testGraph.add(node);
+        vik.app.select(node);
+    });
+    await expect(editor.property('sides')).toHaveCount(0);
+    await editor.property('shape').locator('select').selectOption('Polygon');
+    await expect(editor.property('sides')).toBeVisible();
+    await expect(editor.property('roundness')).toHaveCount(0);
+});
