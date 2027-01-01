@@ -315,6 +315,16 @@ ShaderCode.prototype.setOrder = function(order)
 };
 
 
+// Moves its own lines, before merging others
+ShaderCode.prototype.setBodyOrder = function(order)
+{
+    [this.vertex, this.fragment].forEach(function(piece){
+        var body = piece.getBody();
+        for(var id in body)
+            body[id].order = order;
+    });
+};
+
 ShaderCode.prototype.merge = function (other_code)
 {
     if(other_code === EZShaderLib.EMPTY_CODE || this === EZShaderLib.EMPTY_CODE)
@@ -424,6 +434,9 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
     var has_local_pos = albedo.vertex.isLineIncluded("v_local_pos");
     if (has_local_pos)
         r += t.vertex_varying+" vec3 v_local_pos;\n";
+    var has_local_normal = albedo.vertex.isLineIncluded("v_local_normal");
+    if (has_local_normal)
+        r += t.vertex_varying+" vec3 v_local_normal;\n";
     var has_instance = albedo.vertex.isLineIncluded("v_instance");
     if (has_instance)
         r += t.vertex_varying+" float v_instance;\n";
@@ -449,6 +462,8 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
         r += "      v_coord = "+t.uv+";\n";
     r += "      v_normal = ("+t.model+" * vec4("+t.normal+", 0.0)).xyz;\n";
     r += "      vec3 pos = "+t.position+";\n";
+    if (has_local_normal)
+        r += "      v_local_normal = "+t.normal+";\n";
     if (has_instance)
         r += "      v_instance = "+t.instance+";\n";
     if (albedo.vertex.isLineIncluded("depth")){
@@ -460,13 +475,18 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
     // The includes are not enough to know it: some pieces ask for variables that they only read in the fragment shader.
     var offset_body = offset.vertex.getBody();
     var offset_code = Object.keys(offset_body).map(function(id){ return offset_body[id].str; }).concat(offset.getOutputVar() || "").join("\n");
-    var offset_uses_view_dir = /\bview_dir\b/.test(offset_code);
+    var offset_uses_reflection = /\breflected_vector\b/.test(offset_code);
+    var offset_uses_view_dir = offset_uses_reflection || /\bview_dir\b/.test(offset_code);
     if (offset_uses_view_dir || /\bv_pos\b/.test(offset_code))
         r += "      v_pos = ("+t.model+" * vec4(pos,1.0)).xyz;\n";
     if (/\bv_local_pos\b/.test(offset_code))
         r += "      v_local_pos = pos;\n";
     if (offset_uses_view_dir)
         r += "      vec3 view_dir = normalize(v_pos - "+t.eye+");\n";
+    if (offset_uses_reflection || /\bpixel_normal_ws\b/.test(offset_code))
+        r += "      vec3 pixel_normal_ws = normalize(v_normal);\n";
+    if (offset_uses_reflection)
+        r += "      vec3 reflected_vector = reflect(view_dir, pixel_normal_ws);\n";
 
     var body_hash = albedo.vertex.getBody();
     var sorted_map = sortMapByValue(body_hash);
@@ -529,6 +549,8 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
         r += t.fragment_varying+" vec3 v_pos;\n";
     if (albedo.fragment.isLineIncluded("v_local_pos"))
         r += t.fragment_varying+" vec3 v_local_pos;\n";
+    if (albedo.fragment.isLineIncluded("v_local_normal"))
+        r += t.fragment_varying+" vec3 v_local_normal;\n";
     if (albedo.fragment.isLineIncluded("v_instance"))
         r += t.fragment_varying+" float v_instance;\n";
     if (albedo.fragment.isLineIncluded("u_time"))
@@ -968,6 +990,21 @@ PDepth.getCode = function (params) {
     var fragment = this.getFragmentCode(order);
     var vertex = this.getVertexCode(order);
     return new ShaderCode(vertex, fragment, "depth");
+}
+
+// The normal of the mesh in the space of the object, in both shaders. The vertex offset does not change it.
+var PNormalLocal = {};
+
+PNormalLocal.id = "normal_local";
+PNormalLocal.includes = {v_local_normal:1};
+
+PNormalLocal.getCode = function (params) {
+    var order = params.hasOwnProperty("order") ? params.order : Number.MAX_VALUE;
+    var vertex = new CodePiece(order);
+    vertex.setIncludesFromMap(PNormalLocal.includes);
+    var fragment = new CodePiece(order);
+    fragment.setIncludesFromMap(PNormalLocal.includes);
+    return new ShaderCode(vertex, fragment, "v_local_normal");
 }
 
 var PPixelNormalWS = {};
@@ -1489,6 +1526,41 @@ PProcedural.addNextPixel = function (code, derivative) {
     copies.forEach(function(copy){ piece.setBody(copy.str, copy.order); });
     return result;
 }
+
+/**
+ * Pieces of the nodes that are a small calculation, made with the operations of the target: so they work in all of them.
+ * `write` gets a writer, the arguments of the node, and true in the vertex shader. It returns [type, value] of the result.
+ * The values of writer.op and writer.call are variables, they can be used in other operations.
+ */
+function PFormula(id, write)
+{
+    PProcedural.call(this, id);
+    this.getBodyCode = function(args){
+        var target = EZShaderLib.target;
+        var name = args[0];
+        var code = [];
+        var add = function(type, value){
+            var variable = name + "_" + (code.length + 1);
+            code.push(target.declare(type, variable, value));
+            return variable;
+        };
+        var result = write.apply(null, [{
+            target: target,
+            op: function(type, op, a, b){ return add(type, target.operation(op, a, b)); },
+            call: function(type, func, params){ return add(type, target.call(func, params, type)); }
+        }].concat(args.slice(1)));
+        code.push(target.declare(result[0], name, result[1]));
+        return code.join("      ");
+    };
+}
+
+PFormula.prototype.getCode = PProcedural.prototype.getCode;
+
+// Numbers of the properties, that can be text
+PFormula.number = function(value)
+{
+    return (Number(value) || 0).toFixed(5);
+};
 
 var PTextureSampleCube = {};
 
@@ -2177,6 +2249,7 @@ var FRAGMENT_VARIABLES = [
     ["v_pos", [], ["const v_pos = positionWorld;"]],
     ["v_local_pos", [], ["const v_local_pos = positionLocal;"]],
     ["v_instance", [], ["const v_instance = float(instanceIndex);"]],
+    ["v_local_normal", [], ["const v_local_normal = normalLocal;"]],
     ["view_dir", ["v_pos"], ["const view_dir = normalize(sub(v_pos, cameraPosition));"]],
     ["depth", [], ["const depth = div(mul(cameraFar, sub(negate(positionView.z), cameraNear)), sub(cameraFar, cameraNear));"]],
     ["normal", [], ["let normal = negateOnBackSide(normalWorldGeometry);"]],
@@ -2199,6 +2272,7 @@ var VERTEX_VARIABLES = [
     ["v_pos", [], ["const v_pos = mul(modelWorldMatrix, vec4(positionLocal, 1.0)).xyz;"]],
     ["v_local_pos", [], ["const v_local_pos = positionLocal;"]],
     ["v_instance", [], ["const v_instance = float(instanceIndex);"]],
+    ["v_local_normal", [], ["const v_local_normal = normalLocal;"]],
     ["view_dir", ["v_pos"], ["const view_dir = normalize(sub(v_pos, cameraPosition));"]],
     ["depth", ["v_pos"], ["const depth = v_pos.z;"]],
     ["normal", [], ["const normal = transformDirection(normalLocal, modelWorldMatrix);"]],

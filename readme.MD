@@ -36,6 +36,16 @@ The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the text
 
 `VertexPositionLocal`, in `coordinates`, is the position in the space of the object, so a pattern made with it moves with the object. `VertexPositionWS` is the one in the world. `Wobbly_ball` uses the first one to move the vertices of a sphere.
 
+Nodes that save work
+-----
+- `Gradient`: a color for each position, up to 6. Its output `value` is how bright the color is, as a number.
+- `Remap`: changes the range of a value, like from -1..1 to 0..1. `OneMinus` turns it around.
+- `PingPong`: goes up to a value and back. With `Time` it is an animation without jumps.
+- `Random`: a random number for each number, like the one of `InstanceID`.
+- `Lines`: a thin line at each integer, with the same width at any distance.
+- `NormalLocal`: the normal of the mesh, that `vertex offset` does not change. In a sphere it is the direction from the center.
+- `InstanceGrid`: places the copies of the mesh in a grid.
+
 Moving the vertices
 -----
 A number connected to `vertex offset` moves each vertex along its normal. A vec3 moves it in any direction, in the space of the object.

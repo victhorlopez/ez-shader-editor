@@ -23,7 +23,7 @@ export function describeNode(node) {
             min: options.min,
             max: options.max,
             choices: options.multichoice,
-            color: name === 'color',
+            color: name === 'color' || options.is_color,
             callback: options.callback,
             reload: options.reloadonchange,
         }));

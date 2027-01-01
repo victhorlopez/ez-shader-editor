@@ -403,3 +403,42 @@ test('the instances are drawn and exported', async ({ editor, page, renderer }) 
     expect(await getExported()).not.toContain('InstancedMesh');
     await editor.expectCompiled();
 });
+
+test('the small calculations compile in both shaders', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    for (const type of ['math/OneMinus', 'math/Remap', 'math/PingPong', 'math/Random', 'procedural/Lines']) {
+        for (const input of [5, 8]) {
+            await page.evaluate(connectChain, { chain: [['constants/Time', 0, 0], [type, 0]], input });
+            const { vertex, fragment } = await editor.expectCompiled();
+            expect(input === 8 ? vertex : fragment, type).toContain(`${type.split('/')[1].toLowerCase()}_`);
+        }
+    }
+});
+
+test('the normals can move the vertices', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    for (const type of ['NormalLocal', 'PixelNormalWS', 'InstanceGrid']) {
+        await page.evaluate(connectChain, { chain: [[`coordinates/${type}`, 0]], input: 8 });
+        await editor.expectCompiled();
+    }
+    await page.evaluate(connectChain, { chain: [['coordinates/NormalLocal', 0]], input: 0 });
+    await editor.expectCompiled();
+});
+
+test('the gradient has the colors of its stops', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    for (const stops of [2, 6]) {
+        for (const [slot, input] of [[0, 0], [1, 5], [1, 8]]) {
+            await page.evaluate(connectChain, { chain: [['constants/Time', 0, 0], ['procedural/Gradient', slot]], input });
+            const shown = await page.evaluate((stops) => {
+                const node = testGraph.findNodesByType('procedural/Gradient')[0];
+                node.properties.stops = stops;
+                node.updateStops();
+                vik.app.compile(true, true);
+                return Object.keys(node.options).filter((name) => name.startsWith('color_') && !node.options[name].hidden).length;
+            }, stops);
+            expect(shown).toBe(stops);
+            await editor.expectCompiled();
+        }
+    }
+});

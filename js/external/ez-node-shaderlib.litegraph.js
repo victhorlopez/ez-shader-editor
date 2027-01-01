@@ -376,6 +376,55 @@ ShaderNode.prototype.connectByTypeOutput = function(slot, source_node)
 // ShaderNode: shader code
 //*********************************************************************************
 
+/**
+ * the title that a person gave to the node, as a part of the name of a variable. Empty if it has none, or nothing of it can be used
+ * @method getTitleName
+ **/
+ShaderNode.prototype.getTitleName = function()
+{
+    var type = LiteGraph.registered_node_types[this.type] || this.constructor;
+    if(!this.title || this.title == type.title)
+        return "";
+    return String(this.title).normalize("NFD").replace(/[\u0300-\u036f]/g, "") // the letters without their accents
+        .replace(/[^A-Za-z0-9]+/g, "_") // glsl does not accept two _ together
+        .slice(0, 40).replace(/^_|_$/g, "");
+};
+
+/**
+ * the name of the variable of the node, like mul_12, or mul_speed if its title is Speed
+ * @method getVarName
+ * @param {String} prefix
+ **/
+ShaderNode.prototype.getVarName = function(prefix)
+{
+    return prefix + "_" + (this.var_name || this.id); // ShaderGraph.updateVarNames sets var_name
+};
+
+/**
+ * the name of the variable with the value of an input that is not connected
+ * @method getInputVarName
+ * @param {Number|String} input its position or its letter
+ **/
+ShaderNode.prototype.getInputVarName = function(input)
+{
+    if(this.var_name)
+        return "float_" + this.var_name + "_in" + input;
+    return typeof input == "number" ? "float_" + this.id + input : "float_" + input + this.id;
+};
+
+/**
+ * changes the title, that is also in the code. Without a title it takes the one of its type
+ * @method setTitle
+ * @param {String} title
+ **/
+ShaderNode.prototype.setTitle = function(title)
+{
+    this.title = title.trim() || LiteGraph.registered_node_types[this.type].title;
+    this.size[0] = Math.max(this.size[0], this.computeSize()[0]);
+    this.setDirtyCanvas(true, true);
+    LiteGraph.dispatchEvent("contentChange", null, null);
+};
+
 ShaderNode.prototype.processInputCode = function(scope)
 {
 
@@ -496,6 +545,63 @@ ShaderGraph.prototype.getShaderNodes = function()
 {
     return this._nodes_in_order.filter(function(node){ return node.is_shader_node; });
 };
+
+(function(){
+
+// What the code already has after the prefix of a node: reflect_dir and fresnel_dot
+var used_names = ["dir", "dot"];
+
+// The code adds something to the name of some nodes to make more variables. Only nodes of the same type can be mistaken
+// by a number: some have steps, like pingpong_speed_1, and that is also a usual title.
+function isMadeFrom(name, other, same_type)
+{
+    if(name == other || name == "fresnel_" + other || name == "value_" + other)
+        return true;
+    var added = name.indexOf(other) == 0 ? name.slice(other.length) : "";
+    return /^(_(x|y|det|slope|nx|ny|in\w))+$/.test(added) || same_type && /^(_(\d+|nx|ny))+$/.test(added);
+}
+
+/**
+ * Chooses the names of the variables of the nodes that have a title. If it is repeated, the next ones also have their id.
+ * @method updateVarNames
+ */
+ShaderGraph.prototype.updateVarNames = function()
+{
+    var used = used_names.map(function(name){ return {name: name}; });
+    var titled = [];
+    this._nodes.forEach(function(node){
+        if(!node.is_shader_node)
+            return;
+        node.var_name = node.getTitleName();
+        if(node.var_name)
+            titled.push(node);
+        else
+            [String(node.id), "A" + node.id, "B" + node.id].forEach(function(name){ used.push({name: name, type: node.type}); });
+    });
+    titled.forEach(function(node){
+        var title = node.var_name;
+        var isFree = function(name){
+            return !used.some(function(other){
+                var same_type = other.type == node.type;
+                return isMadeFrom(name, other.name, same_type) || isMadeFrom(other.name, name, same_type);
+            });
+        };
+        if(/^\d+$/.test(title) || !isFree(title)) // only a number would be like the id of another node
+            node.var_name = title + "_id" + node.id;
+        for(var i = 2; !isFree(node.var_name); ++i)
+            node.var_name = title + "_id" + node.id + "_n" + i;
+        used.push({name: node.var_name, type: node.type});
+    });
+
+    // the uniforms have the name of the variable. The editor can add others that are not of a node
+    for(var id in this.globals){
+        var node = this.getNodeById(id);
+        if(node)
+            this.globals[id].name = node.getVarName(node.outputs[0].type);
+    }
+};
+
+})();
 
 /**
  * Updates the types of all the nodes and marks in red the links between types that do not match
@@ -768,6 +874,12 @@ ShaderGraphCanvas.onMenuNodeClone = function(value, options, e, menu, node)
     graph.afterChange();
 };
 
+// Upstream only changes the title, and here the code has it too
+ShaderGraphCanvas.onMenuNodeTitle = function(value, options, e, menu, node)
+{
+    LGraphCanvas.active_canvas.prompt("Title", node.title, function(title){ node.setTitle(title); }, e);
+};
+
 // The properties are edited in the panel of the page, that also updates the shader
 ShaderGraphCanvas.prototype.onShowNodePanel = function(node)
 {
@@ -781,6 +893,8 @@ ShaderGraphCanvas.prototype.getNodeMenuOptions = function(node)
     options.forEach(function(option){
         if(option && option.callback === LGraphCanvas.onMenuNodeClone)
             option.callback = ShaderGraphCanvas.onMenuNodeClone;
+        else if(option && option.content == "Title" && node.is_shader_node)
+            option.callback = ShaderGraphCanvas.onMenuNodeTitle;
     });
     return options.filter(function(option, i, options){
         // nor the separator after them
@@ -823,7 +937,7 @@ LGraph1ParamNode.prototype.processInputCode = function(scope, priority_modifier)
     if(code_A){
         // (output, incident, normal)
         var output_code = this.codes[0] = this.shader_piece.getCode(
-            { out_var:this.getCodeName() + "_" + this.id,
+            { out_var:this.getVarName(this.getCodeName()),
                 a:code_A.getOutputVar(),
                 scope:scope,
                 out_type:this.getOutputType(),
@@ -915,7 +1029,7 @@ LGraph2ParamNode.prototype.processInputCode = function(scope)
         var vars = this.convertInputs([code_A.getOutputVar(), code_B.getOutputVar()]);
         // (out_var, a, b, c, scope, out_type)
         output_code = this.codes[0] = this.shader_piece.getCode(
-            { out_var:this.getCodeName() + "_" + this.id,
+            { out_var:this.getVarName(this.getCodeName()),
             a:vars[0],
             b:vars[1],
             scope:scope,
@@ -1013,7 +1127,7 @@ LGraph3ParamNode.prototype.processInputCode = function(scope)
 
         var vars = this.convertInputs([code_A.getOutputVar(), code_B.getOutputVar(), code_C.getOutputVar()]);
         output_code = this.codes[0] = this.shader_piece.getCode(
-                { out_var:this.getCodeName() + "_" + this.id,
+                { out_var:this.getVarName(this.getCodeName()),
                     a:vars[0],
                     b:vars[1],
                     c:vars[2],
@@ -1119,7 +1233,7 @@ function LGraphConstColor()
     this.options.is_global = {hidden:false};
     this.boxcolor = this.properties.color;
     this.shader_piece = new PConstant("vec4"); // hardcoded for testing
-    this.global_var = {name:"vec4_"+this.id, is_color: true, value: this.properties , getValue:function(){return LiteGraph.hexToColor(this.value["color"], true)}};
+    this.global_var = {name:this.getVarName("vec4"), is_color: true, value: this.properties , getValue:function(){return LiteGraph.hexToColor(this.value["color"], true)}};
 }
 
 LGraphConstColor.title = "Color";
@@ -1149,7 +1263,7 @@ LGraphConstColor.prototype.onExecute = function()
 LGraphConstColor.prototype.processInputCode = function(scope)
 {
     this.codes[0] = this.shader_piece.getCode(
-        { out_var:"vec4_"+this.id,
+        { out_var:this.getVarName("vec4"),
             a:EZShaderLib.target.color(LiteGraph.hexToColor(this.properties["color"], true)),
             is_global:this.properties.is_global,
             scope:scope,
@@ -1165,7 +1279,7 @@ LGraphConstColor.prototype.callbackIsGlobal = function(  )
     if(this.id in this.graph.globals)
         delete this.graph.globals[this.id];
     else{
-        this.graph.globals[this.id] = {name:"vec4_"+this.id, is_color: true, value: this.properties , getValue:function(){return LiteGraph.hexToColor(this.value["color"], true)}};
+        this.graph.globals[this.id] = {name:this.getVarName("vec4"), is_color: true, value: this.properties , getValue:function(){return LiteGraph.hexToColor(this.value["color"], true)}};
     }
 
 
@@ -1213,7 +1327,7 @@ LGraphConstant.prototype.onExecute = function()
 LGraphConstant.prototype.processInputCode = function(scope)
 {
     this.codes[0] = this.shader_piece.getCode(
-        { out_var:"float_"+this.id,
+        { out_var:this.getVarName("float"),
             a:this.properties["value"].toFixed(3),
             is_global:this.properties.is_global,
             scope:scope,
@@ -1241,7 +1355,7 @@ LGraphConstant.prototype.callbackIsGlobal = function(  )
     if(this.id in this.graph.globals)
         delete this.graph.globals[this.id];
     else{
-        this.graph.globals[this.id] = {name:"float_"+this.id, value: this.properties , getValue:function(){return this.value.value}};
+        this.graph.globals[this.id] = {name:this.getVarName("float"), value: this.properties , getValue:function(){return this.value.value}};
     }
 
 
@@ -1372,7 +1486,7 @@ LGraphConstVec2.prototype.onExecute = function()
 LGraphConstVec2.prototype.processInputCode = function(scope)
 {
     this.codes[0] = this.shader_piece.getCode(
-        { out_var:"vec2_"+this.id,
+        { out_var:this.getVarName("vec2"),
             is_global:this.properties.is_global,
         a:this.valueToString(),
         scope:scope,
@@ -1399,7 +1513,7 @@ LGraphConstVec2.prototype.callbackIsGlobal = function(  )
     if(this.id in this.graph.globals)
         delete this.graph.globals[this.id];
     else{
-        this.graph.globals[this.id] = {name:"vec2_"+this.id, value: this.properties , getValue:function(){return [this.value.v1,this.value.v2]}};
+        this.graph.globals[this.id] = {name:this.getVarName("vec2"), value: this.properties , getValue:function(){return [this.value.v1,this.value.v2]}};
     }
 
 
@@ -1454,7 +1568,7 @@ LGraphConstVec3.prototype.onExecute = function()
 LGraphConstVec3.prototype.processInputCode = function(scope)
 {
     this.codes[0] = this.shader_piece.getCode(
-        { out_var:"vec3_"+this.id,
+        { out_var:this.getVarName("vec3"),
             is_global:this.properties.is_global,
         a:this.valueToString(),
         scope:scope,
@@ -1480,7 +1594,7 @@ LGraphConstVec3.prototype.callbackIsGlobal = function(  )
     if(this.id in this.graph.globals)
         delete this.graph.globals[this.id];
     else{
-        this.graph.globals[this.id] = {name:"vec3_"+this.id, value: this.properties , getValue:function(){return [this.value.v1,this.value.v2,this.value.v3]}};
+        this.graph.globals[this.id] = {name:this.getVarName("vec3"), value: this.properties , getValue:function(){return [this.value.v1,this.value.v2,this.value.v3]}};
     }
 
 
@@ -1534,7 +1648,7 @@ LGraphConstVec4.prototype.setValue = function(v1,v2,v3,v4)
 LGraphConstVec4.prototype.processInputCode = function(scope)
 {
     this.codes[0] = this.shader_piece.getCode(
-        { out_var:"vec4_"+this.id,
+        { out_var:this.getVarName("vec4"),
         is_global:this.properties.is_global,
         a:this.valueToString(),
         scope:scope,
@@ -1568,7 +1682,7 @@ LGraphConstVec4.prototype.callbackIsGlobal = function(  )
     if(this.id in this.graph.globals)
         delete this.graph.globals[this.id];
     else{
-        this.graph.globals[this.id] = {name:"vec4_"+this.id, value: this.properties , getValue:function(){return [this.value.v1,this.value.v2,this.value.v3,this.value.v4]}};
+        this.graph.globals[this.id] = {name:this.getVarName("vec4"), value: this.properties , getValue:function(){return [this.value.v1,this.value.v2,this.value.v3,this.value.v4]}};
     }
 
 
@@ -1632,6 +1746,75 @@ LGraphDepth.prototype.processInputCode = function()
 
 LiteGraph.registerShaderNodeType("coordinates/"+LGraphDepth.title, LGraphDepth);
 
+function LGraphInstanceGrid()
+{
+    this.addShaderOutput("position","vec3", {vec3:1});
+    this.addShaderOutput("column","float", {float:1});
+    this.addShaderOutput("row","float", {float:1});
+    this.properties = { Columns:10,
+                        Rows:10,
+                        Spacing:1.0 };
+    this.options = {    Columns:{step:1},
+                        Rows:{step:1},
+                        Spacing:{step:0.01}
+    };
+    // the half is for the cards that divide with errors: 20 / 20 can be a bit less than 1
+    this.row_piece = new PFormula("instance_row", function(w, columns){
+        return ["float", w.target.call("floor", [w.op("float", "/", w.op("float", "+", "v_instance", "0.5"), columns)], "float")];
+    });
+    this.column_piece = new PFormula("instance_column", function(w, columns, row){
+        return ["float", w.target.operation("-", "v_instance", w.op("float", "*", row, columns))];
+    });
+    this.shader_piece = new PFormula("instance_grid", function(w, columns, rows, spacing, column, row){
+        var x = w.op("float", "*", w.op("float", "-", column, columns), spacing);
+        var z = w.op("float", "*", w.op("float", "-", row, rows), spacing);
+        return ["vec3", "vec3(" + x + ",0.0," + z + ")"];
+    });
+}
+
+LGraphInstanceGrid.title = "InstanceGrid";
+LGraphInstanceGrid.desc = "Places each copy of the mesh in a grid on the floor, with its center in the object. Connect it to the vertex offset";
+
+LGraphInstanceGrid.prototype.processInputCode = function(scope)
+{
+    var that = this;
+    var count = function(name){ return Math.max(1, Math.round(that.properties[name]) || 1); };
+    var getCode = function(piece, name, args){
+        return piece.getCode({out_var:that.getVarName(name), args:args, scope:scope, order:that.order});
+    };
+    var columns = PFormula.number(count("Columns"));
+    var id = PInstanceID.getCode({order:this.order-3});
+    var row = getCode(this.row_piece, "row", [columns]);
+    row.setBodyOrder(this.order-2);
+    row.merge(id);
+    var column = getCode(this.column_piece, "column", [columns, row.getOutputVar()]);
+    column.setBodyOrder(this.order-1);
+    column.merge(row);
+    var position = getCode(this.shader_piece, "grid", [PFormula.number((count("Columns") - 1) / 2), PFormula.number((count("Rows") - 1) / 2),
+        PFormula.number(this.properties.Spacing), column.getOutputVar(), row.getOutputVar()]);
+    position.merge(column);
+    this.codes = [position, column, row];
+}
+
+LiteGraph.registerShaderNodeType("coordinates/"+LGraphInstanceGrid.title, LGraphInstanceGrid);
+
+function LGraphNormalLocal()
+{
+    this.addShaderOutput("normal","vec3", {vec3:1});
+
+    this.shader_piece = PNormalLocal;
+}
+
+LGraphNormalLocal.title = "NormalLocal";
+LGraphNormalLocal.desc = "The normal in the space of the object. In a sphere it is the direction from the center, and the vertex offset does not change it";
+
+LGraphNormalLocal.prototype.processInputCode = function()
+{
+    this.codes[0] = this.shader_piece.getCode({order:this.order});
+}
+
+LiteGraph.registerShaderNodeType("coordinates/"+LGraphNormalLocal.title, LGraphNormalLocal);
+
 //UVS
 function LGraphPixelNormalWS()
 {
@@ -1669,7 +1852,7 @@ LGraphSceneDepth.desc = "Distance from the surface to what is seen behind it, li
 
 LGraphSceneDepth.prototype.processInputCode = function(scope)
 {
-    this.codes[0] = this.shader_piece.getCode({out_var:"scene_depth_"+this.id, args:[], scope:scope, order:this.order});
+    this.codes[0] = this.shader_piece.getCode({out_var:this.getVarName("scene_depth"), args:[], scope:scope, order:this.order});
 }
 
 LiteGraph.registerShaderNodeType("coordinates/"+LGraphSceneDepth.title, LGraphSceneDepth);
@@ -1708,7 +1891,7 @@ LGraphUVs.prototype.processInputCode = function(scope)
     this.codes[0] = this.shader_piece.getCode({order:this.order,
                                                 utiling:this.properties.UTiling.toFixed(3),
                                                 vtiling:this.properties.VTiling.toFixed(3),
-                                                out_var:"uvs_"+this.id,
+                                                out_var:this.getVarName("uvs"),
                                                 scope:scope
                                                 }); // I need to check texture id
 }
@@ -1979,6 +2162,7 @@ LGraphShader.prototype.convertCode = function(slot, code) {
 LGraphShader.prototype.generateShader = function(target)
 {
     var that = this;
+    this.graph.updateVarNames();
     var shader = EZShaderLib.withTarget(target, function(){ return that.assembleShader(); });
     shader.instances = Math.min(LGraphShader.MAX_INSTANCES, Math.max(1, Math.round(this.properties.instances) || 1));
     return shader;
@@ -2146,7 +2330,7 @@ LGraphCompsToVec.prototype.processInputCode = function(scope)
 
     this.shader_piece.setType(type);
     var output_code = this.codes[0] = this.shader_piece.getCode(
-        { out_var:type+"_"+this.id,
+        { out_var:this.getVarName(type),
             a:type+"("+vars.join(",")+")",
             scope:scope,
             order:this.order
@@ -2327,7 +2511,7 @@ LGraphTexture.prototype.processInputCode = function(scope)
     if(input_code){
         var texture_name = this.getTextureUniform();
         var color_output = this.codes[1] = this.shader_piece.getCode(
-            {   out_var:"color_"+this.id,
+            {   out_var:this.getVarName("color"),
                 input:input_code.getOutputVar(),
                 texture_id:texture_name,
                 texture_type:texture_type,
@@ -2415,7 +2599,7 @@ LGraphCubemap.prototype.processInputCode = function(scope)
     if(input_code){
         var texture_name = this.getTextureUniform();
         var color_code = this.codes[1] = this.shader_piece.getCode(
-            {   out_var:"color_"+this.id,
+            {   out_var:this.getVarName("color"),
                 input:input_code.getOutputVar(),
                 texture_id:texture_name,
                 scope:scope,
@@ -2542,7 +2726,7 @@ LGraphVecToVec.prototype.processInputCode = function(scope)
     var v = this.getInputCode(0) || EZShaderLib.EMPTY_CODE;
 
     var output_code = this.codes[0] = this.shader_piece.getCode(
-        {   out_var:"float_"+this.id,
+        {   out_var:this.getVarName("float"),
             out_type:"float",
             in_type:this.getInputType(),
             a: v.getOutputVar() || "0.0",
@@ -2552,7 +2736,7 @@ LGraphVecToVec.prototype.processInputCode = function(scope)
     output_code.merge(v);
 
     output_code = this.codes[1] = this.shader_piece.getCode(
-        {   out_var:"vec2_"+this.id,
+        {   out_var:this.getVarName("vec2"),
             out_type:"vec2",
             in_type:this.getInputType(),
             a: v.getOutputVar() || "0.0",
@@ -2562,7 +2746,7 @@ LGraphVecToVec.prototype.processInputCode = function(scope)
     output_code.merge(v);
 
     output_code = this.codes[2] = this.shader_piece.getCode(
-        {   out_var:"vec3_"+this.id,
+        {   out_var:this.getVarName("vec3"),
             out_type:"vec3",
             in_type:this.getInputType(),
             a: v.getOutputVar() || "0.0",
@@ -2572,7 +2756,7 @@ LGraphVecToVec.prototype.processInputCode = function(scope)
     output_code.merge(v);
 
     output_code = this.codes[3] = this.shader_piece.getCode(
-        {   out_var:"vec4_"+this.id,
+        {   out_var:this.getVarName("vec4"),
             out_type:"vec4",
             in_type:this.getInputType(),
             a: v.getOutputVar() || "0.0",
@@ -2779,7 +2963,7 @@ LGraphOperation.prototype.onGetNullCode = function(slot, scope)
     if(slot == 0){
         var code = this.number_piece.getCode(
             {
-                out_var:"float_A"+this.id,
+                out_var:this.getInputVarName("A"),
                 a:this.properties["A"].toFixed(3),
                 scope:scope,
                 order:this.order-1
@@ -2788,7 +2972,7 @@ LGraphOperation.prototype.onGetNullCode = function(slot, scope)
     } else if(slot == 1){
         var code = this.number_piece.getCode(
             {
-                out_var:"float_B"+this.id,
+                out_var:this.getInputVarName("B"),
                 a:this.properties["B"].toFixed(3),
                 scope:scope,
                 order:this.order-1
@@ -2866,7 +3050,7 @@ LGraphClamp.prototype.onGetNullCode = function(slot, scope)
 {
     if(slot == 1){
         var code = this.number_piece.getCode({
-            out_var:"float_"+this.id+""+ slot,
+            out_var:this.getInputVarName(slot),
             a:this.properties["min"].toFixed(3),
             scope:scope,
             order:this.order-1
@@ -2875,7 +3059,7 @@ LGraphClamp.prototype.onGetNullCode = function(slot, scope)
     }
     else if(slot == 2){
         var code = this.number_piece.getCode({
-            out_var:"float_"+this.id+""+ slot,
+            out_var:this.getInputVarName(slot),
             a:this.properties["max"].toFixed(3),
             scope:scope,
             order:this.order-1
@@ -2885,7 +3069,7 @@ LGraphClamp.prototype.onGetNullCode = function(slot, scope)
 
     // x is not connected
     return this.number_piece.getCode({
-        out_var:"float_"+this.id+""+ slot,
+        out_var:this.getInputVarName(slot),
         a:"0.000",
         scope:scope,
         order:this.order-1
@@ -3001,7 +3185,7 @@ LGraphFresnel.prototype.processInputCode = function(scope)
 
     var output_code = this.codes[0] = this.shader_piece.getCode(
         {
-            out_var:"fresnel_"+this.id,
+            out_var:this.getVarName("fresnel"),
             normal:normal,
             exp:code_exp.getOutputVar(),
             scope:scope,
@@ -3097,7 +3281,7 @@ LGraphIf.prototype.processInputCode = function(scope)
     var zero = out_type+"(0.0)"; // for the results that are not connected
     var output_code = this.codes[0] = this.shader_piece.getCode(
         {
-            out_var:"if_"+this.id,
+            out_var:this.getVarName("if"),
             out_type: out_type,
             a: A.getOutputVar() || "0.0",
             b: B.getOutputVar() || "0.0",
@@ -3180,7 +3364,7 @@ LGraphMix.prototype.onGetNullCode = function(slot, scope)
 {
     if(slot == 2){
         var code = this.number_piece.getCode(
-            { out_var:"float_"+this.id,
+            { out_var:this.getVarName("float"),
             a:this.properties["alpha"].toFixed(3),
             scope:scope,
             order:this.order-1
@@ -3262,7 +3446,7 @@ LGraphPanner.prototype.processInputCode = function(scope)
     //(out_var, input, dx, dy, scope, out_type)
 
     var output_code = this.codes[0] = this.shader_piece.getCode(
-        { out_var:"panner_"+this.id,
+        { out_var:this.getVarName("panner"),
         input:code_input.getOutputVar(),
         time:code_time.getOutputVar(),
         dx:this.properties.SpeedX.toFixed(3),
@@ -3351,7 +3535,7 @@ LGraphReflect.prototype.processInputCode = function(scope)
     // (output, incident, normal)
     if(code_incident && code_normal){
         var output_code = this.codes[0] = this.shader_piece.getCode(
-            { out_var: "reflect_" + this.id,
+            { out_var: this.getVarName("reflect"),
                 a: code_incident.getOutputVar(),
                 b: code_normal.getOutputVar(),
                 scope: scope,
@@ -3419,7 +3603,7 @@ LGraphSmooth.prototype.onGetNullCode = function(slot, scope)
 {
     if(slot == 0){
         var code = this.number_piece.getCode({
-                out_var:"float_"+this.id+""+ slot,
+                out_var:this.getInputVarName(slot),
             a:this.properties["lower"].toFixed(3),
             scope:scope,
             order:this.order-1
@@ -3428,7 +3612,7 @@ LGraphSmooth.prototype.onGetNullCode = function(slot, scope)
     }
     else if(slot == 1){
         var code = this.number_piece.getCode({
-            out_var:"float_"+this.id+""+ slot,
+            out_var:this.getInputVarName(slot),
             a:this.properties["upper"].toFixed(3),
             scope:scope,
             order:this.order-1
@@ -3438,7 +3622,7 @@ LGraphSmooth.prototype.onGetNullCode = function(slot, scope)
 
     // the value is not connected
     return this.number_piece.getCode({
-        out_var:"float_"+this.id+""+ slot,
+        out_var:this.getInputVarName(slot),
         a:"0.000",
         scope:scope,
         order:this.order-1
@@ -3550,6 +3734,207 @@ add2ParamNode("Step", "step", "0 if the value is less than the edge, 1 if not", 
 
 })();
 
+// Small calculations that many graphs need, with one input
+(function(){
+
+var any_type = {types_list: {float:1, vec3:1, vec4:1, vec2:1}, use_t:1};
+var number = PFormula.number;
+
+/**
+ * @param {String} type category and title of the node
+ * @param {String} desc
+ * @param {Object} properties
+ * @param {Object} options of the properties
+ * @param {Object} accepts null if it accepts a float or a vector, and gives the same. {float:1} if it is only for numbers
+ * @param {Function} write see PFormula. After the writer it gets the input, the type of the result and the properties
+ */
+function addFormulaNode(type, desc, properties, options, accepts, write)
+{
+    var title = type.split("/")[1];
+    function LGraphFormula()
+    {
+        this._ctor(title);
+        this.properties = Object.assign({}, properties);
+        this.options = LiteGraph.cloneObject(options);
+        this.output_types = accepts;
+        this.out_extra_info = accepts ? {} : any_type;
+        this.intput_types = accepts;
+        this.in_extra_info = accepts ? {} : any_type;
+        LGraph1ParamNode.call(this);
+        this.shader_piece = new PFormula(title.toLowerCase(), write);
+    }
+    LGraphFormula.title = title;
+    LGraphFormula.desc = desc;
+    LGraphFormula.prototype.processInputCode = function(scope)
+    {
+        this.codes = []; // without its input the node has no code
+        var input = this.getInputCode(0);
+        if(!input)
+            return;
+        this.codes[0] = this.shader_piece.getCode({
+            out_var:this.getVarName(title.toLowerCase()),
+            args:[input.getOutputVar(), this.getOutputType(), this.properties],
+            scope:scope,
+            order:this.order
+        });
+        this.codes[0].merge(input);
+    };
+    LiteGraph.extendClass(LGraphFormula, LGraph1ParamNode);
+    LiteGraph.registerShaderNodeType(type, LGraphFormula);
+}
+
+addFormulaNode("math/OneMinus", "1 - A, to turn around a value from 0 to 1", {}, {}, null, function(w, a, type){
+    return [type, w.target.operation("-", "1.0", a)];
+});
+
+addFormulaNode("math/Remap", "Changes the range of a value: from_min becomes to_min, and from_max becomes to_max",
+    {from_min:0.0, from_max:1.0, to_min:0.0, to_max:1.0, limit:false},
+    {from_min:{step:0.01}, from_max:{step:0.01}, to_min:{step:0.01}, to_max:{step:0.01}}, null, function(w, a, type, p){
+    var size = p.from_max - p.from_min;
+    var scaled = w.op(type, "*", w.op(type, "-", a, number(p.from_min)), number(size ? (p.to_max - p.to_min) / size : 0));
+    if(!p.limit)
+        return [type, w.target.operation("+", scaled, number(p.to_min))];
+    var limits = [Number(p.to_min), Number(p.to_max)].sort(function(x, y){ return x - y; });
+    return [type, w.target.call("clamp", [w.op(type, "+", scaled, number(p.to_min))].concat(limits.map(number)), type)];
+});
+
+addFormulaNode("math/PingPong", "Goes from 0 to `length` and back, again and again. With Time it is an animation without jumps",
+    {length:1.0}, {length:{step:0.1}}, {float:1}, function(w, a, type, p){
+    var length = Math.max(0.001, Number(p.length) || 0);
+    var turn = w.op("float", "-", w.call("float", "mod", [a, number(length * 2)]), number(length));
+    return ["float", w.target.operation("-", number(length), w.call("float", "abs", [turn]))];
+});
+
+// https://www.shadertoy.com/view/4djSRW
+addFormulaNode("math/Random", "A random number from 0 to 1 for each number, like the one of InstanceID. Another seed gives other numbers",
+    {seed:0}, {seed:{step:1}}, {float:1}, function(w, a, type, p){
+    var x = w.call("float", "fract", [w.op("float", "*", w.op("float", "+", a, number(p.seed * 17.37 + 1)), "0.1031")]);
+    x = w.op("float", "*", x, w.op("float", "+", x, "33.33"));
+    return ["float", w.target.call("fract", [w.op("float", "*", x, w.op("float", "+", x, x))], "float")];
+});
+
+addFormulaNode("procedural/Lines", "1 where the value is an integer and 0 in the rest: thin lines with the same width, in pixels, at any distance",
+    {width:1.5}, {width:{step:0.1}}, {float:1}, function(w, a, type, p, is_vertex){
+    if(is_vertex) // it has no pixels
+        return ["float", "0.0"];
+    var turn = w.op("float", "-", w.call("float", "fract", [w.op("float", "-", a, "0.5")]), "0.5");
+    var size = w.call("float", "max", [w.call("float", "fwidth", [a]), "0.00001"]);
+    var distance = w.op("float", "/", w.call("float", "abs", [turn]), size);
+    return ["float", w.target.call("clamp", [w.op("float", "-", number(p.width / 2 + 0.5), distance), "0.0", "1.0"], "float")];
+});
+
+})();
+
+// Colors in some positions, mixed between them
+function LGraphGradient()
+{
+    this.addShaderOutput("color","vec4", {vec4:1});
+    this.addShaderOutput("value","float", {float:1});
+    this.addShaderInput("position","float", {float:1});
+    this.properties = { stops:2 };
+    this.options = { stops:{min:2, max:LGraphGradient.MAX_STOPS, step:1, callback:"updateStops", reloadonchange:1} };
+    for(var i = 1; i <= LGraphGradient.MAX_STOPS; ++i){
+        this.properties["color_"+i] = i == 1 ? "#000000" : "#ffffff";
+        this.properties["position_"+i] = i == 1 ? 0 : 1;
+        this.options["color_"+i] = {is_color:true};
+        this.options["position_"+i] = {step:0.01};
+    }
+    this.updateStops();
+
+    // values are the ones of each stop, as they are written in the code
+    this.shader_piece = new PFormula("gradient", function(w, position, type, stops, values){
+        var result = values[0];
+        for(var i = 1; i < stops.length; ++i){
+            var size = Math.max(0.0001, stops[i].position - stops[i - 1].position);
+            var amount = w.op("float", "/", w.op("float", "-", position, PFormula.number(stops[i - 1].position)), PFormula.number(size));
+            var params = [result, values[i], w.call("float", "clamp", [amount, "0.0", "1.0"])];
+            if(i == stops.length - 1)
+                return [type, w.target.call("mix", params, type)];
+            result = w.call(type, "mix", params);
+        }
+    });
+}
+
+LGraphGradient.MAX_STOPS = 6;
+LGraphGradient.title = "Gradient";
+LGraphGradient.desc = "A color for each position. `value` is how bright it is, as a number from 0 to 1";
+
+LGraphGradient.prototype.getCount = function()
+{
+    return Math.min(LGraphGradient.MAX_STOPS, Math.max(2, Math.round(this.properties.stops) || 2));
+}
+
+// only the ones that are used are shown
+LGraphGradient.prototype.updateStops = function()
+{
+    for(var i = 1; i <= LGraphGradient.MAX_STOPS; ++i)
+        this.options["color_"+i].hidden = this.options["position_"+i].hidden = i > this.getCount();
+}
+
+LGraphGradient.prototype.onConfigure = function()
+{
+    ShaderNode.prototype.onConfigure.call(this);
+    this.updateStops();
+}
+
+LGraphGradient.prototype.getStops = function()
+{
+    var stops = [];
+    for(var i = 1; i <= this.getCount(); ++i)
+        stops.push({color: LiteGraph.hexToColor(this.properties["color_"+i], true).map(Number), position: Number(this.properties["position_"+i]) || 0});
+    return stops.sort(function(a, b){ return a.position - b.position; });
+}
+
+LGraphGradient.prototype.processInputCode = function(scope)
+{
+    this.codes = []; // without its input the node has no code
+    var input = this.getInputCode(0);
+    if(!input)
+        return;
+    var that = this;
+    var stops = this.getStops();
+    var getCode = function(name, type, values){
+        var code = that.shader_piece.getCode({
+            out_var:that.getVarName(name),
+            args:[input.getOutputVar(), type, stops, values],
+            scope:scope,
+            order:that.order
+        });
+        code.merge(input);
+        return code;
+    };
+    this.codes[0] = getCode("gradient", "vec4", stops.map(function(stop){ return EZShaderLib.target.color(stop.color); }));
+    // it is a number and not a color, so the target does not convert it
+    this.codes[1] = getCode("gradient_value", "float", stops.map(function(stop){
+        return PFormula.number(0.2126 * stop.color[0] + 0.7152 * stop.color[1] + 0.0722 * stop.color[2]);
+    }));
+}
+
+LGraphGradient.prototype.onDrawBackground = function(ctx)
+{
+    if(this.flags.collapsed)
+        return;
+    var y = this.size[1] - 12, width = this.size[0] - 20;
+    var gradient = ctx.createLinearGradient(10, 0, 10 + width, 0);
+    var stops = this.getStops();
+    var first = Math.min(0, stops[0].position);
+    var last = Math.max(1, stops[stops.length - 1].position);
+    stops.forEach(function(stop){
+        gradient.addColorStop((stop.position - first) / (last - first), "rgb(" + stop.color.slice(0, 3).map(function(value){ return Math.round(value * 255); }).join(",") + ")");
+    });
+    ctx.fillStyle = gradient;
+    ctx.fillRect(10, y, width, 8);
+}
+
+LGraphGradient.prototype.computeSize = function()
+{
+    var size = LGraphNode.prototype.computeSize.apply(this, arguments);
+    size[1] += 14; // for the image of the colors
+    return size;
+}
+
+LiteGraph.registerShaderNodeType("procedural/"+LGraphGradient.title, LGraphGradient);
+
 // The coordinates of the patterns, the ones of the mesh if there is nothing connected
 function getPatternInputs(node, scope)
 {
@@ -3600,7 +3985,7 @@ LGraphNoise.prototype.processInputCode = function(scope)
     var inputs = getPatternInputs(this, scope);
     var octaves = Math.min(6, Math.max(1, Math.round(this.properties.Octaves)));
     var code = this.codes[0] = this.shader_piece.getCode({
-        out_var:"noise_"+this.id,
+        out_var:this.getVarName("noise"),
         args:[inputs.coordinate, Number(this.properties.Scale).toFixed(3), octaves.toFixed(1), inputs.time, inputs.type],
         scope:scope,
         order:this.order
@@ -3635,7 +4020,7 @@ LGraphVoronoi.prototype.processInputCode = function(scope)
 {
     var inputs = getPatternInputs(this, scope);
     var code = (inputs.type == "vec3" ? this.solid_piece : this.shader_piece).getCode({
-        out_var:"voronoi_"+this.id,
+        out_var:this.getVarName("voronoi"),
         args:[inputs.coordinate, Number(this.properties.Scale).toFixed(3), inputs.time, Number(this.properties.Jitter).toFixed(3), inputs.type],
         scope:scope,
         order:this.order
@@ -3674,7 +4059,7 @@ LGraphHeightToNormal.prototype.processInputCode = function(scope)
         return PProcedural.addNextPixel(height, derivative);
     });
     var code = this.codes[0] = this.shader_piece.getCode({
-        out_var:"bump_"+this.id,
+        out_var:this.getVarName("bump"),
         args:[height.getOutputVar(), next[0], next[1], Number(this.properties.Strength).toFixed(4)],
         scope:scope,
         order:this.order

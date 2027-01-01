@@ -16,11 +16,11 @@ void main() {
       vec3 view_dir = normalize(v_pos - cameraPosition);
       vec3 light_dir = normalize(u_light_dir);
       vec3 half_dir = normalize(view_dir + light_dir);
-      vec4 vec4_18 = vec4(1.000,0.627,0.000, 1.0);
-      float float_25 = 0.000;
-      float specular_intensity = float_25;
+      vec4 vec4_13 = vec4(1.000,0.627,0.000, 1.0);
+      float float_17 = 0.000;
+      float specular_intensity = float_17;
       float gloss = 1.0;
-      vec3 diffuse_color = vec4_18.xyz;
+      vec3 diffuse_color = vec4_13.xyz;
       float lambertian = max(dot(light_dir,normal), 0.0);
       vec3 diffuse_light = lambertian * vec3(1.0);
       float ambient_intensity = 0.2;

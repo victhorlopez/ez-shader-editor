@@ -50,18 +50,17 @@ void main() {
       float noise_9 = fractalNoise(v_local_pos * 7.200 + vec3(0.0, 0.0, u_time), 1.0);
       float float_B4 = 3.600;
       vec3 mul_4 = mul_3 * float_B4;
-      float float_B6 = 0.500;
       vec3 sin_5 = sin(mul_4);
-      vec3 mul_6 = sin_5 * float_B6;
-      float float_B7 = 0.500;
-      vec3 add_7 = mul_6 + float_B7;
+      vec3 remap_6_1 = sin_5 - -1.00000;
+      vec3 remap_6_2 = remap_6_1 * 0.50000;
+      vec3 remap_6 = remap_6_2 + 0.00000;
        if (noise_9 < u_alpha_threshold)
       {
            discard;
       }
       float specular_intensity = float_13;
       float gloss = 1.0;
-      vec3 diffuse_color = add_7.xyz;
+      vec3 diffuse_color = remap_6.xyz;
       float lambertian = max(dot(light_dir,normal), 0.0);
       vec3 diffuse_light = lambertian * vec3(1.0);
       float ambient_intensity = 0.2;

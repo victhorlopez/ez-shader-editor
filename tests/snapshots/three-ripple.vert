@@ -23,10 +23,10 @@ void main() {
       float float_B4 = 50.000;
       float mul_4 = length_3 * float_B4;
       float add_6 = mul_4 + u_time;
+      float float_B8 = 0.030;
       float sin_7 = sin(add_6);
-      float float_B12 = 0.030;
-      float mul_12 = sin_7 * float_B12;
-      pos += normal * mul_12;
+      float mul_8 = sin_7 * float_B8;
+      pos += normal * mul_8;
       v_pos = (modelMatrix * vec4(pos,1.0)).xyz;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(pos,1.0);
 }

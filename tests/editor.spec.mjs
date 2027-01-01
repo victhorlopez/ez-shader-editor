@@ -219,6 +219,64 @@ test('Remove in the menu connects its neighbours', async ({ editor, page }) => {
     expect((await editor.expectCompiled()).fragment).not.toContain('sin(');
 });
 
+async function rename(editor, type, title) {
+    await openMenu(editor, type);
+    await menuEntry(editor.page, 'Title').click();
+    const input = editor.page.locator('.graphdialog input');
+    await input.fill(title);
+    await input.press('Enter');
+    await expect(input).toHaveCount(0);
+}
+
+test('the title of a node is in the name of its variable', async ({ editor }) => {
+    await buildSinGraph(editor);
+    expect((await editor.expectCompiled()).fragment).toMatch(/\bsin_\d+ = /);
+    await rename(editor, 'math/Sin', ' Ola  r\u00e1pida (\u6c34) #2 ');
+    expect((await editor.expectCompiled()).fragment).toMatch(/\bsin_Ola_rapida_2 = /);
+    await rename(editor, 'math/Sin', '\u6c34'); // nothing that can be used
+    expect((await editor.expectCompiled()).fragment).toMatch(/\bsin_\d+ = /);
+    await rename(editor, 'math/Sin', 'wave');
+    expect((await editor.expectCompiled()).fragment).toMatch(/\bsin_wave = /);
+    await rename(editor, 'math/Sin', '');
+    expect(await editor.page.evaluate(() => testGraph.findNodesByType('math/Sin')[0].title)).toBe('Sin');
+    expect((await editor.expectCompiled()).fragment).toMatch(/\bsin_\d+ = /);
+});
+
+test('nodes with similar titles have different variables', async ({ editor }) => {
+    await buildSinGraph(editor);
+    const names = await editor.page.evaluate(() => {
+        const titles = [['Mul', 'a'], ['Mul', 'a'], ['Mul', 'a x'], ['Mul', 'a b'], ['Mul', '7'], ['Mul', 'dir'], ['Add', 'a 1'], ['Mul', 'a 1']];
+        const nodes = titles.map(([type, title]) => {
+            const node = LiteGraph.createNode('math/' + type);
+            testGraph.add(node);
+            node.title = title;
+            return node;
+        });
+        testGraph.updateVarNames();
+        return nodes.map((node) => node.var_name.replace(new RegExp('_id' + node.id + '$'), '_ID'));
+    });
+    expect(names).toEqual(['a', 'a_ID', 'a_x_ID', 'a_b', '7_ID', 'dir_ID', 'a_1', 'a_1_ID']);
+});
+
+test('the uniform of a global node follows its title', async ({ editor, page }) => {
+    await buildSinGraph(editor);
+    await editor.select('constants/Color');
+    await editor.property('is_global').locator('input').click();
+    await rename(editor, 'constants/Color', 'Main color');
+    expect((await editor.expectCompiled()).fragment).toMatch(/\bvec4_Main_color\b/);
+    expect(await page.evaluate(() => testGraph.shader_output.globals[testGraph.findNodesByType('constants/Color')[0].id].name)).toBe('vec4_Main_color');
+});
+
+// Also the nodes that make several variables
+for (const graph of ['lava.json', 'stylized_water.json', 'explosion.json', 'material.json', 'wobbly_ball.json', 'instancing_grid.json', 'hologram.json', 'fake_volume.json']) {
+    test('all the nodes can have the same title: ' + graph, async ({ editor, page }) => {
+        await editor.open(graph);
+        await page.evaluate(() => testGraph._nodes.forEach((node) => { node.title = 'My node'; }));
+        await editor.apply();
+        expect((await editor.expectCompiled()).fragment).toContain('_My_node');
+    });
+}
+
 test('the menu of the background adds nodes', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const { x, y } = await editor.graphPoint([60, 400]);

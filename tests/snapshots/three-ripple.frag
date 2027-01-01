@@ -82,11 +82,11 @@ void main() {
       vec3 bump_11_slope = sign(bump_11_det) * ((add_10_nx - add_10) * bump_11_x + (add_10_ny - add_10) * bump_11_y);
       vec3 bump_11 = normalize(abs(bump_11_det) * normal - 0.0300 * bump_11_slope);
       normal = normalize(bump_11.xyz);
-      vec4 vec4_8 = vec4(1.000,1.000,1.000, 1.0);
+      vec4 vec4_12 = vec4(1.000,1.000,1.000, 1.0);
       float float_16 = 0.000;
       float specular_intensity = float_16;
       float gloss = 1.0;
-      vec3 diffuse_color = vec4_8.xyz;
+      vec3 diffuse_color = vec4_12.xyz;
       float lambertian = max(dot(light_dir,normal), 0.0);
       vec3 diffuse_light = lambertian * vec3(1.0);
       float ambient_intensity = 0.2;

@@ -32,11 +32,10 @@ const noise_9 = fractalNoise(add(mul(v_local_pos, 7.200), vec3(0.0, 0.0, u_time)
 const float_B4 = float(3.600).toVar();
 const mul_4 = mul(mul_3, float_B4);
 const sin_5 = sin(mul_4);
-const float_B6 = float(0.500).toVar();
-const mul_6 = mul(sin_5, float_B6);
-const float_B7 = float(0.500).toVar();
-const add_7 = add(mul_6, float_B7);
-material.colorNode = add_7.xyz;
+const remap_6_1 = sub(sin_5, -1.00000);
+const remap_6_2 = mul(remap_6_1, 0.50000);
+const remap_6 = add(remap_6_2, 0.00000);
+material.colorNode = remap_6.xyz;
 material.maskNode = greaterThanEqual(noise_9, u_alpha_threshold);
 { // vertex shader
     const v_instance = float(instanceIndex);

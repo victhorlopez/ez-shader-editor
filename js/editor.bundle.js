@@ -8976,7 +8976,7 @@ function te(e) {
 			min: r.min,
 			max: r.max,
 			choices: r.multichoice,
-			color: n === "color",
+			color: n === "color" || r.is_color,
 			callback: r.callback,
 			reload: r.reloadonchange
 		}));
