@@ -5,11 +5,13 @@ const write = (urls, is_cube, indent) => is_cube ? `[\n${urls.map((url) => `${in
 /**
  * textures.js: the addresses of the images, by uniform
  *
+ * @param {Array} sources [{shader, name}], name is the one of the addresses in the code. Without it they are the ones of the material
  * @return {Promise<Object>} text, or null if there is nothing to write, has_environment, if it could be read, and is_hdr, if it is a .hdr and not six images
  */
-export async function writeTextures({ shader, renderer }, assets, { images, environment }) {
+export async function writeTextures(sources, renderer, assets, { images, environment }) {
     const parts = [];
-    if (shader.samplers.length) {
+    for (const { shader, name: urls_name = 'urls' } of sources) {
+        if (!shader.samplers.length) continue;
         if (renderer.texture_loader) parts.push(renderer.texture_loader);
         const lines = [];
         for (const { uniform, name, cube } of shader.samplers) {
@@ -17,7 +19,7 @@ export async function writeTextures({ shader, renderer }, assets, { images, envi
             lines.push(urls ? `    ${uniform}: ${write(urls, cube, '    ')},\n`
                 : `    // ${uniform}: ${cube ? '[px, nx, py, ny, pz, nz]' : "'...'"}, // ${clean(name)}, it is not included\n`);
         }
-        parts.push(`// The images of the material, for loadTextures\nexport const urls = {\n${lines.join('')}};\n`);
+        parts.push(`// The images of the ${urls_name === 'urls' ? 'material, for loadTextures' : 'post-process'}\nexport const ${urls_name} = {\n${lines.join('')}};\n`);
     }
     const hdr = environment && renderer.has_lighting ? await assets.addHdr() : null;
     const urls = hdr || (environment ? await assets.addImage('cube_default', true) : null);

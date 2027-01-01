@@ -135,7 +135,7 @@ export function App({ editor, agent }) {
     const actions = {
         onLoad: () => setPopup({ type: 'graph' }),
         onDownload: () => setPopup({ type: 'download' }),
-        onExport: () => setPopup(editor.can_export ? { type: 'export' } : { type: 'alert', message: 'A post-process can not be exported yet. Download saves its graph.' }),
+        onExport: () => setPopup({ type: 'export' }),
         onShare: share,
         onAgent: () => setPopup({ type: 'agent' }),
         has_agent: agent.actions.length > 0,

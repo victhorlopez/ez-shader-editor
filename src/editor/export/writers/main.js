@@ -1,15 +1,16 @@
 import { describeMaterial } from './textures.js';
 
 // main.js: the scene, with only three.js. What depends on the renderer is in stage.js
-export function writeMain(source, { controls, has_environment }) {
+export function writeMain(source, { controls, has_environment, has_pipeline }) {
     const { shader, renderer } = source;
     const { imports, has_textures } = describeMaterial(source);
     const update = renderer.writeUpdate(shader);
     const names = ['createRenderer', 'createSurroundings', 'loadGeometry', 'view', ...(has_environment ? ['addEnvironment'] : [])];
+    const render = has_pipeline ? 'pipeline.render()' : 'renderer.render(scene, camera)';
     return `// Made with ez-shader-editor: the scene of its preview.
 import { ${shader.instances > 1 ? 'InstancedMesh' : 'Mesh'}, PerspectiveCamera, Scene } from 'three';
 ${controls ? "import { OrbitControls } from 'three/addons/controls/OrbitControls.js';\n" : ''}${imports.join('\n')}
-import { ${names.join(', ')} } from './stage.js';
+${has_pipeline ? "import { createPipeline } from './pipeline.js';\n" : ''}import { ${names.join(', ')} } from './stage.js';
 
 const renderer = await createRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -31,7 +32,7 @@ mesh.position.set(...view.mesh);
 mesh.frustumCulled = false; // the vertices can be moved by the shader
 mesh.renderOrder = 2;
 scene.add(mesh);
-
+${has_pipeline ? 'const pipeline = await createPipeline(renderer, scene, camera);\n' : ''}
 function resize() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
@@ -45,7 +46,7 @@ renderer.setAnimationLoop(() => {
     const time = performance.now() / 1000;
     const delta = time - last;
     last = time;
-${update.map((line) => `    ${line}\n`).join('')}    renderer.render(scene, camera);
-});` : 'renderer.setAnimationLoop(() => renderer.render(scene, camera));'}
+${update.map((line) => `    ${line}\n`).join('')}    ${render};
+});` : `renderer.setAnimationLoop(() => ${render});`}
 `;
 }

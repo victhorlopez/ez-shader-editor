@@ -10,7 +10,7 @@ import { getModelSize, packModel, readModelFile, unpackModel } from './model.js'
 import { known, readChoice, saveChoice } from './preferences.js';
 import { describeNode } from './properties.js';
 import { createLive, renderers } from './renderers.js';
-import { CopyShaders, createCopy, getKind, hasPostProcess, kinds, readEffects, readSubject } from './postprocess.js';
+import { CopyShaders, createCopy, getKind, hasPostProcess, kinds, plain_subject, readEffects, readSubject } from './postprocess.js';
 import { clearLink, createLink, hasLink, pack, unpack } from './share.js';
 import { Previews } from './previews.js';
 import { Textures } from './textures.js';
@@ -545,9 +545,15 @@ export class Editor {
         }
     }
 
-    #getEffectShaders(errors) {
+    // The ones over the material that are on: [{name, shader}]
+    #getEffects(errors) {
         if (!this.has_postprocess) return [];
-        return this.postprocess.filter(({ is_on }) => is_on).map((effect) => this.#getCopyShader(effect, errors)).filter(Boolean);
+        return this.postprocess.filter(({ is_on }) => is_on).map((effect) => ({ name: effect.name, shader: this.#getCopyShader(effect, errors) }))
+            .filter(({ shader }) => shader);
+    }
+
+    #getEffectShaders(errors) {
+        return this.#getEffects(errors).map(({ shader }) => shader);
     }
 
     draw() {
@@ -938,14 +944,9 @@ export class Editor {
         return result && { name: result.file.name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(result.file.content)}` };
     }
 
-    // A post-process can not be exported yet
-    get can_export() {
-        return this.kind === 'material';
-    }
-
     // What can be exported with this renderer, see export/index.js
     getExportFormats() {
-        return this.#renderer ? describeFormats(this.#renderer) : [];
+        return this.#renderer ? describeFormats(this.#renderer, { kind: this.kind, effects: this.postprocess.filter(({ is_on }) => is_on) }) : [];
     }
 
     // What Export gives. null if there is no shader
@@ -953,16 +954,29 @@ export class Editor {
         await this.settle();
         const result = this.#writeShader();
         if (!result) return null;
-        return createExport({ ...result, renderer: this.#renderer, textures: this.textures, view: this.view, content: this.getContent() }, options);
+        const errors = [];
+        const is_material = this.kind === 'material';
+        const effects = is_material ? this.#getEffects(errors) : [{ name: 'Graph', ...result }];
+        const subject = is_material ? null : this.#getCopyShader(this.subject || plain_subject, errors);
+        if (errors.length) throw new Error(errors.join('. '));
+        const source = {
+            ...(is_material ? result : this.#writeFile(subject)),
+            effects: effects.map((effect) => ({ ...effect, exportFile: (options) => this.graph.shader_target.exportFile(effect.shader, null, options) })),
+        };
+        return createExport({ ...source, kind: this.kind, renderer: this.#renderer, textures: this.textures, view: this.view, content: this.getContent() }, options);
     }
 
     #writeShader() {
         let shader = this.graph.shader_output;
-        if (!shader || !this.can_export) return null;
+        if (!shader) return null;
         if (this.live_update) { // the globals can have other values since it was compiled
             shader = this.graph.generateShader(this.graph.shader_target);
             this.#addSceneGlobals(shader);
         }
+        return this.#writeFile(shader);
+    }
+
+    #writeFile(shader) {
         return { shader, file: this.graph.shader_target.exportFile(shader, this.view.flags) };
     }
 

@@ -81,6 +81,7 @@ async function takePreview(page) {
     const result = await page.evaluate(async () => {
         vik.app.view.show_grid = false;
         await vik.app.settle();
+        for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame); // until it is drawn without the grid
         const canvas = document.getElementById('preview_canvas');
         const size = { width: canvas.clientWidth, height: canvas.clientHeight };
         return new Promise((resolve) => requestAnimationFrame(() => resolve({ size, data: canvas.toDataURL().split(',')[1] })));
@@ -397,4 +398,217 @@ test('the .glb is only for node materials', async ({ editor, page, renderer }) =
     await editor.open('lee.json');
     await page.locator('#export_code').click();
     await expect(page.locator('#export_format_glb')).toBeDisabled();
+});
+
+// ---- Post-processes
+
+const preview = { limit: 2 };
+const onlyNodes = (renderer) => test.skip(renderer !== 'three-nodes', 'only the node materials have them');
+
+// The preview with the post-processes, and without them
+async function takeBoth(page) {
+    const image = await takePreview(page);
+    await page.evaluate(() => vik.app.togglePostProcess());
+    const without = await takePreview(page);
+    await page.evaluate(() => vik.app.togglePostProcess());
+    return { ...image, without: without.image };
+}
+
+// It is like the preview, and not like the preview without them
+async function expectEffect(page, { image, without }, scene) {
+    fs.writeFileSync(test.info().outputPath('preview.png'), image);
+    fs.writeFileSync(test.info().outputPath('scene.png'), scene);
+    const difference = await compare(page, [image, scene]);
+    expect(difference).toBeLessThan(preview.limit);
+    expect(difference, 'the effect is not seen').toBeLessThan(await compare(page, [without, scene]) / 2);
+}
+
+for (const [graph, single] of [['outline.json', false], ['pixelate.json', true], ['chromatic_aberration.json', false], ['vignette.json', true]]) {
+    test(`the scene of the post-process ${graph} looks like the preview${single ? ', in one file' : ''}`, async ({ editor, page, context, renderer }) => {
+        onlyNodes(renderer);
+        await editor.open(graph);
+        await stopTime(page);
+        await editor.expectCompiled();
+        const both = await takeBoth(page);
+        const { data } = await exportFile(page, { ...all, single });
+        const files = single ? { 'index.html': data } : unzip(data);
+        if (!single) expect(Object.keys(files)).toEqual(expect.arrayContaining(['pipeline.js', 'effects/GraphEffect.js', 'material.three.js']));
+        await expectEffect(page, both, await run(context, files, both.size, { image: both.image, ...preview }));
+    });
+}
+
+test('a post-process without a material under it has the grey one', async ({ editor, page, context, renderer }) => {
+    onlyNodes(renderer);
+    await editor.open('empty_postprocess.json');
+    const { size, image } = await takePreview(page);
+    const files = unzip((await exportFile(page, all)).data);
+    expect(await compare(page, [image, await run(context, files, size, { image, ...preview })])).toBeLessThan(preview.limit);
+});
+
+for (const format of ['scene', 'react']) {
+    test(`the ${format} of a material can have its post-processes, in order`, async ({ editor, page, context, renderer }) => {
+        onlyNodes(renderer);
+        await editor.open('lee.json');
+        await page.evaluate(async () => {
+            for (const name of ['Outline', 'Vignette', 'Pixelate', 'Pixelate']) await vik.app.addEffect(name);
+            vik.app.toggleEffect(vik.app.postprocess[1]);
+        });
+        await editor.expectCompiled();
+        const both = await takeBoth(page);
+        const files = unzip((await exportFile(page, { ...all, format, vite: format === 'react', postprocess: true })).data);
+        expect(Object.keys(files).filter((name) => name.startsWith('effects/'))).toEqual(['effects/OutlineEffect.js', 'effects/PixelateEffect.js', 'effects/PixelateEffect2.js']);
+        const calls = [...files['pipeline.js'].toString().matchAll(/color = create(\w+)/g)].map(([, name]) => name);
+        expect(calls).toEqual(['OutlineEffect', 'PixelateEffect', 'PixelateEffect2']);
+        const built = format === 'react' ? await buildProject(files, 'react') : files;
+        await expectEffect(page, both, await run(context, built, both.size, { image: both.image, ...preview }));
+
+        const without = unzip((await exportFile(page, { ...all, format, vite: format === 'react', postprocess: false })).data);
+        expect(Object.keys(without).join()).not.toMatch(/effects|pipeline/);
+    });
+}
+
+test('a material alone does not have its post-processes', async ({ editor, page, renderer }) => {
+    onlyNodes(renderer);
+    await editor.open('lava.json');
+    const before = (await exportFile(page)).data.toString();
+    await page.evaluate(() => vik.app.addEffect('Outline'));
+    expect((await exportFile(page)).data.toString()).toBe(before);
+    await page.locator('#export_code').click();
+    await expect(page.locator('#export_postprocess')).toHaveCount(0);
+    await page.locator('#export_format_glb').check();
+    await expect(page.locator('#export_notes')).toContainText('The post-processes are not in it', { timeout: 15000 });
+});
+
+// An image, and a number that can be changed from outside
+function addTint(page) {
+    return page.evaluate(async () => {
+        const { graph } = vik.app;
+        const [color, image, number, mix] = ['postprocess/SceneColor', 'texture/TextureSample', 'constants/Number', 'math/Mix'].map((type) => {
+            const node = LiteGraph.createNode(type);
+            graph.add(node);
+            return node;
+        });
+        Object.assign(image.properties, { name: 'lee', texture_url: 'assets/textures/texture/lee.jpg' });
+        number.properties.value = 0.5;
+        number.properties.is_global = true;
+        number.properties.global_name = 'amount';
+        number.callbackIsGlobal?.();
+        color.connect(0, mix, 0);
+        image.connect(1, mix, 1);
+        number.connect(0, mix, 2);
+        mix.connect(0, graph.getOutputNode(), 0);
+        vik.app.compile(true, true);
+        await vik.app.settle();
+    });
+}
+
+// A scene that is not ours, with its own objects and its own effect after the one of the file
+const others = (main) => ({
+    'index.html': Buffer.from(`<!DOCTYPE html><style>body { margin: 0 } canvas { display: block }</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+"three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js", "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js" } }</script>
+<body><script type="module" src="./main.js"></script></body>`),
+    'main.js': Buffer.from(`import * as THREE from 'three/webgpu';
+import { pass, vec4 } from 'three/tsl';
+import * as file from './postprocess.js';
+${main}
+const renderer = new THREE.WebGPURenderer({ antialias: true });
+await renderer.init();
+renderer.setSize(300, 300);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0.2, 0.4, 0.8);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 50);
+camera.position.z = 4;
+for (const x of [-1, 1]) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    mesh.position.x = x;
+    scene.add(mesh);
+}
+const draw = await create(renderer, scene, camera);
+renderer.setAnimationLoop(draw);
+document.body.append(renderer.domElement);
+`),
+});
+
+test('the file works in the scene of someone else, alone or with other effects', async ({ editor, page, context, renderer }) => {
+    onlyNodes(renderer);
+    await editor.open('outline.json');
+    const exported = await exportFile(page, { format: 'postprocess' });
+    expect(exported.name).toBe('postprocess.js');
+    const size = { width: 300, height: 300 };
+    const draw = (main) => run(context, { ...others(main), 'postprocess.js': exported.data }, size);
+    const [plain, alone, own, inverted] = [
+        await draw('const create = (renderer, scene, camera) => () => renderer.render(scene, camera);'),
+        await draw(`const create = (renderer, scene, camera) => {
+            const pipeline = file.createPostProcessPipeline(renderer, scene, camera);
+            return () => pipeline.render();
+        };`),
+        await draw(`const create = (renderer, scene, camera) => {
+            const scenePass = pass(scene, camera, { samples: 0 });
+            const pipeline = new THREE.RenderPipeline(renderer, file.createPostProcess(scenePass, camera));
+            return () => pipeline.render();
+        };`),
+        await draw(`const create = (renderer, scene, camera) => {
+            const scenePass = pass(scene, camera, { samples: 0 });
+            const color = vec4(scenePass.rgb.oneMinus(), 1);
+            const pipeline = new THREE.RenderPipeline(renderer, file.createPostProcess(scenePass, camera, { color }));
+            return () => pipeline.render();
+        };`),
+    ];
+    expect(await compare(page, [plain, alone])).toBeGreaterThan(1); // the lines
+    expect(await compare(page, [alone, own])).toBeLessThan(0.1);
+    expect(await compare(page, [alone, inverted])).toBeGreaterThan(50);
+});
+
+for (const single of [false, true]) {
+    test(`a post-process has its images and its values, ${single ? 'in one file' : 'in files'}`, async ({ editor, page, context, renderer }) => {
+        onlyNodes(renderer);
+        await editor.open('empty_postprocess.json');
+        await addTint(page);
+        await editor.expectCompiled();
+        const { name, data } = await exportFile(page, { format: 'postprocess', images: true, single });
+        const files = single ? { [name]: data } : unzip(data);
+        expect(Object.keys(files)).toEqual(single ? ['postprocess.js'] : ['postprocess.js', 'textures.js', 'textures/lee.jpg']);
+        const draw = (amount) => run(context, { ...others(`import { postProcess_urls } from './${single ? 'postprocess' : 'textures'}.js';
+            const create = async (renderer, scene, camera) => {
+                const textures = await file.loadPostProcessTextures(postProcess_urls);
+                const pipeline = file.createPostProcessPipeline(renderer, scene, camera, { textures });
+                const { uniforms } = pipeline.outputNode;
+                if (Object.keys(uniforms).length !== 1) throw new Error('it has other values');
+                Object.values(uniforms)[0].value = ${amount};
+                return () => pipeline.render();
+            };`), ...files }, { width: 300, height: 300 });
+        const [scene, mixed, image] = [await draw(0), await draw(0.5), await draw(1)];
+        expect(await compare(page, [scene, image])).toBeGreaterThan(20);
+        expect(await compare(page, [scene, mixed])).toBeGreaterThan(5);
+        expect(await compare(page, [mixed, image])).toBeGreaterThan(5);
+    });
+}
+
+test('the React component of a post-process looks like the preview', async ({ editor, page, context, renderer }) => {
+    onlyNodes(renderer);
+    await editor.open('pixelate.json');
+    await editor.expectCompiled();
+    const both = await takeBoth(page);
+    const files = unzip((await exportFile(page, { ...all, format: 'react_postprocess', vite: true })).data);
+    // React mounts everything twice there, so what it frees has to work again
+    files['main.jsx'] = Buffer.from(files['main.jsx'].toString().replace("import { createRoot", "import { StrictMode } from 'react';\nimport { createRoot").replace('<App />', '<StrictMode><App /></StrictMode>'));
+    await expectEffect(page, both, await run(context, await buildProject(files, 'react'), both.size, { image: both.image, ...preview }));
+    const alone = unzip((await exportFile(page, { format: 'react_postprocess', vite: false })).data);
+    expect(Object.keys(alone)).toEqual(['GraphPostProcess.jsx', 'postprocess.js']);
+});
+
+test('the popup has what a post-process can be', async ({ editor, page, renderer }) => {
+    onlyNodes(renderer);
+    editor.changes_renderer = true;
+    await editor.open('outline.json');
+    await page.locator('#export_code').click();
+    const formats = page.locator('[name="export_format"]');
+    await expect(formats).toHaveCount(3);
+    await expect(page.locator('#export_format_glb')).toHaveCount(0);
+    await expect(page.locator('#export_files')).toContainText('postprocess.js');
+    await page.locator('#export_kind').selectOption('three');
+    await expect(page.locator('#export_error')).toContainText('only works with node materials');
+    await expect(page.locator('#export_download')).toHaveCount(0);
+    editor.errors.length = 0; // the post-process says it too
 });

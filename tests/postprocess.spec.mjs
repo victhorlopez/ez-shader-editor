@@ -271,9 +271,3 @@ test('an agent gets the nodes of a post-process', async ({ editor, page }) => {
     expect((await run('edit_graph', { changes: [{ do: 'add', name: 'Edge', type: 'math/Fresnel' }] })).error).toContain('math/Fresnel');
 });
 
-test('it is not exported as a material', async ({ editor, page }) => {
-    await editor.open('outline.json');
-    await page.locator('#export_code').click();
-    await expect(page.getByText('can not be exported yet')).toBeVisible();
-    expect(await page.evaluate(() => vik.app.exportShader())).toBeNull();
-});

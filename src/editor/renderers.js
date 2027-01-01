@@ -45,6 +45,8 @@
  *   getMesh(view)                           promise of {modules, file}: what makes the mesh, and its file as {path, data, type} or null
  *   writeStage(shader, view, options)       code of stage.js. options is {mesh_url, has_environment, is_hdr}. It exports view, createRenderer,
  *                                           loadGeometry, createSurroundings, and addEnvironment with has_environment
+ *   writePipeline(effects)                  code of pipeline.js, with createPipeline(renderer, scene, camera): a promise of what draws the scene with the
+ *                                           post-processes, that has render(). effects are the ones of createEffects, in export/writers/effects.js
  *   writeUpdate(shader)                     lines for each frame, that use `material`, `time` and `delta`
  *   createGlb(shader, view, {size})         promise of {blob, images, notes}, see three-glb.js
  *

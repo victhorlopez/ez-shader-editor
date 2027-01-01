@@ -29,7 +29,7 @@ export class PostProcess {
 
     // A depth with several samples for each pixel can't be read in all the browsers, so what needs it has only one
     #getPass(shaders) {
-        const has_depth = shaders.some(({ material_code }) => /\bconst depth = /.test(material_code));
+        const has_depth = shaders.some(({ reads_depth }) => reads_depth);
         return this.#passes[has_depth] ??= TSL.pass(this.#scene, this.#camera, has_depth ? { samples: 0 } : undefined);
     }
 

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { choices, destinations, formats as all_formats, isUsed } from '../../editor/export/index.js';
 import { hljs } from '../../editor/libraries.js';
+import { kinds } from '../../editor/postprocess.js';
 import { readChoice, saveChoice } from '../../editor/preferences.js';
 import { useEditor } from '../useEditor.js';
 import { Popup } from './Popup.jsx';
@@ -107,8 +108,9 @@ export function Export({ onClosed }) {
     const format = formats.find(({ id, is_available }) => is_available && id === options.format) || formats.find(({ is_available }) => is_available);
 
     async function create(others) {
+        if (!format) throw new Error('a post-process only works with node materials');
         const result = await editor.createExport({ ...options, format: format.id, ...others });
-        if (!result) throw new Error('There is no material');
+        if (!result) throw new Error(`there is no ${kinds[editor.kind]}`);
         return result;
     }
 
@@ -190,7 +192,7 @@ export function Export({ onClosed }) {
                 {places.filter(([, { help }]) => help).map(([id, { help }]) => <div key={id} className="mt-[8px] border-t border-line pt-[8px] text-[11px] leading-[130%] text-text">{help}</div>)}
             </div>
             <div className="flex min-w-0 grow flex-col">
-                {editor.material_error && <div role="alert" className="bg-[#3a1c1c] px-[8px] py-[5px] text-[11px] text-[#f0b0b0]">The material does not compile, so what is exported will not work</div>}
+                {editor.material_error && <div role="alert" className="bg-[#3a1c1c] px-[8px] py-[5px] text-[11px] text-[#f0b0b0]">The {kinds[editor.kind]} does not compile, so what is exported will not work</div>}
                 {result?.error && <div id="export_error" role="alert" className="p-[10px]">{result.error}</div>}
                 {result?.notes?.length > 0 && <ul id="export_notes" className="m-0 bg-title py-[5px] pr-[8px] pl-[22px] text-[11px] wrap-anywhere">{result.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
                 <div id="export_files" role="tablist" className="scroll-thin flex max-h-[84px] shrink-0 flex-wrap overflow-auto border-b border-[#252c39] bg-button">
