@@ -156,6 +156,24 @@ test('the inputs of Output depend on the material', async ({ editor, page }) => 
     await expect.poll(used).toHaveLength(10); // with `material`
 });
 
+test('the material is a property of Output, saved in the graph', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const read = () => page.evaluate(() => {
+        const { graph, output } = { graph: vik.app.getContent(), output: vik.app.output };
+        const { title, properties } = graph.nodes.find(({ type }) => type === 'core/Output');
+        return { seen: output.getTitle(), title: title ?? 'Output', material: graph.material, is_twice: 'material' in properties };
+    });
+    expect(await read()).toEqual({ seen: 'Output \u00b7 Standard', title: 'Output', material: 'standard', is_twice: false });
+    await editor.property('material').locator('select').selectOption('physical');
+    expect(await read()).toEqual({ seen: 'Output \u00b7 Physical', title: 'Output', material: 'physical', is_twice: false });
+    await page.evaluate(() => {
+        const node = LiteGraph.createNode('constants/Number');
+        testGraph.add(node);
+        vik.app.select(node);
+    });
+    await expect(page.locator('#material_select')).toHaveCount(0);
+});
+
 test('a graph can not run its own code', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const result = await page.evaluate(async () => {
