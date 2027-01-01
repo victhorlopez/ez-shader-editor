@@ -12,6 +12,10 @@ const { float, vec3, vec4 } = TSL;
 const rgb = (node) => vec4(node, 1);
 const grey = (node) => vec4(vec3(node), 1);
 const alpha = (node) => vec4(1, 1, 1, node);
+const direction = (node) => { // its direction in red and green, and its length in blue
+    const length = TSL.length(node);
+    return vec4(node.div(TSL.max(length, 0.0001)).mul(0.5).add(0.5), length, 1);
+};
 
 /**
  * The inputs of the material
@@ -21,6 +25,7 @@ const alpha = (node) => vec4(1, 1, 1, node);
  *   factor   the one that is multiplied by the image. It is the value without the node
  *   write    puts the value in the channel that glTF reads
  *   is_color if the image is in sRGB
+ *   min      of the value, 0 if it is not there
  */
 const inputs = [
     { node: 'emissiveNode', map: 'emissiveMap', factor: 'emissive', write: rgb, is_color: true },
@@ -35,6 +40,7 @@ const inputs = [
     { node: 'iridescenceNode', map: 'iridescenceMap', factor: 'iridescence', write: grey },
     { node: 'transmissionNode', map: 'transmissionMap', factor: 'transmission', write: grey },
     { node: 'thicknessNode', map: 'thicknessMap', factor: 'thickness', write: grey },
+    { node: 'anisotropyNode', map: 'anisotropyMap', factor: 'anisotropy', write: direction, min: -1 },
 ];
 const copied = ['ior', 'sheen', 'envMapIntensity'];
 
@@ -201,13 +207,13 @@ async function createMaterial(baker, source, reads_behind, notes) {
         result.alphaTest = maskNode ? 0.5 : 0;
     }
     if (source.normalNode && 'normalMap' in result) result.normalMap = await baker.bake(getTangentNormal(source.normalNode), false);
-    for (const { node, map, factor, write, is_color } of inputs) {
+    for (const { node, map, factor, write, is_color, min = 0 } of inputs) {
         if (!(map in result)) continue;
         if (!nodes[node]) {
             if (typeof source[factor] === 'number') result[factor] = source[factor];
             continue;
         }
-        result[map] = await baker.bake(write(is_color ? TSL.sRGBTransferOETF(vec3(nodes[node])) : TSL.clamp(nodes[node], 0, 1)), is_color);
+        result[map] = await baker.bake(write(is_color ? TSL.sRGBTransferOETF(vec3(nodes[node])) : TSL.clamp(nodes[node], min, 1)), is_color);
         if (result[factor].isColor) result[factor].set(0xffffff);
         else result[factor] = 1;
     }
