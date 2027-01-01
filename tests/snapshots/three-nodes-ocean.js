@@ -32,7 +32,7 @@ const ridgedNoise = (p, octaves) => {
     return sum.div(total);
 };
 // x: height in 0..1, yz: how much it changes with the position, w: 1 in the crests
-const waves = Fn(([position, time, count, direction, spread, sharpness, pull, detail]) => {
+const waves = Fn(([position, time, count, direction, spread, sharpness, pull, detail, variation]) => {
     const p = position.toVar();
     const dp_dx = vec2(1.0, 0.0).toVar();
     const dp_dy = vec2(0.0, 1.0).toVar();
@@ -43,23 +43,34 @@ const waves = Fn(([position, time, count, direction, spread, sharpness, pull, de
     Loop({ start: int(0), end: int(count), type: 'int', condition: '<' }, ({ i }) => {
         const angle = direction.add(spread.mul(fract(float(i).mul(0.618034).add(0.5)).mul(2.0).sub(1.0))).toVar();
         const dir = vec2(cos(angle), sin(angle)).toVar();
-        const phase = dot(dir, p).mul(frequency).sub(time.mul(sqrt(frequency))).add(float(i).mul(2.4)).toVar();
+        // each wave changes from place to place, along `side` and across it, so they do not meet again in the same way
+        const side = vec2(cos(float(i).mul(2.4)), sin(float(i).mul(2.4))).toVar();
+        const across = vec2(side.y.negate(), side.x).mul(0.23).mul(frequency).toVar();
+        side.mulAssign(frequency.mul(0.17));
+        const place = vec2(dot(side, p), dot(across, p)).add(vec2(5.3, 3.7).mul(float(i))).toVar();
+        const ps = sin(place).toVar();
+        const pc = cos(place).toVar();
+        const drift_x = vec2(dot(side, dp_dx), dot(across, dp_dx)).toVar();
+        const drift_y = vec2(dot(side, dp_dy), dot(across, dp_dy)).toVar();
+        const size = ps.x.mul(ps.y).mul(variation).mul(0.7).add(1.0).toVar();
+        const phase = dot(dir, p).mul(frequency).sub(time.mul(sqrt(frequency))).add(float(i).mul(2.4)).add(pc.x.add(pc.y).mul(variation).mul(2.0)).toVar();
         const s = sin(phase).toVar();
         const c = cos(phase).toVar();
-        const shape = weight.mul(exp(sharpness.mul(s.sub(1.0)))).toVar();
+        const shape = weight.mul(size).mul(exp(sharpness.mul(s.sub(1.0)))).toVar();
         const bend = shape.mul(sharpness.mul(c).mul(c).sub(s)).toVar();
-        const slope = vec2(dot(dir, dp_dx), dot(dir, dp_dy)).mul(frequency).toVar();
-        sum.addAssign(vec4(shape, slope.mul(sharpness).mul(c).mul(shape), bend.negate()));
+        const slope = vec2(dot(dir, dp_dx), dot(dir, dp_dy)).mul(frequency).sub(vec2(dot(ps, drift_x), dot(ps, drift_y)).mul(variation).mul(2.0)).toVar();
+        const growth = vec2(dot(pc.mul(ps.yx), drift_x), dot(pc.mul(ps.yx), drift_y)).mul(variation).mul(0.7).mul(shape).div(size).toVar();
+        sum.addAssign(vec4(shape, slope.mul(sharpness).mul(c).mul(shape).add(growth), bend.negate()));
         p.subAssign(dir.mul(pull).mul(c).mul(shape));
-        dp_dx.subAssign(dir.mul(pull).mul(bend).mul(slope.x));
-        dp_dy.subAssign(dir.mul(pull).mul(bend).mul(slope.y));
+        dp_dx.subAssign(dir.mul(pull).mul(bend.mul(slope.x).add(c.mul(growth.x))));
+        dp_dy.subAssign(dir.mul(pull).mul(bend.mul(slope.y).add(c.mul(growth.y))));
         total.addAssign(weight);
         frequency.mulAssign(1.18);
         weight.mulAssign(detail);
     });
     sum.divAssign(total);
     return vec4(sum.xyz, clamp(sum.w, 0.0, 1.0));
-}, { position: 'vec2', time: 'float', count: 'float', direction: 'float', spread: 'float', sharpness: 'float', pull: 'float', detail: 'float', return: 'vec4' });
+}, { position: 'vec2', time: 'float', count: 'float', direction: 'float', spread: 'float', sharpness: 'float', pull: 'float', detail: 'float', variation: 'float', return: 'vec4' });
 const material = new THREE.MeshPhysicalNodeMaterial();
 const u_time = time;
 const v_pos = positionWorld;
@@ -74,7 +85,7 @@ const float_Ripple_speed_inB = float(0.600).toVar();
 const mul_Ripple_speed = mul(u_time, float_Ripple_speed_inB);
 const waves_Swell_1 = mul(v_local_pos.xz, 4.18879);
 const waves_Swell_2 = mul(u_time, 1.20000);
-const waves_Swell = waves(waves_Swell_1, waves_Swell_2, 22.0, 1.04720, 1.57080, 1.30000, 0.45000, 0.83000);
+const waves_Swell = waves(waves_Swell_1, waves_Swell_2, 22.0, 1.04720, 1.57080, 1.30000, 0.45000, 0.83000, 1.00000);
 const waves_normal_Swell_1 = mul(waves_Swell.yz, -1.25664);
 const waves_normal_Swell_2 = normalize(vec3(waves_normal_Swell_1.x, 1.0, waves_normal_Swell_1.y));
 const waves_normal_Swell = negateOnBackSide(transformDirection(waves_normal_Swell_2, modelWorldMatrix));
@@ -150,7 +161,7 @@ material.normalNode = transformDirection(normal, cameraViewMatrix); // three.js 
     const floor_offset_Infinite_sea = sub(floor_Infinite_sea, v_local_pos);
     const waves_Swell_1 = mul(floor_Infinite_sea.xz, 4.18879);
     const waves_Swell_2 = mul(u_time, 1.20000);
-    const waves_Swell = waves(waves_Swell_1, waves_Swell_2, 22.0, 1.04720, 1.57080, 1.30000, 0.45000, 0.83000);
+    const waves_Swell = waves(waves_Swell_1, waves_Swell_2, 22.0, 1.04720, 1.57080, 1.30000, 0.45000, 0.83000, 1.00000);
     const waves_offset_Swell_1 = sub(waves_Swell.x, 0.5);
     const waves_offset_Swell_2 = mul(waves_offset_Swell_1, 0.30000);
     const waves_offset_Swell = vec3(0.0, waves_offset_Swell_2, 0.0);
