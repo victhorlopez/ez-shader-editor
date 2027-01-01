@@ -615,6 +615,9 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
     var has_instance = albedo.vertex.isLineIncluded("v_instance");
     if (has_instance)
         r += t.vertex_varying+" float v_instance;\n";
+    var has_screen_pos = albedo.vertex.isLineIncluded("screen_pos");
+    if (has_screen_pos)
+        r += t.vertex_varying+" vec4 v_clip_pos;\n";
     if (albedo.vertex.isLineIncluded("u_time"))
         r += "uniform float u_time;\n";
     if (albedo.vertex.isLineIncluded("u_frame_time"))
@@ -664,6 +667,11 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
     if (offset_uses_reflection)
         r += "      vec3 reflected_vector = reflect(view_dir, pixel_normal_ws);\n";
 
+    if (/\bscreen_pos\b/.test(offset_code)){
+        r += "      vec4 clip_pos = "+t.mvp+" * vec4(pos,1.0);\n";
+        r += "      vec2 screen_pos = clip_pos.xy / clip_pos.w * 0.5 + 0.5;\n";
+    }
+
     var body_hash = albedo.vertex.getBody();
     var sorted_map = sortMapByValue(body_hash);
     for(var i in sorted_map){
@@ -682,6 +690,7 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
     //if (includes["v_pos"])
     r += "      v_pos = ("+t.model+" * vec4(pos,1.0)).xyz;\n";
     r += "      gl_Position = "+t.mvp+" * vec4(pos,1.0);\n"+
+        (has_screen_pos ? "      v_clip_pos = gl_Position;\n" : "")+
         "}\n";
 
     return r;
@@ -731,6 +740,8 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
         r += t.fragment_varying+" vec3 v_local_normal;\n";
     if (albedo.fragment.isLineIncluded("v_instance"))
         r += t.fragment_varying+" float v_instance;\n";
+    if (albedo.fragment.isLineIncluded("screen_pos"))
+        r += t.fragment_varying+" vec4 v_clip_pos;\n";
     if (albedo.fragment.isLineIncluded("u_time"))
         r += "uniform float u_time;\n";
     if (albedo.fragment.isLineIncluded("u_frame_time"))
@@ -767,6 +778,8 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
 
     if (albedo.fragment.isLineIncluded("depth"))
         r += "      float depth = gl_FragCoord.z / gl_FragCoord.w;\n";
+    if (albedo.fragment.isLineIncluded("screen_pos"))
+        r += "      vec2 screen_pos = v_clip_pos.xy / v_clip_pos.w * 0.5 + 0.5;\n";
 
 
     //if (albedo.fragment.isLineIncluded("view_dir"))
@@ -936,6 +949,8 @@ EZShaderLib.CodeLib["abs"] = new P1ParamFunc (undefined, "abs");
 EZShaderLib.CodeLib["sign"] = new P1ParamFunc (undefined, "sign");
 EZShaderLib.CodeLib["floor"] = new P1ParamFunc (undefined, "floor");
 EZShaderLib.CodeLib["ceil"] = new P1ParamFunc (undefined, "ceil");
+EZShaderLib.CodeLib["sqrt"] = new P1ParamFunc (undefined, "sqrt");
+EZShaderLib.CodeLib["log"] = new P1ParamFunc (undefined, "log");
 EZShaderLib.CodeLib["fract"] = new P1ParamFunc (undefined, "fract");
 EZShaderLib.CodeLib["fwidth"] = new P1ParamFunc (undefined, "fwidth");
 // there are no derivatives in the vertex shader, so it is zero there
@@ -1249,6 +1264,22 @@ PReflected.prototype.getCode = function (params) {
     fragment.setIncludesFromMap(this.includes );
 
     return new ShaderCode(vertex, fragment, "reflected_vector");
+}
+
+// Where the surface is seen in the image, from 0 to 1. It is calculated with the camera and not with the size of the canvas, so it
+// is also right when only a part of it is drawn.
+var PScreenPosition = {};
+
+PScreenPosition.id = "screen_position";
+PScreenPosition.includes = {screen_pos:1};
+
+PScreenPosition.getCode = function (params) {
+    var order = params.hasOwnProperty("order") ? params.order : Number.MAX_VALUE;
+    var vertex = new CodePiece(order);
+    vertex.setIncludesFromMap(PScreenPosition.includes);
+    var fragment = new CodePiece(order);
+    fragment.setIncludesFromMap(PScreenPosition.includes);
+    return new ShaderCode(vertex, fragment, "screen_pos");
 }
 
 var PUVs = {};
@@ -1691,7 +1722,7 @@ function getNextPixel(piece, derivative, is_function)
 {
     var target = EZShaderLib.target;
     var suffix = derivative == "dFdx" ? "_nx" : "_ny";
-    var positions = {v_coord:"vec2", v_pos:"vec3", v_local_pos:"vec3"};
+    var positions = {v_coord:"vec2", v_pos:"vec3", v_local_pos:"vec3", screen_pos:"vec2"};
     if(!is_function)
         positions[CodePiece.UVS] = "vec2";
     var renamed = Object.create(null);
@@ -1770,7 +1801,7 @@ function copyCall(call, derivative, suffix, rename)
 /**
  * Pieces of the nodes that are a small calculation, made with the operations of the target: so they work in all of them.
  * `write` gets a writer, the arguments of the node, and true in the vertex shader. It returns [type, value] of the result.
- * The values of writer.op and writer.call are variables, they can be used in other operations.
+ * The values of writer.op, writer.call and writer.set are variables, they can be used in other operations.
  */
 function PFormula(id, write)
 {
@@ -1786,6 +1817,7 @@ function PFormula(id, write)
         };
         var result = write.apply(null, [{
             target: target,
+            set: add,
             op: function(type, op, a, b){ return add(type, target.operation(op, a, b)); },
             call: function(type, func, params){ return add(type, target.call(func, params, type)); }
         }].concat(args.slice(1)));
@@ -2044,8 +2076,8 @@ EZShaderLib.glsl_helpers = {
 
 // The variables of main that the function of a material may need, the rest are global
 var glsl_locals = {
-    fragment: {normal:"vec3", view_dir:"vec3", light_dir:"vec3", half_dir:"vec3", depth:"float", TBN:"mat3"},
-    vertex: {view_dir:"vec3", pixel_normal_ws:"vec3", reflected_vector:"vec3", depth:"float"}
+    fragment: {normal:"vec3", view_dir:"vec3", light_dir:"vec3", half_dir:"vec3", depth:"float", TBN:"mat3", screen_pos:"vec2"},
+    vertex: {view_dir:"vec3", pixel_normal_ws:"vec3", reflected_vector:"vec3", depth:"float", screen_pos:"vec2"}
 };
 
 /**
@@ -2072,6 +2104,9 @@ var glsl_locals = {
  *   declaration                    regular expression that finds the name of the variables that are declared
  *   sceneDepth(name, mode, is_vertex)    declares the depth of what is behind the surface: the distance from the "surface", from the
  *                                  "camera", or from the camera but "linear", from 0 to 1. If the scene can't be read it is far
+ *   frontFacing(name, is_vertex)   declares a float, 1 in the front of the surface and 0 in the back
+ *   worldNormal(normal, is_vertex) a normal in the space of the object, in world space
+ *   worldNormalHeader()            what worldNormal has to declare before main in the fragment shader, or nothing
  *   helper(name)                   code of a function that the ones above call, or nothing if the target adds it by itself
  *   materialFunction(call)         the function of a material that is inside another graph, see material_call.js. Returns {name, code, call}:
  *                                  the function and the line that calls it
@@ -2192,6 +2227,10 @@ EZShaderLib.glsl = {
 
     // the shader does not have the depth of the scene
     sceneDepth: function(name, mode) { return this.declare("float", name, mode == "linear" ? "1.0" : "1000.0"); },
+
+    frontFacing: function(name, is_vertex) { return this.declare("float", name, is_vertex ? "1.0" : "gl_FrontFacing ? 1.0 : 0.0"); },
+    worldNormal: function(normal) { return "normalize((" + this.model + " * vec4(" + normal + ", 0.0)).xyz)"; },
+    worldNormalHeader: function() { return "uniform mat4 " + this.model + ";\n"; }, // the vertex shader always has it
 
     helper: function(name) { return EZShaderLib.glsl_helpers[name]; },
 
@@ -2440,7 +2479,7 @@ var FUNCTIONS = ["float", "vec2", "vec3", "vec4", "texture", "cubeTexture", "add
     "sin", "normalize", "cos", "tan", "asin", "acos", "atan", "abs", "sign", "floor", "ceil", "fract", "distance", "dot", "cross",
     "reflect", "mod", "min", "max", "step", "pow", "refract", "mix", "smoothstep", "clamp", "negate", "select", "greaterThan", "lessThan",
     "dFdx", "dFdy", "fwidth", "fractalNoise", "voronoi", "voronoi3", "sceneDistance",
-    "sceneCameraDistance", "sceneLinearDepth"];
+    "sceneCameraDistance", "sceneLinearDepth", "sqrt", "log", "frontFacing", "negateOnBackSide", "transformDirection", "modelWorldMatrix"];
 
 // Values of the materials of three.js for the inputs that are not connected, the others are 1
 var DEFAULTS = {"emission": 0, "vertex offset": 0, "metalness": 0, "refraction": 1.5, "clearcoat": 0, "clearcoat roughness": 0, "sheen": 0,
@@ -2563,6 +2602,8 @@ var FRAGMENT_VARIABLES = [
     ["v_local_normal", [], ["const v_local_normal = normalLocal;"]],
     ["view_dir", ["v_pos"], ["const view_dir = normalize(sub(v_pos, cameraPosition));"]],
     ["depth", [], ["const depth = div(mul(cameraFar, sub(negate(positionView.z), cameraNear)), sub(cameraFar, cameraNear));"]],
+    ["screen_pos", [], ["const screen_point = getScreenPosition(positionView, cameraProjectionMatrix); // from the top",
+        "const screen_pos = vec2(screen_point.x, sub(1.0, screen_point.y));"]],
     ["normal", [], ["let normal = negateOnBackSide(normalWorldGeometry);"]],
     ["TBN", ["normal", "v_pos", "v_coord"], [
         "// from tangent to world space, http://www.thetenthplanet.de/archives/1180",
@@ -2586,14 +2627,16 @@ var VERTEX_VARIABLES = [
     ["v_local_normal", [], ["const v_local_normal = normalLocal;"]],
     ["view_dir", ["v_pos"], ["const view_dir = normalize(sub(v_pos, cameraPosition));"]],
     ["depth", ["v_pos"], ["const depth = v_pos.z;"]],
+    ["screen_pos", ["v_pos"], ["const screen_point = getScreenPosition(mul(cameraViewMatrix, vec4(v_pos, 1.0)).xyz, cameraProjectionMatrix);",
+        "const screen_pos = vec2(screen_point.x, sub(1.0, screen_point.y));"]],
     ["normal", [], ["const normal = transformDirection(normalLocal, modelWorldMatrix);"]],
     ["pixel_normal_ws", ["normal"], ["const pixel_normal_ws = normal;"]],
     ["reflected_vector", ["normal", "view_dir"], ["const reflected_vector = reflect(view_dir, normal);"]]
 ];
 
 var IMPORTS = FUNCTIONS.concat("mat3", "uniform", "uv", "time", "deltaTime", "positionWorld", "positionView", "positionLocal", "instanceIndex",
-    "normalLocal", "normalWorldGeometry", "negateOnBackSide", "cameraPosition", "cameraNear", "cameraFar", "cameraViewMatrix",
-    "cameraProjectionMatrix", "getScreenPosition", "viewportOpaqueMipTexture", "modelWorldMatrix", "transformDirection", "inverseSqrt", "greaterThanEqual", "Fn", "If", "Loop",
+    "normalLocal", "normalWorldGeometry", "cameraPosition", "cameraNear", "cameraFar", "cameraViewMatrix",
+    "cameraProjectionMatrix", "getScreenPosition", "viewportOpaqueMipTexture", "inverseSqrt", "greaterThanEqual", "Fn", "If", "Loop",
     "getViewPosition", "screenUV", "viewportDepthTexture", "cameraProjectionMatrixInverse")
     .filter(function(name){ return !HELPERS[name]; });
 
@@ -2796,6 +2839,13 @@ EZShaderLib.targets["three-nodes"] = {
             return this.declare("float", name, mode == "linear" ? "1.0" : "1000.0");
         return this.declare("float", name, {camera: "sceneCameraDistance()", linear: "sceneLinearDepth()"}[mode] || "sceneDistance()");
     },
+    frontFacing: function(name, is_vertex) { return this.declare("float", name, is_vertex ? "1.0" : "select(frontFacing,1.0,0.0)"); },
+    worldNormal: function(normal, is_vertex)
+    {
+        var world = "transformDirection(" + normal + ",modelWorldMatrix)";
+        return is_vertex ? world : "negateOnBackSide(" + world + ")";
+    },
+    worldNormalHeader: function() { return ""; },
     helper: function() { return ""; }, // createShader adds the ones of HELPERS
     reflectedVector: function() { return this.declare("vec3", "reflected_vector", "reflect(view_dir,normal)"); },
     sample2D: function(id, uv) { return "texture(" + id + ", " + uv + ")"; },
