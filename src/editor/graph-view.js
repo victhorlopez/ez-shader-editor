@@ -1,6 +1,7 @@
 // The canvas of the graph: what is seen of it, what is selected, and what the keyboard, the mouse and the fingers do there.
 import { LGraphCanvas, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
 import { getKind } from './postprocess.js';
+import { getSize } from './size.js';
 import { Touch } from './touch.js';
 
 export class GraphView {
@@ -24,7 +25,7 @@ export class GraphView {
     }
 
     // The element is where the canvas goes
-    start(element, width, height) {
+    start(element) {
         const { getPreviewImage, onSelect, onSelection, onChange, onDropFile, signal } = this.#options;
         const html_canvas = document.createElement('canvas');
         html_canvas.id = 'graph';
@@ -33,7 +34,7 @@ export class GraphView {
         const canvas = this.canvas = new ShaderGraphCanvas(html_canvas, this.#graph);
         canvas.background_image = 'img/grid.png';
         canvas.getPreviewImage = getPreviewImage;
-        this.resize(width, height);
+        this.resize(...getSize(element));
 
         // double click on the background to search a node, without the ones that are not in the palette
         canvas.onSearchBox = (helper, text) => Object.keys(LiteGraph.registered_node_types).filter((type) =>
