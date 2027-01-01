@@ -9,7 +9,7 @@ export function Folder({ title, nested, hidden, children }) {
     const [closed, setClosed] = useState(false);
     return <li className={`folder ${nested ? 'pl-[20px]' : ''}`}>
         <div>
-            <ul className={`m-0 w-full list-none p-0 ${closed ? closed_rows : ''} ${hidden ? 'hidden' : ''}`}>
+            <ul data-closed={closed || undefined} className={`m-0 w-full list-none p-0 ${closed ? closed_rows : ''} ${hidden ? 'hidden' : ''}`}>
                 <li className="title -ml-[4px] h-[27px] cursor-pointer overflow-hidden border-b border-line bg-title bg-no-repeat pl-[22px] leading-[27px]"
                     style={{ backgroundImage: arrow, backgroundPosition: '10px 10px' }} onClick={() => setClosed(!closed)}>{title}</li>
                 {children}
