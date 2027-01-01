@@ -1,0 +1,15 @@
+const material = new THREE.MeshStandardNodeMaterial();
+const v_coord = uv();
+const uvs_1 = mul(v_coord, vec2(8.000, 8.000));
+const vec4_4 = vec4(0.00000, 0.00000, 0.00000, 1.00000).toVar();
+const vec4_5 = vec4(1.00000, 0.52721, 0.00000, 1.00000).toVar();
+const float_10 = float(0.000).toVar();
+const float_11 = float(0.430).toVar();
+const floor_2 = floor(uvs_1);
+const add_6 = add(floor_2.x, floor_2.y);
+const float_B7 = float(2.000).toVar();
+const mod_7 = mod(add_6, float_B7);
+const mix_8 = mix(vec4_4, vec4_5, mod_7);
+material.colorNode = mix_8.xyz;
+material.metalnessNode = float_10;
+material.roughnessNode = float_11;

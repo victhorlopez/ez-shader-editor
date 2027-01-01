@@ -6,7 +6,7 @@ import * as layouts from './layout/model.js';
 import { Code } from './panels/Code.jsx';
 import { Details } from './panels/Details.jsx';
 import { Palette } from './panels/Palette.jsx';
-import { PreviewButtons } from './panels/Preview.jsx';
+import { Credits, PreviewButtons } from './panels/Preview.jsx';
 import { Properties } from './panels/Properties.jsx';
 import { TopBar } from './panels/TopBar.jsx';
 import { About } from './popups/About.jsx';
@@ -85,6 +85,7 @@ export function App({ editor }) {
 
         <Panel {...getPanel('preview')} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.dropMesh(event.dataTransfer.files[0]); }}>
             <PreviewButtons />
+            <Credits />
             <div ref={preview} className="h-full w-full" />
         </Panel>
         <Panel {...getPanel('details')} className="p-[6px]"><Details /></Panel>

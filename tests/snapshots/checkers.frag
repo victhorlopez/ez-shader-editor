@@ -1,0 +1,40 @@
+#extension GL_OES_standard_derivatives : enable
+precision mediump float;
+varying vec2 v_coord;
+varying vec3 v_normal;
+varying vec3 v_pos;
+uniform vec3 u_eye;
+uniform vec4 u_color;
+uniform vec3 u_light_dir;
+uniform vec4 u_light_color;
+uniform float u_alpha_threshold;
+uniform samplerCube u_cube_default_texture;
+void main() {
+      vec3 normal = normalize(v_normal);
+      vec3 view_dir = normalize(v_pos - u_eye);
+      vec3 light_dir = normalize(u_light_dir);
+      vec3 half_dir = normalize(view_dir + light_dir);
+      vec2 uvs_1 = v_coord * vec2(8.000,8.000);
+      vec4 vec4_4 = vec4(0.000,0.000,0.000, 1.0);
+      vec4 vec4_5 = vec4(1.000,0.753,0.000, 1.0);
+      float float_12 = 0.000;
+      vec2 floor_2 = floor(uvs_1);
+      float add_6 = floor_2.x + floor_2.y;
+      float float_B7 = 2.000;
+      float mod_7 = mod(add_6,float_B7);
+      vec4 mix_8 = mix(vec4_4,vec4_5,mod_7);
+      float specular_intensity = float_12;
+      float gloss = 1.0;
+      vec3 diffuse_color = mix_8.xyz;
+      float lambertian = max(dot(light_dir,normal), 0.0);
+      vec3 diffuse_light = lambertian * vec3(1.0);
+      float ambient_intensity = 0.2;
+      vec3 ambient_light =  vec3(1.0) * ambient_intensity;
+      vec3 reflect_dir = reflect(light_dir, normal);
+      float spec_angle = max(dot(reflect_dir, view_dir), 0.0);
+      float specular_light = pow(spec_angle, gloss) * specular_intensity;
+      vec3 specular_color = u_light_color.xyz * specular_light;
+      vec3 refraction_color = vec3(0.0);
+      vec3 emission = vec3(0.0);
+      gl_FragColor = vec4( emission + refraction_color + specular_color + (ambient_light + diffuse_light) * diffuse_color, 1.0 );
+}

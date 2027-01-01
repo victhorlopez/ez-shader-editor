@@ -99,6 +99,7 @@ class ThreeNodesRenderer extends ThreePreview {
         }
         const previous = this.main.material;
         this.shader = material ? shader : null;
+        this.setInstances(material ? shader.instances : 1);
         this.main.material = material || this.plain_material;
         if (previous !== this.plain_material) previous.dispose();
         return material ? null : error;

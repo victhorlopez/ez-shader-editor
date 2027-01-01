@@ -20,6 +20,14 @@ function createWater() {
     return new THREE.PlaneGeometry(3, 3, 150, 150).rotateX(-Math.PI / 2);
 }
 
+// Thin at the top, with its base at the bottom of the other meshes
+function createBlade() {
+    const blade = new THREE.PlaneGeometry(0.05, 0.6, 1, 6).translate(0, -0.2, 0);
+    const { position, uv } = blade.attributes;
+    for (let i = 0; i < position.count; ++i) position.setX(i, position.getX(i) * (1 - 0.9 * uv.getY(i)));
+    return blade;
+}
+
 // What is under the water: sand that goes from the shore to the deep part, and some rocks
 function createPool() {
     const pool = new THREE.Group();
@@ -82,8 +90,10 @@ export class ThreePreview {
         this.controls.enablePan = false;
         this.controls.update();
 
-        this.geometries = { sphere: createSphere(), box: createBox(), plane: new THREE.PlaneGeometry(1, 1, 100, 100), pool: createWater() };
+        this.geometries = { sphere: createSphere(), box: createBox(), plane: new THREE.PlaneGeometry(1, 1, 100, 100),
+            floor: createWater(), pool: createWater(), grass: createBlade() };
         for (const name of ['torus', 'lee']) this.loadMesh(name, `assets/meshes/${name}.obj`);
+        this.loadMesh('suzanne', 'assets/meshes/suzanne_low.obj', 0.5);
 
         this.scene = new THREE.Scene();
         this.plain_material = plain_material;
@@ -106,11 +116,12 @@ export class ThreePreview {
         this.last_frame = performance.now();
     }
 
-    async loadMesh(name, url) {
+    async loadMesh(name, url, scale = 1) {
         try {
             const response = await fetch(url);
             if (!response.ok) throw new Error(response.status);
             this.addMesh(name, await response.text());
+            this.geometries[name].scale(scale, scale, scale);
         } catch (error) {
             console.error(`${url} could not be loaded`, error);
         }
@@ -126,6 +137,26 @@ export class ThreePreview {
     addMesh(name, text) {
         if (this.geometries[name]) this.geometries[name].dispose();
         this.geometries[name] = parseMesh(text);
+    }
+
+    // The copies are in the same place, the shader moves them with their number
+    setInstances(count) {
+        if (count === (this.main.count || 1)) return;
+        const { geometry, material, position, frustumCulled, renderOrder } = this.main;
+        this.scene.remove(this.main);
+        if (this.main.isInstancedMesh) this.main.dispose();
+        this.main = count > 1 ? new THREE.InstancedMesh(geometry, material, count) : new THREE.Mesh(geometry, material);
+        this.main.position.copy(position);
+        Object.assign(this.main, { frustumCulled, renderOrder });
+        this.scene.add(this.main);
+    }
+
+    // Only when it has to be another one, the person can move it after that
+    setCamera(position) {
+        if (this.camera_start === String(position)) return;
+        this.camera_start = String(position);
+        this.camera.position.fromArray(position);
+        this.controls.update();
     }
 
     // seconds since the last frame
@@ -145,10 +176,8 @@ export class ThreePreview {
             this.main.material[name] = typeof value === 'string' ? THREE[value] : value;
         }
         const is_pool = view.mesh === 'pool';
-        if (is_pool !== this.pool.visible) { // the water is horizontal, it has to be seen from above
-            this.camera.position.set(0, is_pool ? 2 : 0.5, is_pool ? 2.6 : 2);
-            this.controls.update();
-        }
+        // the water is horizontal, it has to be seen from above
+        this.setCamera(view.camera || (is_pool ? [0, 2, 2.6] : [0, 0.5, 2]));
         this.pool.visible = is_pool;
         this.grid.visible = view.show_grid && !is_pool;
     }

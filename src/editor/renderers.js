@@ -15,10 +15,11 @@
  *   setEnvironment(name)            the cubemap of the skybox, that shaders know as "cube_default"
  *   setMaterial(shader)             shader is the output of a graph for the target of the renderer. Returns null, or
  *                                   the errors if it does not compile, and then a plain material is used instead
- *   render(view)                    view is {mesh, flags, show_grid, show_skybox}
+ *                                   shader.instances is how many copies of the mesh have to be drawn
+ *   render(view)                    view is {mesh, flags, camera, show_grid, show_skybox}. camera is where it starts, or null
  *   dispose()
  *
- * All of them have the meshes sphere, box, plane, torus, lee and pool. The camera is moved with the mouse.
+ * All of them have the meshes sphere, box, plane, floor, torus, lee, suzanne, grass and pool. The camera is moved with the mouse.
  */
 
 // They are not in the bundle: the page loads them when they are needed, with the import map of index.html.

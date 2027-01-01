@@ -12,3 +12,13 @@ Animated_Material
 Leaf
 Lava_blocks
 Wobbly_ball
+Checkers
+Dissolve
+Explosion
+Fake_volume
+Grass
+Hologram
+Instancing_grid
+Ripple
+Wire_ripple
+Wireframe

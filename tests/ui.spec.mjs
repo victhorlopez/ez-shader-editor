@@ -297,10 +297,10 @@ test('About can be maximized', async ({ editor, page }) => {
     await page.waitForTimeout(500);
     const before = await box(popup);
     expect(before).toEqual([240, 36, 800, 600]);
-    await visible(page, 'Max').click();
+    await popup.getByText('Max', { exact: true }).click();
     await expect.poll(() => box(popup)).toEqual([5, 3, 1270, 710]);
     await page.waitForTimeout(200);
-    await visible(page, 'Max').click();
+    await popup.getByText('Max', { exact: true }).click();
     await expect.poll(() => box(popup)).toEqual(before);
     await page.waitForTimeout(200);
     await visible(page, 'Close').click();
@@ -352,4 +352,64 @@ test('the search of nodes is over the panels, and adds the one clicked', async (
     // a real click, that fails if something covers it
     await result.click({ timeout: 3000 });
     expect(await editor.nodeTypes()).toContain('procedural/Voronoi');
+});
+
+test('the work that a graph is based on is shown, and saved with it', async ({ editor, page }) => {
+    const url = 'https://www.donmccurdy.com/2019/03/17/three-nodematerial-introduction/';
+    const credits = page.locator('#credits');
+    const getSaved = () => page.evaluate(() => JSON.parse(decodeURIComponent(vik.app.saveGraph().url.split(',').slice(1).join(',')))
+        .nodes.find((node) => node.type === 'core/Output').properties.based_on);
+    await editor.open('wobbly_ball.json');
+    await expect(credits).toHaveText(`based on: ${url}`);
+    await expect(credits.locator('a')).toHaveAttribute('href', url);
+    await credits.locator('a').click({ trial: true }); // nothing covers it
+    expect(await getSaved()).toBe(url);
+
+    // it can be written, and only web pages are links
+    const selectOutput = () => page.evaluate(() => vik.app.select(vik.app.graph.findNodesByType('core/Output')[0]));
+    await selectOutput();
+    const field = row(page, '#Details', 'based_on').locator('input');
+    await expect(field).toHaveValue(url);
+    await field.fill('javascript:alert(1)');
+    await expect(credits).toHaveText('based on: javascript:alert(1)');
+    await expect(credits.locator('a')).toHaveCount(0);
+    expect(await getSaved()).toBe('javascript:alert(1)');
+    await field.fill('');
+    await expect(credits).toHaveCount(0);
+    expect(await getSaved()).toBe('');
+
+    // another graph does not keep it
+    await field.fill('someone');
+    await page.evaluate(() => vik.app.openGraph('glass.json'));
+    await expect(credits).toHaveCount(0);
+    await selectOutput();
+    await expect(field).toHaveValue(''); // it was saved before this property
+
+    // also with a file dropped on the graph
+    await page.evaluate((based_on) => {
+        const content = testGraph.serialize();
+        content.nodes.find((node) => node.type === 'core/Output').properties.based_on = based_on;
+        testGraph.list_of_graphcanvas[0].onDropFile(JSON.stringify(content), 'mine.json');
+    }, url);
+    await expect(credits).toHaveText(`based on: ${url}`);
+});
+
+test('a graph can hide the grid and the skybox', async ({ editor, page }) => {
+    const shown = () => page.evaluate(() => [vik.app.view.show_grid, vik.app.view.show_skybox]);
+    const open = async (name) => {
+        await page.evaluate((name) => vik.app.openGraph(name), name);
+        await expect.poll(() => page.evaluate(() => vik.app.view.mesh)).toBe(name === 'hologram.json' ? 'suzanne' : 'box');
+    };
+    await editor.open('hologram.json');
+    expect(await shown()).toEqual([false, false]);
+    const saved = await page.evaluate(() => JSON.parse(decodeURIComponent(vik.app.saveGraph().url.split(',').slice(1).join(','))));
+    expect([saved.show_grid, saved.show_skybox]).toEqual([false, false]);
+
+    // the next one has what the person chose
+    await open('checkers.json');
+    expect(await shown()).toEqual([true, true]);
+    await page.locator('#grid').click();
+    await open('hologram.json');
+    await open('checkers.json');
+    expect(await shown()).toEqual([false, true]);
 });

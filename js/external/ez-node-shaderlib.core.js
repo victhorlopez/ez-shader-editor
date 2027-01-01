@@ -345,6 +345,7 @@ ShaderCode.prototype.clone = function ()
     var fragment = this.fragment.clone();
     var cloned = new ShaderCode(vertex,fragment,this.output_var);
     cloned.order = this.order;
+    cloned.is_vector = this.is_vector; // only for the vertex offset
     return cloned;
 };
 
@@ -423,6 +424,9 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
     var has_local_pos = albedo.vertex.isLineIncluded("v_local_pos");
     if (has_local_pos)
         r += t.vertex_varying+" vec3 v_local_pos;\n";
+    var has_instance = albedo.vertex.isLineIncluded("v_instance");
+    if (has_instance)
+        r += t.vertex_varying+" float v_instance;\n";
     if (albedo.vertex.isLineIncluded("u_time"))
         r += "uniform float u_time;\n";
     if (albedo.vertex.isLineIncluded("u_frame_time"))
@@ -445,6 +449,8 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
         r += "      v_coord = "+t.uv+";\n";
     r += "      v_normal = ("+t.model+" * vec4("+t.normal+", 0.0)).xyz;\n";
     r += "      vec3 pos = "+t.position+";\n";
+    if (has_instance)
+        r += "      v_instance = "+t.instance+";\n";
     if (albedo.vertex.isLineIncluded("depth")){
         r += "      vec4 pos4 = ("+t.model+" * vec4(pos,1.0));\n";
         r += "      float depth = pos4.z / pos4.w;\n";
@@ -470,7 +476,7 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
     }
 
     if(offset.getOutputVar()){
-        r += "      pos += "+t.normal+" * "+offset.getOutputVar()+";\n";
+        r += "      pos += "+(offset.is_vector ? "" : t.normal+" * ")+offset.getOutputVar()+";\n";
     }
 
 
@@ -523,6 +529,8 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
         r += t.fragment_varying+" vec3 v_pos;\n";
     if (albedo.fragment.isLineIncluded("v_local_pos"))
         r += t.fragment_varying+" vec3 v_local_pos;\n";
+    if (albedo.fragment.isLineIncluded("v_instance"))
+        r += t.fragment_varying+" float v_instance;\n";
     if (albedo.fragment.isLineIncluded("u_time"))
         r += "uniform float u_time;\n";
     if (albedo.fragment.isLineIncluded("u_frame_time"))
@@ -725,6 +733,13 @@ EZShaderLib.CodeLib["sign"] = new P1ParamFunc (undefined, "sign");
 EZShaderLib.CodeLib["floor"] = new P1ParamFunc (undefined, "floor");
 EZShaderLib.CodeLib["ceil"] = new P1ParamFunc (undefined, "ceil");
 EZShaderLib.CodeLib["fract"] = new P1ParamFunc (undefined, "fract");
+EZShaderLib.CodeLib["fwidth"] = new P1ParamFunc (undefined, "fwidth");
+// there are no derivatives in the vertex shader, so it is zero there
+EZShaderLib.CodeLib["fwidth"].getVertexCode = function (out_var, a, scope, out_type) {
+    if(scope == CodePiece.VERTEX || scope == CodePiece.BOTH)
+        return EZShaderLib.target.declare(out_type, out_var, EZShaderLib.target.operation("-", a, a));
+    return "";
+}
 
 // object representing glsl 2 param function
 function P2ParamFunc (type, name) {
@@ -845,7 +860,6 @@ P3ParamFunc.prototype.getCode = function (params) {
 
 // https://www.khronos.org/files/webgl/webgl-reference-card-1_0.pdf
 // undefined means T
-EZShaderLib.CodeLib["distance"] = new P3ParamFunc ("float", "distance");
 EZShaderLib.CodeLib["refract"] = new P3ParamFunc (undefined, "refract");
 EZShaderLib.CodeLib["mix"] = new P3ParamFunc (undefined, "mix");
 EZShaderLib.CodeLib["smoothstep"] = new P3ParamFunc (undefined, "smoothstep");
@@ -1250,6 +1264,21 @@ PIf.prototype.getCode = function (params) {
     fragment.setIncludesFromMap(this.includes );
 
     return new ShaderCode(vertex, fragment, out_var);
+}
+
+// The number of the copy of the mesh that is being drawn, from 0. It is always 0 if there is only one.
+var PInstanceID = {};
+
+PInstanceID.id = "instance_id";
+PInstanceID.includes = {v_instance:1};
+
+PInstanceID.getCode = function (params) {
+    var order = params.hasOwnProperty("order") ? params.order : Number.MAX_VALUE;
+    var vertex = new CodePiece(order);
+    vertex.setIncludesFromMap(PInstanceID.includes);
+    var fragment = new CodePiece(order);
+    fragment.setIncludesFromMap(PInstanceID.includes);
+    return new ShaderCode(vertex, fragment, "v_instance");
 }
 
 // object representing glsl 2 param function
@@ -1669,6 +1698,35 @@ EZShaderLib.glsl_helpers = {
         "                  edge = min(edge, dot(0.5 * (nearest + r), normalize(side)));\n" +
         "      }\n" +
         "      return vec3(length(nearest), edge, voronoiHash(cell + nearest_cell).z);\n" +
+        "}\n",
+
+    // The same with a solid pattern. The distance to the edge is only approximate: the exact one needs 125 cells more
+    voronoi3: "vec3 voronoi3Hash(vec3 cell) {\n" +
+        "      vec3 p = fract(cell * vec3(0.1031, 0.1030, 0.0973));\n" +
+        "      p += dot(p, p.yxz + 33.33);\n" +
+        "      return fract((p.xxy + p.yxx) * p.zyx);\n" +
+        "}\n" +
+        "vec3 voronoi3(vec3 p, float time, float jitter) {\n" +
+        "      vec3 cell = floor(p);\n" +
+        "      vec3 f = fract(p);\n" +
+        "      float nearest = 8.0;\n" +
+        "      float second = 8.0;\n" +
+        "      float number = 0.0;\n" +
+        "      for (int z = -1; z <= 1; z++)\n" +
+        "      for (int y = -1; y <= 1; y++)\n" +
+        "      for (int x = -1; x <= 1; x++) {\n" +
+        "            vec3 g = vec3(float(x), float(y), float(z));\n" +
+        "            vec3 hash = voronoi3Hash(cell + g);\n" +
+        "            float d = length(g + 0.5 + 0.5 * jitter * sin(time + 6.2831853 * hash) - f);\n" +
+        "            if (d < nearest) {\n" +
+        "                  second = nearest;\n" +
+        "                  nearest = d;\n" +
+        "                  number = fract(hash.x + hash.y + hash.z);\n" +
+        "            } else {\n" +
+        "                  second = min(second, d);\n" +
+        "            }\n" +
+        "      }\n" +
+        "      return vec3(nearest, 0.5 * (second - nearest), number);\n" +
         "}\n"
 };
 
@@ -1688,8 +1746,8 @@ EZShaderLib.glsl_helpers = {
  *   fresnel(name, normal, exp)
  *   panner(type, name, uv, dx, dy, time)
  *   reflectedVector()              declares reflected_vector
- *   noise(name, uv, scale, octaves, time)          declares a float in 0..1
- *   voronoi(name, uv, scale, time, jitter)         declares a vec3: distance to the point, distance to the edge, random number
+ *   noise(name, uv, scale, octaves, time, type)    declares a float in 0..1. type is the one of uv, vec2 or vec3
+ *   voronoi(name, uv, scale, time, jitter, type)   declares a vec3: distance to the point, distance to the edge, random number
  *   heightToNormal(name, height, next_x, next_y, strength, is_vertex)     declares a normal in world space. The next ones are the
  *                                  height in the next pixels, or null. There are no derivatives in the vertex shader, so it is
  *                                  zero there
@@ -1754,14 +1812,16 @@ EZShaderLib.glsl = {
             "      " + name + ".y += " + dy + " * " + time + ";\n";
     },
 
-    noise: function(name, uv, scale, octaves, time)
+    noise: function(name, uv, scale, octaves, time, type)
     {
+        if(type == "vec3")
+            return this.declare("float", name, "fractalNoise(" + uv + " * " + scale + " + vec3(0.0, 0.0, " + time + "), " + octaves + ")");
         return this.declare("float", name, "fractalNoise(vec3(" + uv + " * " + scale + ", " + time + "), " + octaves + ")");
     },
 
-    voronoi: function(name, uv, scale, time, jitter)
+    voronoi: function(name, uv, scale, time, jitter, type)
     {
-        return this.declare("vec3", name, "voronoi(" + uv + " * " + scale + ", " + time + ", " + jitter + ")");
+        return this.declare("vec3", name, (type == "vec3" ? "voronoi3(" : "voronoi(") + uv + " * " + scale + ", " + time + ", " + jitter + ")");
     },
 
     // Mikkelsen 2010, Bump Mapping Unparametrized Surfaces on the GPU
@@ -1801,6 +1861,7 @@ EZShaderLib.glsl = {
  *   position, normal, uv      names of the vertex attributes
  *   matrices                  declaration of the matrices, for the vertex shader
  *   model, mvp                the model matrix, and the one that goes from the model to the screen
+ *   instance                  number of the copy of the mesh, a float
  *   eye                       uniform with the position of the camera, in world space
  *   output                    variable with the final color
  *   sample2D, sampleCube, exportFile
@@ -1826,6 +1887,7 @@ EZShaderLib.targets.webgl = Object.assign({}, EZShaderLib.glsl, {
         "uniform mat4 u_viewprojection;\n",
     model: "u_model",
     mvp: "u_mvp",
+    instance: "0.0", // WebGL 1 does not have it
     eye: "u_eye",
     output: "gl_FragColor",
 
@@ -1863,6 +1925,13 @@ function exportTextures(shader, textures)
         "export const textures = " + JSON.stringify(textures, null, 4) + ";\n\n";
 }
 
+// How to draw the copies of the mesh, for the files of three.js
+function getInstancesComment(shader, start)
+{
+    return shader.instances > 1 ? start + "It is made for " + shader.instances + " copies of the mesh: new THREE.InstancedMesh(geometry, material, " +
+        shader.instances + ")\n" : "";
+}
+
 // three.js, as a RawShaderMaterial. It is GLSL ES 3.0: three.js only works with WebGL 2, and the
 // derivatives used by the normal maps are not available there with GLSL ES 1.0.
 // The matrices and cameraPosition are given by three.js. It also adds the #version line.
@@ -1883,6 +1952,7 @@ EZShaderLib.targets.three = Object.assign({}, EZShaderLib.glsl, {
         "uniform mat4 projectionMatrix;\n",
     model: "modelMatrix",
     mvp: "projectionMatrix * modelViewMatrix",
+    instance: "float(gl_InstanceID)",
     eye: "cameraPosition",
     output: "frag_color",
 
@@ -1936,6 +2006,7 @@ EZShaderLib.targets.three = Object.assign({}, EZShaderLib.glsl, {
                 "import * as THREE from 'three';\n\n" +
                 exportTextures(shader) +
                 "// `textures` has a THREE.Texture or THREE.CubeTexture for each uniform of the list above.\n" +
+                getInstancesComment(shader, "// ") +
                 "// Update material.uniforms.u_time.value on each frame, in seconds, if the shader is animated.\n" +
                 "// Colors are written as they are, without tone mapping or conversion to sRGB, like in the editor.\n" +
                 "export function createMaterial(textures = {}) {\n" +
@@ -1998,7 +2069,7 @@ var PROPERTIES = {
 var FUNCTIONS = ["float", "vec2", "vec3", "vec4", "texture", "cubeTexture", "add", "sub", "mul", "div", "length", "exp", "exp2",
     "sin", "normalize", "cos", "tan", "asin", "acos", "atan", "abs", "sign", "floor", "ceil", "fract", "distance", "dot", "cross",
     "reflect", "mod", "min", "max", "step", "pow", "refract", "mix", "smoothstep", "clamp", "negate", "select", "greaterThan", "lessThan",
-    "dFdx", "dFdy", "fractalNoise", "voronoi", "sceneDistance"];
+    "dFdx", "dFdy", "fwidth", "fractalNoise", "voronoi", "voronoi3", "sceneDistance"];
 
 // Functions that are not in three.js, they are only written if they are used. The same as the ones of glsl_helpers.js, so the
 // patterns do not change with the target.
@@ -2066,6 +2137,35 @@ var HELPERS = {
         "    });",
         "    return vec3(length(nearest), edge, voronoiHash(cell.add(nearest_cell)).z);",
         "}, { p: 'vec2', time: 'float', jitter: 'float', return: 'vec3' });"
+    ],
+    voronoi3: [
+        "const voronoi3Hash = Fn(([cell]) => {",
+        "    const p = fract(cell.mul(vec3(0.1031, 0.1030, 0.0973))).toVar();",
+        "    p.addAssign(dot(p, p.yxz.add(33.33)));",
+        "    return fract(p.xxy.add(p.yxx).mul(p.zyx));",
+        "}, { cell: 'vec3', return: 'vec3' });",
+        "// x: distance to the nearest point, y: more or less the distance to the edge of the cell, z: random number of the cell",
+        "const voronoi3 = Fn(([p, time, jitter]) => {",
+        "    const cell = floor(p).toVar();",
+        "    const f = fract(p).toVar();",
+        "    const nearest = float(8.0).toVar();",
+        "    const second = float(8.0).toVar();",
+        "    const number = float(0.0).toVar();",
+        "    const range = { start: -1, end: 1, condition: '<=' };",
+        "    Loop(range, range, range, ({ i, j, k }) => {",
+        "        const g = vec3(float(k), float(j), float(i)).toVar();",
+        "        const hash = voronoi3Hash(cell.add(g)).toVar();",
+        "        const d = length(g.add(0.5).add(sin(hash.mul(6.2831853).add(time)).mul(jitter).mul(0.5)).sub(f)).toVar();",
+        "        If(d.lessThan(nearest), () => {",
+        "            second.assign(nearest);",
+        "            nearest.assign(d);",
+        "            number.assign(fract(hash.x.add(hash.y).add(hash.z)));",
+        "        }).Else(() => {",
+        "            second.assign(min(second, d));",
+        "        });",
+        "    });",
+        "    return vec3(nearest, second.sub(nearest).mul(0.5), number);",
+        "}, { p: 'vec3', time: 'float', jitter: 'float', return: 'vec3' });"
     ]
 };
 
@@ -2076,6 +2176,7 @@ var FRAGMENT_VARIABLES = [
     ["v_coord", [], ["const v_coord = uv();"]],
     ["v_pos", [], ["const v_pos = positionWorld;"]],
     ["v_local_pos", [], ["const v_local_pos = positionLocal;"]],
+    ["v_instance", [], ["const v_instance = float(instanceIndex);"]],
     ["view_dir", ["v_pos"], ["const view_dir = normalize(sub(v_pos, cameraPosition));"]],
     ["depth", [], ["const depth = div(mul(cameraFar, sub(negate(positionView.z), cameraNear)), sub(cameraFar, cameraNear));"]],
     ["normal", [], ["let normal = negateOnBackSide(normalWorldGeometry);"]],
@@ -2097,6 +2198,7 @@ var VERTEX_VARIABLES = [
     ["v_coord", [], ["const v_coord = uv();"]],
     ["v_pos", [], ["const v_pos = mul(modelWorldMatrix, vec4(positionLocal, 1.0)).xyz;"]],
     ["v_local_pos", [], ["const v_local_pos = positionLocal;"]],
+    ["v_instance", [], ["const v_instance = float(instanceIndex);"]],
     ["view_dir", ["v_pos"], ["const view_dir = normalize(sub(v_pos, cameraPosition));"]],
     ["depth", ["v_pos"], ["const depth = v_pos.z;"]],
     ["normal", [], ["const normal = transformDirection(normalLocal, modelWorldMatrix);"]],
@@ -2104,7 +2206,7 @@ var VERTEX_VARIABLES = [
     ["reflected_vector", ["normal", "view_dir"], ["const reflected_vector = reflect(view_dir, normal);"]]
 ];
 
-var IMPORTS = FUNCTIONS.concat("mat3", "uniform", "uv", "time", "deltaTime", "positionWorld", "positionView", "positionLocal",
+var IMPORTS = FUNCTIONS.concat("mat3", "uniform", "uv", "time", "deltaTime", "positionWorld", "positionView", "positionLocal", "instanceIndex",
     "normalLocal", "normalWorldGeometry", "negateOnBackSide", "cameraPosition", "cameraNear", "cameraFar", "cameraViewMatrix",
     "cameraProjectionMatrix", "getScreenPosition", "viewportOpaqueMipTexture", "modelWorldMatrix", "transformDirection", "inverseSqrt", "greaterThanEqual", "Fn", "If", "Loop",
     "getViewPosition", "screenUV", "viewportDepthTexture", "cameraProjectionMatrixInverse")
@@ -2235,13 +2337,15 @@ EZShaderLib.targets["three-nodes"] = {
     {
         return this.declare(type, name, "add(" + uv + ",mul(vec2(" + dx + "," + dy + ")," + time + "))");
     },
-    noise: function(name, uv, scale, octaves, time)
+    noise: function(name, uv, scale, octaves, time, type)
     {
+        if(type == "vec3")
+            return this.declare("float", name, "fractalNoise(add(mul(" + uv + "," + scale + "),vec3(0.0,0.0," + time + "))," + octaves + ")");
         return this.declare("float", name, "fractalNoise(vec3(mul(" + uv + "," + scale + ")," + time + ")," + octaves + ")");
     },
-    voronoi: function(name, uv, scale, time, jitter)
+    voronoi: function(name, uv, scale, time, jitter, type)
     {
-        return this.declare("vec3", name, "voronoi(mul(" + uv + "," + scale + ")," + time + "," + jitter + ")");
+        return this.declare("vec3", name, (type == "vec3" ? "voronoi3" : "voronoi") + "(mul(" + uv + "," + scale + ")," + time + "," + jitter + ")");
     },
     heightToNormal: function(name, height, next_x, next_y, strength, is_vertex)
     {
@@ -2373,8 +2477,8 @@ EZShaderLib.targets["three-nodes"] = {
             var vertex_lines = getLines(vertex);
             var vertex_stage = writeStage(VERTEX_VARIABLES, vertex_lines, [vars["vertex offset"]]);
             checkExpression(vars["vertex offset"], checkCode(vertex_lines, known.concat(vertex_stage.names)));
-            code = code.concat("{ // vertex shader", vertex_stage.code.concat("material.positionNode = add(positionLocal, mul(normalLocal, " +
-                vars["vertex offset"] + "));").map(function(line){ return "    " + line; }), "}");
+            var offset = codes["vertex offset"].is_vector ? vars["vertex offset"] : "mul(normalLocal, " + vars["vertex offset"] + ")";
+            code = code.concat("{ // vertex shader", vertex_stage.code.concat("material.positionNode = add(positionLocal, " + offset + ");").map(function(line){ return "    " + line; }), "}");
         }
         if(uniforms.length)
             code.push("material.uniforms = { " + uniforms.map(function(uniform){ return uniform[0]; }).join(", ") + " };");
@@ -2464,6 +2568,7 @@ EZShaderLib.targets["three-nodes"] = {
                 "//   const material = createMaterial(await loadTextures(urls));\n" :
                 "//   const material = createMaterial();\n") +
                 "//   scene.add(new THREE.Mesh(geometry, material));\n" +
+                getInstancesComment(shader, "//\n// ") +
                 "//\n" +
                 "// It needs WebGPURenderer, that also works in browsers with only WebGL 2. With WebGLRenderer, add this first:\n" +
                 "//   import { WebGLNodesHandler } from 'three/addons/tsl/WebGLNodesHandler.js';\n" +

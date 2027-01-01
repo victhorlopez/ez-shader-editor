@@ -1280,6 +1280,23 @@ LGraphFrameTime.prototype.processInputCode = function(scope)
 
 LiteGraph.registerShaderNodeType("constants/"+LGraphFrameTime.title , LGraphFrameTime);
 
+function LGraphInstanceID()
+{
+    this.addShaderOutput("id","float", {float:1});
+
+    this.shader_piece = PInstanceID;
+}
+
+LGraphInstanceID.title = "InstanceID";
+LGraphInstanceID.desc = "Number of the copy of the mesh, from 0. The property `instances` of Output says how many are drawn";
+
+LGraphInstanceID.prototype.processInputCode = function()
+{
+    this.codes[0] = this.shader_piece.getCode({order:this.order});
+}
+
+LiteGraph.registerShaderNodeType("constants/"+LGraphInstanceID.title, LGraphInstanceID);
+
 //Constant
 function LGraphTime()
 {
@@ -1768,6 +1785,10 @@ LiteGraph.registerShaderNodeType("coordinates/"+LGraphVertexPosWS.title, LGraphV
 function LGraphShader()
 {
     this.uninstantiable = true;
+    // based_on: whose work the graph comes from, an address or any text. It does not change the shader
+    // instances: how many copies of the mesh are drawn, see InstanceID
+    this.properties = { based_on:"", instances:1 };
+    this.options = { instances:{step:1} };
     this.clonable = false;
     this.addShaderInput("albedo","vec3", {vec3:1, vec4:1});
     this.addShaderInput("normal","vec3", {vec3:1, vec4:1}); // tangent space normal, if written
@@ -1777,7 +1798,7 @@ function LGraphShader()
     this.addShaderInput("alpha","float", {float:1});
     this.addShaderInput("alpha clip","float", {float:1});
     this.addShaderInput("refraction","float", {float:1});
-    this.addShaderInput("vertex offset","float", {float:1});
+    this.addShaderInput("vertex offset","float", LGraphShader.offset_types);
     this.addMaterialInputs();
 
 
@@ -1807,6 +1828,10 @@ LGraphShader.desc = "Output Main Node";
 LGraphShader.skip_list = true; // every graph has one already
 
 
+// A float moves the vertices along their normal, and a vec3 in any direction, in the space of the object
+LGraphShader.offset_types = {float:1, vec3:1};
+LGraphShader.MAX_INSTANCES = 10000;
+
 // Only for the materials of three.js. New ones have to be added at the end: the links of the graphs are saved by position.
 LGraphShader.material_inputs = [["metalness","float"], ["roughness","float"], ["ao","float"], ["clearcoat","float"],
     ["clearcoat roughness","float"], ["sheen","vec3"], ["sheen roughness","float"], ["iridescence","float"],
@@ -1826,6 +1851,7 @@ LGraphShader.prototype.onConfigure = function()
     ShaderNode.prototype.onConfigure.call(this);
     var width = this.size[0], height = this.size[1];
     this.addMaterialInputs();
+    this.inputs[8].types = LGraphShader.offset_types; // it only accepted a float
     var size = this.computeSize();
     this.size = [Math.max(width, size[0]), Math.max(height, size[1])];
 }
@@ -1923,6 +1949,11 @@ LGraphShader.prototype.convertCode = function(slot, code) {
     if(!name)
         return code;
     var type = this.getConnectedType(slot);
+    if(this.inputs[slot].name == "vertex offset" && type == "vec3"){
+        code = code.clone();
+        code.is_vector = true;
+        return code;
+    }
     var is_vector = this.inputs[slot].type == "vec3";
     var converted = name;
     if(is_vector && type == "float")
@@ -1942,13 +1973,15 @@ LGraphShader.prototype.convertCode = function(slot, code) {
  * Writes the shader of the graph
  * @method generateShader
  * @param {Object} target one of EZShaderLib.targets
- * @return {Object} vertex_code, fragment_code, globals and samplers: [{uniform, name, cube}]. For the node materials of
+ * @return {Object} vertex_code, fragment_code, globals, instances and samplers: [{uniform, name, cube}]. For the node materials of
  *                  three.js, material_code and imports instead of the first two, and samplers also have `color`
  */
 LGraphShader.prototype.generateShader = function(target)
 {
     var that = this;
-    return EZShaderLib.withTarget(target, function(){ return that.assembleShader(); });
+    var shader = EZShaderLib.withTarget(target, function(){ return that.assembleShader(); });
+    shader.instances = Math.min(LGraphShader.MAX_INSTANCES, Math.max(1, Math.round(this.properties.instances) || 1));
+    return shader;
 }
 
 LGraphShader.prototype.assembleMaterial = function() {
@@ -3454,6 +3487,69 @@ LGraphSubOp.desc = "Substraction of the inputs";
 LiteGraph.extendClass(LGraphSubOp,LGraphOperation);
 LiteGraph.registerShaderNodeType("math/"+LGraphSubOp.title, LGraphSubOp);
 
+// The nodes that only call a function with the same name in every target
+(function(){
+
+var any_type = {types_list: {float:1, vec3:1, vec4:1, vec2:1}, use_t:1};
+
+function register(node, parent, title, desc)
+{
+    node.title = title;
+    node.desc = desc;
+    LiteGraph.extendClass(node, parent);
+    LiteGraph.registerShaderNodeType("math/"+title, node);
+}
+
+// gives_float: the result is a number, also with vectors
+function add1ParamNode(title, code_name, desc, gives_float)
+{
+    function LGraphFunction1()
+    {
+        this._ctor(title);
+        this.code_name = code_name;
+        this.output_types = gives_float ? {float:1} : null;
+        this.out_extra_info = gives_float ? {} : any_type;
+        this.intput_types = null;
+        this.in_extra_info = any_type;
+        LGraph1ParamNode.call(this);
+    }
+    register(LGraphFunction1, LGraph1ParamNode, title, desc);
+}
+
+function add2ParamNode(title, code_name, desc, labels, B, gives_float)
+{
+    function LGraphFunction2()
+    {
+        this._ctor(title);
+        this.code_name = code_name;
+        if(gives_float){
+            this.output_types = {float:1};
+            this.out_extra_info = {};
+        }
+        LGraphOperation.call(this);
+        this.properties.B = B;
+    }
+    // glsl needs both to have the same type
+    LGraphFunction2.prototype.convertInputs = ShaderNode.prototype.matchInputTypes;
+    LGraphFunction2.prototype.onDrawBackground = function()
+    {
+        for(var i = 0; i < 2; ++i)
+            this.inputs[i].label = labels[i] + (this.isInputConnected(i) ? "" : "="+this.properties[i ? "B" : "A"].toFixed(3));
+    };
+    register(LGraphFunction2, LGraphOperation, title, desc);
+}
+
+add1ParamNode("Floor", "floor", "Without its decimals, rounded down");
+add1ParamNode("FWidth", "fwidth", "How much it changes from one pixel to the next one. To make lines of the same width at any distance");
+add1ParamNode("Length", "length", "Length of a vector", true);
+add2ParamNode("Distance", "distance", "Distance between two points", ["A", "B"], 0, true);
+add2ParamNode("Max", "max", "The bigger one", ["A", "B"], 0);
+add2ParamNode("Min", "min", "The smaller one", ["A", "B"], 1);
+add2ParamNode("Mod", "mod", "What is left of A after dividing it by B", ["A", "B"], 1);
+add2ParamNode("Step", "step", "0 if the value is less than the edge, 1 if not", ["edge", "value"], 0);
+
+})();
+
 // The coordinates of the patterns, the ones of the mesh if there is nothing connected
 function getPatternInputs(node, scope)
 {
@@ -3462,6 +3558,7 @@ function getPatternInputs(node, scope)
     return {
         coordinate: coordinate.getOutputVar(),
         time: time ? time.getOutputVar() : "0.0",
+        type: node.getInputCode(0) ? node.getConnectedType(0) : "vec2",
         mergeIn: function(code){
             code.merge(coordinate);
             if(time)
@@ -3470,10 +3567,20 @@ function getPatternInputs(node, scope)
     };
 }
 
+// With a vec3, like a position, they are solid: they do not need texture coordinates
+var pattern_coordinates = {vec2:1, vec3:1};
+
+// graphs saved before only accepted a vec2
+function updatePatternInput()
+{
+    ShaderNode.prototype.onConfigure.call(this);
+    this.inputs[0].types = pattern_coordinates;
+}
+
 function LGraphNoise()
 {
     this.addShaderOutput("result","float", {float:1});
-    this.addShaderInput("coordinate","vec2", {vec2:1});
+    this.addShaderInput("coordinate","vec2", pattern_coordinates);
     this.addShaderInput("time","float", {float:1});
     this.properties = { Scale:5.0,
                         Octaves:3 };
@@ -3486,13 +3593,15 @@ function LGraphNoise()
 LGraphNoise.title = "Noise";
 LGraphNoise.desc = "Smooth random pattern, from 0 to 1. Time changes its shape";
 
+LGraphNoise.prototype.onConfigure = updatePatternInput;
+
 LGraphNoise.prototype.processInputCode = function(scope)
 {
     var inputs = getPatternInputs(this, scope);
     var octaves = Math.min(6, Math.max(1, Math.round(this.properties.Octaves)));
     var code = this.codes[0] = this.shader_piece.getCode({
         out_var:"noise_"+this.id,
-        args:[inputs.coordinate, Number(this.properties.Scale).toFixed(3), octaves.toFixed(1), inputs.time],
+        args:[inputs.coordinate, Number(this.properties.Scale).toFixed(3), octaves.toFixed(1), inputs.time, inputs.type],
         scope:scope,
         order:this.order
     });
@@ -3506,7 +3615,7 @@ function LGraphVoronoi()
     this.addShaderOutput("distance","float", {float:1});
     this.addShaderOutput("edge","float", {float:1});
     this.addShaderOutput("cell","float", {float:1});
-    this.addShaderInput("coordinate","vec2", {vec2:1});
+    this.addShaderInput("coordinate","vec2", pattern_coordinates);
     this.addShaderInput("time","float", {float:1});
     this.properties = { Scale:5.0,
                         Jitter:1.0 };
@@ -3514,17 +3623,20 @@ function LGraphVoronoi()
                         Jitter:{min:0, max:1, step:0.01}
     };
     this.shader_piece = new PProcedural("voronoi", "voronoi", "voronoi");
+    this.solid_piece = new PProcedural("voronoi3", "voronoi", "voronoi3");
 }
 
 LGraphVoronoi.title = "Voronoi";
 LGraphVoronoi.desc = "Cells: distance to their point, distance to their edge, and a random number for each one. Time moves them";
 
+LGraphVoronoi.prototype.onConfigure = updatePatternInput;
+
 LGraphVoronoi.prototype.processInputCode = function(scope)
 {
     var inputs = getPatternInputs(this, scope);
-    var code = this.shader_piece.getCode({
+    var code = (inputs.type == "vec3" ? this.solid_piece : this.shader_piece).getCode({
         out_var:"voronoi_"+this.id,
-        args:[inputs.coordinate, Number(this.properties.Scale).toFixed(3), inputs.time, Number(this.properties.Jitter).toFixed(3)],
+        args:[inputs.coordinate, Number(this.properties.Scale).toFixed(3), inputs.time, Number(this.properties.Jitter).toFixed(3), inputs.type],
         scope:scope,
         order:this.order
     });

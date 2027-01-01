@@ -339,3 +339,67 @@ test('the vertex offset can use the position and the direction of the camera', a
         expect(vertex, type).toMatch(new RegExp(`${variable} = [^]*(pos \\+=|positionNode =)[^;]*${variable}\\.y`));
     }
 });
+
+// Connects the nodes in a row, from [type, output, input of the next one], to an input of Output
+function connectChain({ chain, input, properties = {} }) {
+    testGraph.clear();
+    const output = LiteGraph.createNode('core/Output');
+    Object.assign(output.properties, properties);
+    testGraph.add(output);
+    const nodes = chain.map(([type]) => {
+        const node = LiteGraph.createNode(type);
+        testGraph.add(node);
+        return node;
+    });
+    nodes.forEach((node, i) => {
+        const [type, slot, target] = chain[i];
+        const next = nodes[i + 1] || output;
+        const position = nodes[i + 1] ? target : input;
+        node.connect(slot, next, position);
+        if (next.inputs[position].link == null) throw new Error(`${type} is not connected`);
+    });
+    vik.app.compile(true, true);
+}
+
+test('the vertex offset is along the normal with a float, and in any direction with a vec3', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.evaluate(connectChain, { chain: [['constants/ConstVec3', 0]], input: 8 });
+    expect((await editor.expectCompiled()).vertex).toMatch(/pos \+= vec3_\d+;|positionNode = add\(positionLocal, vec3_\d+\);/);
+    await page.evaluate(connectChain, { chain: [['constants/Number', 0]], input: 8 });
+    expect((await editor.expectCompiled()).vertex).toMatch(/pos \+= \w*normal \* float_\d+;|positionNode = add\(positionLocal, mul\(normalLocal, float_\d+\)\);/);
+});
+
+test('functions of two inputs compile in the vertex shader', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    for (const name of ['Distance', 'Max', 'Min', 'Mod', 'Step', 'Pow', 'Dot', 'FWidth', 'Floor', 'Length']) {
+        await page.evaluate(connectChain, { chain: [['coordinates/VertexPositionLocal', 0, 0], ['coordinates/VecToComps', 1, 0], [`math/${name}`, 0]], input: 8 });
+        await editor.expectCompiled();
+    }
+});
+
+test('the patterns are solid with a position', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    for (const [name, code] of [['Noise', /noise_\d+ = fractalNoise\((v_local_pos \*|add\(mul\(v_local_pos)/], ['Voronoi', /voronoi_\d+ = voronoi3\(/]]) {
+        for (const input of [5, 8]) { // in both shaders
+            await page.evaluate(connectChain, { chain: [['coordinates/VertexPositionLocal', 0, 0], [`procedural/${name}`, 0]], input });
+            const { vertex, fragment } = await editor.expectCompiled();
+            expect(input === 8 ? vertex : fragment, name).toMatch(code);
+        }
+    }
+});
+
+test('the instances are drawn and exported', async ({ editor, page, renderer }) => {
+    await editor.open('empty_graph.json');
+    const getExported = () => page.evaluate(() => decodeURIComponent(vik.app.exportShader().url));
+    await page.evaluate(connectChain, { chain: [['constants/InstanceID', 0]], input: 8, properties: { instances: 25 } });
+    await editor.expectCompiled();
+    expect(await page.evaluate(() => testGraph.shader_output.instances)).toBe(25);
+    if (renderer !== 'ez') expect(await getExported()).toContain('new THREE.InstancedMesh(geometry, material, 25)');
+    for (const [written, instances] of [[1, 1], [-3, 1], ['x', 1], [1e9, 10000]]) {
+        await page.evaluate(connectChain, { chain: [['constants/InstanceID', 0]], input: 8, properties: { instances: written } });
+        expect(await page.evaluate(() => testGraph.shader_output.instances), String(written)).toBe(instances);
+    }
+    await page.evaluate(connectChain, { chain: [['constants/Number', 0]], input: 8 });
+    expect(await getExported()).not.toContain('InstancedMesh');
+    await editor.expectCompiled();
+});

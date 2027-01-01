@@ -18,6 +18,7 @@ export class Editor {
     // What the preview shows, renderers read it on each frame
     view = {
         mesh: 'lee',
+        camera: null, // [x, y, z] of where it starts, for the graphs that have to be seen from another place
         flags: { flip_normals: false, depth_test: true, depth_write: true, blending: false, blending_mode: 'additive', two_sided: false },
         show_grid: true,
         show_skybox: true,
@@ -52,6 +53,7 @@ export class Editor {
     #renderer_id = null;
     #renderer_request = 0;
     #pixel_ratio = window.devicePixelRatio;
+    #background = { show_grid: true, show_skybox: true }; // what the person chose, for the graphs that do not say it
     #dropped_mesh = null; // content of the .obj dropped on the preview
     #graph_canvas = null;
     #preview = null; // the element with the canvas of the renderer
@@ -140,6 +142,8 @@ export class Editor {
             const content = JSON.parse(data);
             this.graph.configure(content);
             this.view.mesh = content.mesh || this.view.mesh;
+            this.view.camera = readCamera(content);
+            this.#readBackground(content);
             this.#updateMaterial();
             this.#resetProperties([]);
             if (!this.live_update) this.compile(true, true);
@@ -278,6 +282,8 @@ export class Editor {
     openGraph(name) {
         const onPreConfigure = (data) => {
             this.view.mesh = data.mesh || this.view.mesh;
+            this.view.camera = readCamera(data);
+            this.#readBackground(data);
             this.view.flags = data.node_flags || this.view.flags;
             this.scene_properties = this.graph.scene_properties = data.scene_properties || this.default_scene_properties;
         };
@@ -294,10 +300,23 @@ export class Editor {
         this.openGraph('empty_graph.json');
     }
 
+    // A graph can hide the grid and the skybox
+    #readBackground(data) {
+        for (const [name, chosen] of Object.entries(this.#background)) this.view[name] = typeof data[name] === 'boolean' ? data[name] : chosen;
+    }
+
+    // Whose work the graph comes from, as it is written in its Output node
+    get based_on() {
+        const value = this.graph.findNodesByType('core/Output')[0]?.properties.based_on;
+        return typeof value === 'string' ? value.trim() : '';
+    }
+
     // The files are {name, url}
     saveGraph() {
         const content = this.graph.serialize();
         content.mesh = this.view.mesh;
+        if (this.view.camera) content.camera = this.view.camera;
+        for (const name of Object.keys(this.#background)) if (!this.view[name]) content[name] = false;
         content.node_flags = this.view.flags;
         content.scene_properties = this.graph.scene_properties;
         return { name: 'graph.json', url: `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(content))}` };
@@ -318,11 +337,11 @@ export class Editor {
     }
 
     toggleGrid() {
-        this.view.show_grid = !this.view.show_grid;
+        this.view.show_grid = this.#background.show_grid = !this.view.show_grid;
     }
 
     toggleSkybox() {
-        this.view.show_skybox = !this.view.show_skybox;
+        this.view.show_skybox = this.#background.show_skybox = !this.view.show_skybox;
     }
 
     async dropMesh(file) {
@@ -406,6 +425,10 @@ export class Editor {
         ++this.settings_id;
         this.select(null);
     }
+}
+
+function readCamera({ camera }) {
+    return Array.isArray(camera) && camera.length === 3 && camera.every(Number.isFinite) ? camera : null;
 }
 
 function getSize(element) {

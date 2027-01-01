@@ -1,0 +1,34 @@
+precision mediump float;
+attribute vec3 a_vertex;
+attribute vec3 a_normal;
+attribute vec2 a_coord;
+varying vec2 v_coord;
+varying vec3 v_normal;
+varying vec3 v_pos;
+varying vec3 v_local_pos;
+uniform float u_time;
+uniform vec3 u_eye;
+uniform mat4 u_mvp;
+uniform mat4 u_model;
+uniform mat4 u_viewprojection;
+uniform vec3 u_light_dir;
+uniform vec4 u_light_color;
+uniform float u_alpha_threshold;
+void main() {
+      v_coord = a_coord;
+      v_normal = (u_model * vec4(a_normal, 0.0)).xyz;
+      vec3 pos = a_vertex;
+      float float_B17 = 0.500;
+      vec2 sub_17 = v_coord - float_B17;
+      float length_18 = length(sub_17);
+      float float_B23 = 50.000;
+      float mul_23 = length_18 * float_B23;
+      float add_25 = mul_23 + u_time;
+      float sin_26 = sin(add_25);
+      float float_B27 = 0.015;
+      float mul_27 = sin_26 * float_B27;
+      pos += a_normal * mul_27;
+      v_local_pos = pos;
+      v_pos = (u_model * vec4(pos,1.0)).xyz;
+      gl_Position = u_mvp * vec4(pos,1.0);
+}

@@ -30,11 +30,21 @@ With `refraction`, what is behind the object is added to the albedo, like in the
 
 Patterns
 -----
-The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the texture coordinates if there is nothing connected, and they only move with a `Time` connected. `HeightToNormal` makes the normal of Output from any height. `Stylized_water` is an example with the three.
+The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the texture coordinates if there is nothing connected, or a solid pattern with a position, and they only move with a `Time` connected. `HeightToNormal` makes the normal of Output from any height. `Stylized_water` is an example with the three.
 
 `SceneDepth`, in `coordinates`, is the distance from the surface to what is seen behind it: with it water can be clear at the shore and dark where it is deep. The material has to be drawn after the rest of the scene, and the exported one already is. It only works in node materials with `WebGPURenderer`: in the raw shader it is always far. The Pool button of the preview has something to see through the water.
 
 `VertexPositionLocal`, in `coordinates`, is the position in the space of the object, so a pattern made with it moves with the object. `VertexPositionWS` is the one in the world. `Wobbly_ball` uses the first one to move the vertices of a sphere.
+
+Moving the vertices
+-----
+A number connected to `vertex offset` moves each vertex along its normal. A vec3 moves it in any direction, in the space of the object.
+
+To draw many copies of the mesh, write how many in the `instances` property of the Output node. They are all in the same place until the graph moves them with `InstanceID`, that is the number of each one: see `Instancing_grid` and `Grass`. The exported file says how to make the `InstancedMesh`. It does not work in WebGL 1, where `InstanceID` is always 0.
+
+Credits
+-----
+If a graph is based on the work of someone else, select the Output node and write its address in `based_on`. It is saved in the file of the graph, and shown over the preview when the graph is opened.
 
 Renderers and targets
 -----

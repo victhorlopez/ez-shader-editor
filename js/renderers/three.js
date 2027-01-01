@@ -121,6 +121,7 @@ class ThreeRenderer extends ThreePreview {
         const previous = this.main.material;
         const material = shader && this.compile(shader);
         this.shader = material ? shader : null;
+        this.setInstances(material ? shader.instances : 1);
         this.main.material = material || this.plain_material;
         if (previous !== this.plain_material) previous.dispose();
         return material ? null : this.shader_error || 'There is no shader';
