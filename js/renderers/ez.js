@@ -67,6 +67,7 @@ class EzRenderer {
         this.renderer.addMesh('grass', GL.Mesh.plane({ width: 0.05, height: 0.6, detail: 6 }, this.context)); // only one blade, it has no instances
         this.renderer.addMesh('suzanne', GL.Mesh.fromURL('assets/meshes/suzanne_low.obj'));
         this.renderer.addMesh('torus', GL.Mesh.fromURL('assets/meshes/torus.obj'));
+        this.renderer.addMesh('shaderball', GL.Mesh.fromURL('assets/meshes/shaderball.obj'));
         this.context.textures.cube_default = this.createTexture(null, true);
     }
 

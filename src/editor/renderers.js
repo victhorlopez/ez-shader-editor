@@ -32,7 +32,7 @@
  *   getSceneState()                         only if the target reads the scene: changes with the camera and the meshes
  *   disposePreview(material)
  *
- * All of them have the meshes sphere, box, plane, floor, torus, lee, suzanne, grass and pool. The camera is moved with the mouse.
+ * All of them have the meshes sphere, shaderball, box, plane, floor, torus, lee, suzanne, grass and pool. The camera is moved with the mouse.
  */
 
 // They are not in the bundle: the page loads them when they are needed, with the import map of index.html.

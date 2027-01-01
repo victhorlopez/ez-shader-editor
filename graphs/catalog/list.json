@@ -26,5 +26,13 @@
     { "name": "Wire_ripple", "kind": "material", "category": "Effects", "tags": ["waves", "lines", "procedural"] },
     { "name": "Wireframe", "kind": "material", "category": "Stylized", "tags": ["lines", "pattern", "procedural"] },
     { "name": "Car_paint", "kind": "material", "category": "Paint & plastic", "tags": ["car", "metallic", "flakes"] },
-    { "name": "Carbon_fiber", "kind": "material", "category": "Paint & plastic", "tags": ["car", "weave", "fabric", "tiled"] }
+    { "name": "Carbon_fiber", "kind": "material", "category": "Paint & plastic", "tags": ["car", "weave", "fabric", "tiled"] },
+    { "name": "Gold", "kind": "material", "category": "Metal", "tags": ["jewelry", "yellow", "procedural"] },
+    { "name": "Copper", "kind": "material", "category": "Metal", "tags": ["patina", "rust", "worn", "procedural"] },
+    { "name": "Chrome", "kind": "material", "category": "Metal", "tags": ["mirror", "steel", "silver"] },
+    { "name": "Brushed_metal", "kind": "material", "category": "Metal", "tags": ["steel", "aluminium", "scratches", "procedural"] },
+    { "name": "Velvet", "kind": "material", "category": "Fabric", "tags": ["cloth", "soft", "procedural"] },
+    { "name": "Plastic", "kind": "material", "category": "Paint & plastic", "tags": ["toy", "procedural"] },
+    { "name": "Marble", "kind": "material", "category": "Stone & ground", "tags": ["veins", "polished", "procedural"] },
+    { "name": "Wood", "kind": "material", "category": "Organic", "tags": ["tree", "rings", "brown", "procedural"] }
 ]

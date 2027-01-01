@@ -16,7 +16,7 @@ import { ToolError, getNodeName, parseOutput } from './names.js';
 import { describeGraph, getWarnings } from './read.js';
 import { applyChanges, applyScene, findExample, isLinear, loadMaterials } from './write.js';
 
-const MESHES = ['sphere', 'box', 'plane', 'floor', 'pool', 'torus', 'lee', 'suzanne', 'grass'];
+const MESHES = ['sphere', 'shaderball', 'box', 'plane', 'floor', 'pool', 'torus', 'lee', 'suzanne', 'grass'];
 const IMAGE_WIDTH = 512;
 
 // Where the preview is seen from: the meshes are at 0, 0.5, 0. The ones that are flat on the floor are only seen from above
@@ -176,7 +176,7 @@ export const tools = [
         description: 'Changes the kind of material, the mesh of the preview, the light, the environment and how it is blended. Only what is given is changed.',
         input: object({
             material: { type: 'string', enum: ['standard', 'physical', 'phong', 'lambert', 'toon', 'basic'], description: 'standard is the normal one, and physical also has clearcoat, transmission, sheen and iridescence' },
-            mesh: { type: 'string', enum: MESHES, description: 'sphere is good for most materials, plane and box to see a pattern, pool for water' },
+            mesh: { type: 'string', enum: MESHES, description: 'sphere is good for most materials, shaderball to see them in curves and edges, plane and box to see a pattern, pool for water' },
             light_color: text('like "#ffffff"'),
             light_direction: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'from the object to the light, each number from -1 to 1' },
             environment: text('one of the environments of list_assets, it is what the material reflects'),

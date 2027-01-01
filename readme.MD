@@ -257,5 +257,6 @@ The assets for the project all are extracted from the following links.
 * http://graphics.cs.williams.edu/data/meshes.xml
 * https://forums.epicgames.com/threads/506748-My-skies-and-and-cliff-textures-(large-images
 * http://www.humus.name/index.php?page=Textures
+* https://github.com/AcademySoftwareFoundation/MaterialX/tree/main/resources/Geometry (the shader ball)
 * http://irrlicht.sourceforge.net/forum//viewtopic.php?t=21057
 * http://unigine.com/articles/130605-procedural-content-generation/

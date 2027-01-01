@@ -2,9 +2,15 @@
 
 The code of this project uses the MIT License, in `LICENSE`. These parts were made by others and keep their own licenses.
 
-The meshes, textures and cubemaps come from the links in the Assets section of the readme. They are not covered by the MIT License of this project, and keep the terms of their authors.
+The meshes, textures and cubemaps come from the links in the Assets section of the readme. They are not covered by the MIT License of this project, and keep the terms of their authors. The shader ball has its own section here.
 
 Some example graphs are based on the work of others. Their address is in `based_on`, inside the file of the graph.
+
+## Shader Ball of MaterialX
+
+https://github.com/AcademySoftwareFoundation/MaterialX/blob/main/resources/Geometry/shaderball.glb
+
+`assets/meshes/shaderball.obj` comes from MaterialX, by its contributors, with the Apache License 2.0. The license is in `assets/meshes/shaderball.LICENSE.txt`. It was changed for this project: it has fewer triangles, its two parts are together, it is smaller and centered, and it is an `.obj`.
 
 ## litegraph.js
 

@@ -97,7 +97,7 @@ export class ThreePreview {
 
         this.geometries = { sphere: createSphere(), box: createBox(), plane: new THREE.PlaneGeometry(1, 1, 100, 100),
             floor: createWater(), pool: createWater(), grass: createBlade() };
-        for (const name of ['torus', 'lee']) this.loadMesh(name, `assets/meshes/${name}.obj`);
+        for (const name of ['torus', 'lee', 'shaderball']) this.loadMesh(name, `assets/meshes/${name}.obj`);
         this.loadMesh('suzanne', 'assets/meshes/suzanne_low.obj', 0.5);
 
         this.scene = new THREE.Scene();
