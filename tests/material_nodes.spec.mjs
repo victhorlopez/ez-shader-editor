@@ -65,8 +65,8 @@ function getValues({ vertex, fragment }) {
             ? name.replace(/^(specular|normal)_of_.*/, '$1') : name.replace(/_.*/, '')))).sort());
 }
 
-test('a material calculates the same as its own graph, in a function', async ({ editor, page }) => {
-    for (const name of ['lava', 'material', 'stylized_water', 'grass', 'wobbly_ball', 'fake_volume', 'hologram']) {
+for (const name of ['lava', 'material', 'stylized_water', 'grass', 'wobbly_ball', 'fake_volume', 'hologram']) {
+    test(`a material calculates the same as its own graph, in a function: ${name}`, async ({ editor, page }) => {
         const data = read(name);
         await editor.open(`${name}.json`);
         const original = getValues(await editor.expectCompiled());
@@ -77,8 +77,8 @@ test('a material calculates the same as its own graph, in a function', async ({ 
             expect(used[i].filter((line) => !mentions_output(line)), name).toEqual(expect.arrayContaining(lines.filter((line) => !mentions_output(line))));
         });
         expect(shader.fragment, name).toMatch(/material_Inside\w*( = )?\(/);
-    }
-});
+    });
+}
 
 test('a material looks the same as its own graph', async ({ editor, page }) => {
     // it does not move, to compare the pictures
@@ -332,10 +332,10 @@ test('UVs move the whole material', async ({ editor, page, renderer }) => {
     }
 });
 
-test('materials with different outputs are mixed', async ({ editor, page }) => {
-    const materials = { Lava: read('lava'), Material: read('material'), Ball: read('wobbly_ball'), Grass: read('grass'), Water: read('stylized_water') };
-    const pairs = [['Lava', 'Material'], ['Material', 'Lava'], ['Ball', 'Lava'], ['Grass', 'Ball'], ['Water', 'Material'], ['Lava', null], [null, null]];
-    for (const pair of pairs) {
+const pairs = [['Lava', 'Material'], ['Material', 'Lava'], ['Ball', 'Lava'], ['Grass', 'Ball'], ['Water', 'Material'], ['Lava', null], [null, null]];
+for (const pair of pairs) {
+    test(`materials with different outputs are mixed: ${pair.join(' and ')}`, async ({ editor, page }) => {
+        const materials = { Lava: read('lava'), Material: read('material'), Ball: read('wobbly_ball'), Grass: read('grass'), Water: read('stylized_water') };
         await buildGraph(editor, page, materials, ({ output, add, addMaterial, slot, argument }) => {
             const mix = add('materials/MaterialMix');
             argument.forEach((name, i) => { if (name) addMaterial(name).connect(0, mix, i); });
@@ -343,8 +343,8 @@ test('materials with different outputs are mixed', async ({ editor, page }) => {
             noise.connect(0, mix, 2);
             mix.connect(0, output, slot('material'));
         }, pair);
-    }
-});
+    });
+}
 
 test('the two ends of the mix are the two materials', async ({ editor, page }) => {
     const plain = (color) => {

@@ -1,6 +1,6 @@
 // Opening and saving graphs, Undo and Redo, and what is kept in the browser.
 import fs from 'node:fs';
-import { test, expect, waitForHistory as settle } from './editor.mjs';
+import { test, expect, inParts, waitForHistory as settle } from './editor.mjs';
 
 const graphs = fs.readdirSync(new URL('../graphs', import.meta.url)).filter((file) => file.endsWith('.json'));
 const undo = '#undo', redo = '#redo';
@@ -151,28 +151,30 @@ test('Clean Up can be undone', async ({ editor, page }) => {
     expect(await content(page)).toEqual(before);
 });
 
-test('looking at a graph is not a step, in any of the examples', async ({ editor, page }) => {
-    test.setTimeout(90000);
-    await editor.open('empty_graph.json');
-    for (const graph of graphs) {
-        await page.evaluate((graph) => vik.app.openGraph(graph), graph);
-        const steps = () => page.evaluate(() => vik.app.history.getVersion());
-        const before = await steps();
-        await page.evaluate(() => {
-            testGraph.list_of_graphcanvas[0].draw(true, true);
-            vik.app.select(testGraph._nodes[0]);
-            testGraph.list_of_graphcanvas[0].bringToFront(testGraph._nodes[0]);
-            vik.app.compile(true, true);
-        });
-        await page.evaluate(async () => {
-            await vik.app.ready;
-            for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame);
-            vik.app.history.finish(); // looks now, without waiting for its timer
-        });
-        expect(await steps(), graph).toBe(before);
-        await expect(page.locator('#w2ui-popup'), `${graph} should open`).toHaveCount(0);
-    }
-});
+for (const [part, files] of inParts(graphs, 6)) {
+    test(`looking at a graph is not a step, in any of the examples, part ${part}`, async ({ editor, page }) => {
+        test.setTimeout(90000);
+        await editor.open('empty_graph.json');
+        for (const graph of files) {
+            await page.evaluate((graph) => vik.app.openGraph(graph), graph);
+            const steps = () => page.evaluate(() => vik.app.history.getVersion());
+            const before = await steps();
+            await page.evaluate(() => {
+                testGraph.list_of_graphcanvas[0].draw(true, true);
+                vik.app.select(testGraph._nodes[0]);
+                testGraph.list_of_graphcanvas[0].bringToFront(testGraph._nodes[0]);
+                vik.app.compile(true, true);
+            });
+            await page.evaluate(async () => {
+                await vik.app.ready;
+                for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame);
+                vik.app.history.finish(); // looks now, without waiting for its timer
+            });
+            expect(await steps(), graph).toBe(before);
+            await expect(page.locator('#w2ui-popup'), `${graph} should open`).toHaveCount(0);
+        }
+    });
+}
 
 test('undo is the one of the field while it is being written', async ({ editor, page }) => {
     await openWithColor(editor);

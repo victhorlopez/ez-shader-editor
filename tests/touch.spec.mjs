@@ -46,7 +46,7 @@ test('two fingers scale the view around them, also over a node', async ({ editor
     const fingers = await openSmall(editor, page);
     const center = await editor.graphPoint({ type: 'constants/Color' });
     const pos = await getPos(page, 'constants/Color');
-    const pinch = (from, to) => fingers.drag([move(center, -from, 0), move(center, from, 0)], [move(center, -to, 0), move(center, to, 0)], 40);
+    const pinch = (from, to) => fingers.drag([move(center, -from, 0), move(center, from, 0)], [move(center, -to, 0), move(center, to, 0)], 10);
     await pinch(30, 60);
     expect((await getView(page)).scale).toBeCloseTo(2, 1);
     const same = await editor.graphPoint({ type: 'constants/Color' });

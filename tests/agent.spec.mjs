@@ -196,30 +196,32 @@ test('the value of any node is read', async ({ editor, page, renderer }) => {
 });
 
 // their images are still being made then, and with WebGPU they share what is compiled
-test('the nodes can be read just after a change', async ({ editor, page, renderer }) => {
-    test.skip(renderer === 'ez', 'it has no previews');
-    await editor.open('empty_graph.json');
-    const wrong = [];
-    for (let n = 1; n <= 24; ++n) {
-        await run(page, 'open_graph', { example: 'empty' });
-        // other code each time, with a known result
-        const chain = [...n.toString(3)].map((digit) => ['Sin', 'Abs', 'OneMinus'][digit]);
-        const { value } = await page.evaluate(async ([chain, wait]) => {
-            await vik.agent.run('edit_graph', { changes: [
-                { do: 'add', name: 'UV', type: 'coordinates/TextureCoords' },
-                ...chain.map((op, i) => ({ do: 'add', name: `Step ${i}`, type: `math/${op}`, inputs: { A: i ? `Step ${i - 1}` : 'UV' } })),
-                { do: 'add', name: 'Parts', type: 'coordinates/VecToComps', inputs: { vec: `Step ${chain.length - 1}` } },
-                { do: 'add', name: 'Zero', type: 'math/Mul', properties: { B: 0 }, inputs: { A: 'Parts.x' } },
-            ] });
-            await new Promise((resolve) => setTimeout(resolve, wait));
-            return (await vik.agent.run('look_at_nodes', { nodes: ['Zero'] })).result.values[0];
-        }, [chain, (n % 8) * 12]);
-        if (value.max > 0.01) wrong.push(n);
-    }
-    expect(wrong).toEqual([]);
-    // and then the ones of the graph are made
-    await expect.poll(() => page.evaluate(() => vik.app.graph._nodes.filter((node) => node.isPreviewVisible?.() && !vik.app.previews.getImage(node)).length)).toBe(0);
-});
+for (const part of [1, 2, 3, 4]) {
+    test(`the nodes can be read just after a change, part ${part}`, async ({ editor, page, renderer }) => {
+        test.skip(renderer === 'ez', 'it has no previews');
+        await editor.open('empty_graph.json');
+        const wrong = [];
+        for (let n = part; n <= 24; n += 4) {
+            await run(page, 'open_graph', { example: 'empty' });
+            // other code each time, with a known result
+            const chain = [...n.toString(3)].map((digit) => ['Sin', 'Abs', 'OneMinus'][digit]);
+            const { value } = await page.evaluate(async ([chain, wait]) => {
+                await vik.agent.run('edit_graph', { changes: [
+                    { do: 'add', name: 'UV', type: 'coordinates/TextureCoords' },
+                    ...chain.map((op, i) => ({ do: 'add', name: `Step ${i}`, type: `math/${op}`, inputs: { A: i ? `Step ${i - 1}` : 'UV' } })),
+                    { do: 'add', name: 'Parts', type: 'coordinates/VecToComps', inputs: { vec: `Step ${chain.length - 1}` } },
+                    { do: 'add', name: 'Zero', type: 'math/Mul', properties: { B: 0 }, inputs: { A: 'Parts.x' } },
+                ] });
+                await new Promise((resolve) => setTimeout(resolve, wait));
+                return (await vik.agent.run('look_at_nodes', { nodes: ['Zero'] })).result.values[0];
+            }, [chain, (Math.floor(n / 4) % 6) * 16]);
+            if (value.max > 0.01) wrong.push(n);
+        }
+        expect(wrong).toEqual([]);
+        // and then the ones of the graph are made
+        await expect.poll(() => page.evaluate(() => vik.app.graph._nodes.filter((node) => node.isPreviewVisible?.() && !vik.app.previews.getImage(node)).length)).toBe(0);
+    });
+}
 
 test('reading the nodes does not change the preview or the graph', async ({ editor, page, renderer }) => {
     test.skip(renderer === 'ez', 'it has no previews');

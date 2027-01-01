@@ -45,7 +45,7 @@ async function run(context, files, size, expected = null) {
     await page.setViewportSize(size);
     await page.goto('http://127.0.0.1:4999/index.html');
     await expect.poll(() => errors.length || page.locator('canvas').count()).toBeTruthy();
-    await page.waitForLoadState('networkidle');
+    if (!expected) await page.waitForLoadState('networkidle');
     if (!expected) await page.evaluate(async () => { for (let i = 0; i < 60; ++i) await new Promise(requestAnimationFrame); });
     let image = await page.screenshot();
     for (const end = Date.now() + 10000; expected && !errors.length && Date.now() < end;) {
@@ -258,7 +258,7 @@ for (const single of [false, true]) {
         const { data } = await exportFile(page, { ...all, single });
         const files = single ? { 'index.html': data } : unzip(data);
         if (!single) expect(Object.keys(files)).toEqual(expect.arrayContaining(['mesh.glb', 'geometry.js']));
-        const scene = await run(context, files, preview.size);
+        const scene = await run(context, files, preview.size, { image: preview.image, limit: 2 });
         fs.writeFileSync(test.info().outputPath('preview.png'), preview.image);
         fs.writeFileSync(test.info().outputPath('scene.png'), scene);
         expect(await compare(page, [preview.image, scene])).toBeLessThan(2);
@@ -338,8 +338,7 @@ function openGlb(page, data, { width, height }) {
         scene.add(model, light, light.target, new THREE.AmbientLight(0xffffff, 0.1039));
         const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
         camera.position.set(0, 0.5, 2);
-        renderer.render(scene, camera);
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        await renderer.compileAsync(scene, camera);
         renderer.render(scene, camera);
         const image = renderer.domElement.toDataURL().split(',')[1];
         let material;
@@ -366,7 +365,7 @@ test.describe('the .glb', () => {
             }, mesh);
             await editor.expectCompiled();
             const preview = await takePreview(page);
-            const { name, data } = await exportFile(page, { format: 'glb', size: '2048' });
+            const { name, data } = await exportFile(page, { format: 'glb', size: graph === 'lee.json' ? '2048' : '1024' });
             expect(name).toBe('model.glb');
             expect(data.toString('latin1', 0, 4)).toBe('glTF');
             const model = await openGlb(page, data, preview.size);

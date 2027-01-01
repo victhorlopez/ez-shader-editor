@@ -112,10 +112,16 @@ test('Load menu shows an image of each graph', async ({ editor, page }) => {
     await page.locator('#load_graph').click();
     const images = page.locator('#popup-list img');
     await expect(images).toHaveCount(names.length);
-    for (const image of await images.all()) {
-        await image.scrollIntoViewIfNeeded(); // they are loaded when they are seen
-        await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBe(256);
-    }
+    const widths = await images.evaluateAll(async (images) => {
+        const widths = [];
+        for (const image of images) {
+            image.scrollIntoView(); // they are loaded when they are seen
+            await image.decode();
+            widths.push(image.naturalWidth);
+        }
+        return widths;
+    });
+    expect(widths).toEqual(names.map(() => 256));
     await images.nth(names.indexOf('Reflection')).click();
     await expect.poll(() => editor.nodeTypes()).toContain('texture/TextureSampleCube');
     await expect(page.locator('#w2ui-popup')).toHaveCount(0);

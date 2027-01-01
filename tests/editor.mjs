@@ -7,6 +7,9 @@ export const expect = new Proxy(baseExpect, {
         : (read, options) => target.poll(read, { intervals: [20, 50, 100], ...(typeof options === 'string' ? { message: options } : options) })),
 });
 
+// A list that is too long for one test: [part, its items]. They are mixed, because the slow ones are often together
+export const inParts = (list, count) => Array.from({ length: count }, (_, part) => [part + 1, list.filter((item, i) => i % count === part)]);
+
 // Until something of the page is true, looking at each frame
 async function waitFor(page, condition) {
     await page.evaluate(async () => { for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame); });
@@ -225,7 +228,13 @@ class Editor {
             this.page.locator('canvas#graph'), { targetPosition: { x, y } });
     }
 
+    // The graph takes two presses in less than 300 ms as a double click, also in different places, and that does not move a node
+    async #waitForPress() {
+        await this.page.waitForFunction(() => LiteGraph.getTime() - testGraph.list_of_graphcanvas[0].last_mouseclick > 300);
+    }
+
     async dragOnGraph(from, to) {
+        await this.#waitForPress();
         const start = await this.graphPoint(from);
         const end = await this.graphPoint(to);
         await this.page.mouse.move(start.x, start.y);
@@ -235,6 +244,7 @@ class Editor {
     }
 
     async select(type) {
+        await this.#waitForPress();
         const { x, y } = await this.graphPoint({ type });
         await this.page.mouse.click(x, y);
     }
@@ -250,11 +260,16 @@ export async function exportFile(page, choices = {}) {
     await page.locator('#export_code').click();
     const { format = 'material', size, ...checks } = { images: false, graph: false, single: false, ...choices };
     await page.locator('#export_kind').waitFor();
-    await page.locator(`#export_format_${format}`).check();
+    // without waiting for the popup to stop moving, export.spec also does it with the mouse
+    const choose = (id, is_on) => page.locator(id).evaluate((element, is_on) => { if (element.checked !== is_on) element.click(); }, is_on);
+    await choose(`#export_format_${format}`, true);
+    await expect(page.locator(`#export_format_${format}`)).toBeChecked();
     if (size) await page.locator('#export_size').selectOption(size);
     for (const [id, is_on] of Object.entries(checks)) {
         const check = page.locator(`#export_${id}`);
-        if (await check.count() && await check.isEnabled()) await check.setChecked(is_on);
+        if (!await check.count() || !await check.isEnabled()) continue;
+        await choose(`#export_${id}`, is_on);
+        await expect(check).toBeChecked({ checked: is_on });
     }
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect(page.locator('#export_download')).toBeEnabled({ timeout: 15000 });
