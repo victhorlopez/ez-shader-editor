@@ -1,5 +1,5 @@
 // The graph with fingers, sent by the browser as real touches.
-import { test, expect } from './editor.mjs';
+import { test, expect, waitForHistory } from './editor.mjs';
 import { createFingers } from './fingers.mjs';
 
 test.use({ hasTouch: true });
@@ -86,14 +86,14 @@ test('a tap selects a node, and a tap on the background nothing', async ({ edito
 
 test('a finger drags a node, and it can be undone', async ({ editor, page }) => {
     const fingers = await openSmall(editor, page);
-    await page.waitForTimeout(400); // the history has the nodes
+    await waitForHistory(page);
     const before = await getPos(page, 'constants/Color');
     const from = await editor.graphPoint({ type: 'constants/Color' });
     await fingers.drag([from], [move(from, 50, 70)]);
     const after = await getPos(page, 'constants/Color');
     expect(Math.abs(after[0] - before[0] - 50)).toBeLessThanOrEqual(1);
     expect(Math.abs(after[1] - before[1] - 70)).toBeLessThanOrEqual(1);
-    await page.waitForTimeout(400);
+    await waitForHistory(page);
     await page.locator('#undo').tap();
     expect(await getPos(page, 'constants/Color')).toEqual(before);
 });

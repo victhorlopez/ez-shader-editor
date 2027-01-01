@@ -60,6 +60,11 @@ export class History {
         return this.#redo.length > 0;
     }
 
+    // If it did not look yet at the last thing that was done
+    get is_waiting() {
+        return this.#timer !== null;
+    }
+
     // The sizes of the nodes also change by themselves, so they only count after this
     onResize() {
         this.#is_resized = true;
@@ -70,6 +75,7 @@ export class History {
     look() {
         clearTimeout(this.#timer);
         this.#timer = setTimeout(() => {
+            this.#timer = null;
             if (!this.#is_pressed && !isWriting()) this.#record();
         }, DELAY);
     }
@@ -77,6 +83,7 @@ export class History {
     // Before opening a graph
     finish() {
         clearTimeout(this.#timer);
+        this.#timer = null;
         if (this.#current) this.#record();
     }
 

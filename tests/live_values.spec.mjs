@@ -1,5 +1,5 @@
 // The numbers of the nodes are uniforms in the editor, so nothing is compiled when they change. What is exported has them as they are.
-import { test, expect } from './editor.mjs';
+import { test, expect, waitForPreviews } from './editor.mjs';
 
 test.beforeEach(({ renderer }) => test.skip(renderer === 'ez', 'it always compiles'));
 
@@ -14,13 +14,6 @@ const countPrograms = (page) => page.evaluate(() => {
             return original.apply(this, arguments);
         };
     }
-});
-
-const waitForPreviews = (page) => page.evaluate(async () => {
-    await vik.app.ready;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    const nodes = testGraph._nodes.filter((node) => node.isPreviewVisible());
-    for (let i = 0; i < 200 && nodes.some((node) => !vik.app.previews.getImage(node)); ++i) await new Promise((resolve) => setTimeout(resolve, 50));
 });
 
 test('changing a number does not compile anything, and it is seen and exported', async ({ editor, page }) => {
@@ -68,7 +61,7 @@ test('changing a number does not compile anything, and it is seen and exported',
     const file = await page.evaluate(() => decodeURIComponent(vik.app.exportShader().url));
     expect(file).toContain('0.875');
     expect(file).not.toMatch(/live_|u_values/);
-    await page.waitForTimeout(300);
+    await waitForPreviews(page);
     expect(await page.evaluate(() => window.programs)).toBe(0);
 });
 
@@ -92,7 +85,7 @@ test('the numbers inside of a material do not compile anything either', async ({
         vik.app.compile(true, true);
     });
     await editor.expectCompiled();
-    await page.waitForTimeout(500);
+    await waitForPreviews(page);
     expect(await page.evaluate(() => window.programs)).toBe(0);
 });
 
@@ -160,7 +153,6 @@ test('each node gives the same image as with its numbers in the code', async ({ 
         await waitForPreviews(page);
         return page.evaluate(async () => {
             const { previews } = vik.app;
-            await new Promise((resolve) => setTimeout(resolve, 500));
             return testGraph._nodes.filter((node) => previews.getImage(node)).map((node) => {
                 const copy = document.createElement('canvas');
                 copy.width = copy.height = 8;
@@ -178,7 +170,6 @@ test('each node gives the same image as with its numbers in the code', async ({ 
         vik.app.togglePreviews();
         vik.app.compile(true, true);
     });
-    await page.waitForTimeout(200);
     const plain = await read();
     const different = live.filter(([type, pixels], i) => type !== plain[i]?.[0] || pixels.some((value, j) => Math.abs(value - plain[i][1][j]) > 2)).map(([type]) => type);
     expect(different).toEqual([]);

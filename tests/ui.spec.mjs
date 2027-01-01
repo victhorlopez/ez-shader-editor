@@ -297,9 +297,7 @@ test('a popup can be moved, and closes outside of it', async ({ editor, page }) 
     await page.locator('#load_graph').click();
     const popup = page.locator('#w2ui-popup');
     await expect(popup).toBeVisible();
-    await page.waitForTimeout(500); // it grows when it opens
-    const before = await box(popup);
-    expect(before).toEqual([320, 48, 640, 560]);
+    await expect.poll(() => box(popup)).toEqual([320, 48, 640, 560]); // it grows when it opens
     await drag(page, [600, 60], [650, 90]);
     expect(await box(popup)).toEqual([370, 78, 640, 560]);
     await page.mouse.click(100, 600);
@@ -327,15 +325,14 @@ test('About can be maximized', async ({ editor, page }) => {
     await page.locator('#about').click();
     await expect(page.getByText('final degree', { exact: false })).toBeVisible();
     const popup = page.locator('#w2ui-popup');
-    await page.waitForTimeout(500);
-    const before = await box(popup);
-    expect(before).toEqual([240, 36, 800, 600]);
+    const before = [240, 36, 800, 600];
+    await expect.poll(() => box(popup)).toEqual(before);
     await popup.getByText('Max', { exact: true }).click();
     await expect.poll(() => box(popup)).toEqual([5, 3, 1270, 710]);
-    await page.waitForTimeout(200);
+    await expect(popup).toHaveCSS('transition-property', 'opacity, transform'); // it is not changing its size
     await popup.getByText('Max', { exact: true }).click();
     await expect.poll(() => box(popup)).toEqual(before);
-    await page.waitForTimeout(200);
+    await expect(popup).toHaveCSS('transition-property', 'opacity, transform'); // it is not changing its size
     await visible(page, 'Close').click();
     await expect(popup).toHaveCount(0);
 });
@@ -343,7 +340,7 @@ test('About can be maximized', async ({ editor, page }) => {
 test('Clean Up can be refused', async ({ editor, page }) => {
     await editor.open();
     await page.locator('#clean_graph').click();
-    await page.waitForTimeout(600);
+    await expect(page.locator('#w2ui-popup')).toHaveCSS('opacity', '1');
     await page.mouse.click(50, 650); // outside, it has to be answered
     await expect(page.getByText('Are you sure you want to delete the graph?')).toBeVisible();
     await page.getByRole('button', { name: 'No', exact: true }).click();

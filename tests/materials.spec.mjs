@@ -1,6 +1,6 @@
 // The node materials that are exported, used in a scene without the editor: it has to be the lights of the scene that light them.
 import fs from 'node:fs';
-import { test, expect, exportFile } from './editor.mjs';
+import { test, expect, exportFile, waitForMaterial } from './editor.mjs';
 
 test.beforeEach(({ renderer }) => test.skip(renderer !== 'three-nodes'));
 
@@ -302,11 +302,11 @@ for (const graph of ['water.json', 'glass.json']) {
         await editor.open(graph);
         await page.evaluate(() => { vik.app.view.show_grid = false; }); // the raw shader only refracts the skybox
         const brightness = async () => sum(await editor.previewColor(120)); // the water moves, so a small part of it is not enough
-        await page.waitForTimeout(500);
+        await waitForMaterial(page);
         const nodes = await brightness();
         await page.locator('#renderer_select').selectOption('three');
         await expect(page.locator('#fragment_code')).toHaveCount(1);
-        await page.waitForTimeout(500);
+        await waitForMaterial(page);
         const raw = await brightness();
         expect(nodes / raw, `${nodes} and ${raw}`).toBeGreaterThan(0.6); // the waves change it up to a quarter, multiplying by the albedo gives 0.25
         expect(nodes / raw, `${nodes} and ${raw}`).toBeLessThan(1.25);

@@ -378,6 +378,10 @@ ${indent(environment)}
         this.is_disposed = true;
         this.controls.dispose();
         this.canvas.remove();
+        this.disposeRenderer();
+    }
+
+    disposeRenderer() {
         this.renderer.dispose();
         this.renderer.forceContextLoss?.();
     }

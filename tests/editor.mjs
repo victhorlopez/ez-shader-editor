@@ -1,7 +1,34 @@
 import fs from 'node:fs';
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect as baseExpect } from '@playwright/test';
 
-export { expect };
+// It looks more often than the one of Playwright, that soon waits for a second
+export const expect = new Proxy(baseExpect, {
+    get: (target, name) => (name !== 'poll' ? target[name]
+        : (read, options) => target.poll(read, { intervals: [20, 50, 100], ...(typeof options === 'string' ? { message: options } : options) })),
+});
+
+// Until something of the page is true, looking at each frame
+async function waitFor(page, condition) {
+    await page.evaluate(async () => { for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame); });
+    await page.waitForFunction(condition, null, { timeout: 15000 });
+}
+
+// The material is ready with its images, and it was drawn
+export async function waitForMaterial(page) {
+    await page.evaluate(async () => {
+        await vik.app.settle();
+        for (let i = 0; i < 3; ++i) await new Promise(requestAnimationFrame);
+    });
+}
+
+// The nodes that are seen have the image of what they are now. Some never have one, without something in their inputs
+export async function waitForPreviews(page) {
+    await page.evaluate(() => vik.app.ready);
+    await waitFor(page, () => vik.app.previews.isDone(testGraph.list_of_graphcanvas[0]));
+}
+
+// What was done is already a step, if it is one
+export const waitForHistory = (page) => waitFor(page, () => !vik.app.history.is_waiting);
 
 // Loading the page is most of the work of a test, so each worker has only one and the editor starts again inside it: everything of
 // the editor is new, and only the libraries and the meshes stay. The page is loaded again after anything that could change those,

@@ -50,6 +50,15 @@ export class Previews {
         return this.#items.get(node.id)?.image || null;
     }
 
+    // If the nodes that are seen have the image of what they are now, or they can not have one
+    isDone(graph_canvas) {
+        if (this.#update_at || this.#making) return false;
+        return graph_canvas.visible_nodes.every((node) => {
+            const item = this.#items.get(node.id);
+            return !item || node.flags.collapsed || (item.material_key === item.key && (!item.material || item.values !== null));
+        });
+    }
+
     #dispose(item) {
         if (item.material) this.#renderer?.disposePreview(item.material);
         item.material = null;

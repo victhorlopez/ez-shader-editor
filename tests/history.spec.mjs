@@ -1,6 +1,6 @@
 // Opening and saving graphs, Undo and Redo, and what is kept in the browser.
 import fs from 'node:fs';
-import { test, expect } from './editor.mjs';
+import { test, expect, waitForHistory as settle } from './editor.mjs';
 
 const graphs = fs.readdirSync(new URL('../graphs', import.meta.url)).filter((file) => file.endsWith('.json'));
 const undo = '#undo', redo = '#redo';
@@ -15,9 +15,6 @@ function content(page) {
         };
     });
 }
-
-// Waits until what was done is a step
-const settle = (page) => page.waitForTimeout(250);
 
 async function openWithColor(editor) {
     await editor.open('empty_graph.json');
@@ -108,7 +105,7 @@ test('a property that is written or dragged is one step', async ({ editor, page 
     await page.mouse.move(x + 10, y + 5);
     await page.mouse.down();
     await page.mouse.move(x + 10, y - 40, { steps: 5 });
-    await page.waitForTimeout(200); // stopping in the middle is not a step
+    await settle(page); // stopping in the middle is not a step
     await page.mouse.move(x + 10, y - 95, { steps: 5 });
     await page.mouse.up();
     await settle(page);
@@ -267,7 +264,8 @@ test('the last graph can be restored in the next visit', async ({ editor, page }
 
 test('opening an example is not something to restore', async ({ editor, page }) => {
     await editor.open('lava.json');
-    await page.waitForTimeout(1500);
+    await settle(page);
+    await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); }); // it saves what is waiting
     expect(await page.evaluate(() => localStorage.getItem('ez-shader-editor.graph'))).toBe(null);
 });
 

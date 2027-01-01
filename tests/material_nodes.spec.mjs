@@ -1,6 +1,6 @@
 // Graphs used as nodes of other graphs.
 import fs from 'node:fs';
-import { test, expect } from './editor.mjs';
+import { test, expect, waitForMaterial } from './editor.mjs';
 
 const folder = new URL('../graphs/', import.meta.url);
 const read = (name) => JSON.parse(fs.readFileSync(new URL(`${name}.json`, folder), 'utf8'));
@@ -98,10 +98,10 @@ test('a material looks the same as its own graph', async ({ editor, page }) => {
     await page.route('**/graphs/lava.json', (route) => route.fulfill({ json: lava }));
     await editor.open('lava.json');
     await editor.expectCompiled();
-    await page.waitForTimeout(300);
+    await waitForMaterial(page);
     const original = await picture();
     await useAsMaterial(editor, page, lava);
-    await page.waitForTimeout(300);
+    await waitForMaterial(page);
     const used = await picture();
     const difference = original.reduce((sum, value, i) => sum + Math.abs(value - used[i]), 0) / original.length;
     expect(Math.max(...original.filter((value, i) => i % 4 === 0))).toBeGreaterThan(60); // something is seen
@@ -145,6 +145,7 @@ test('a double click on the node also chooses the graph', async ({ editor, page 
     await editor.open('empty_graph.json');
     await editor.dragFromPalette(MATERIAL, 250, 200);
     await expect.poll(() => page.evaluate(() => testGraph.findNodesByType('materials/Material').length)).toBe(1);
+    await waitForMaterial(page); // both clicks have to be seen in less than 300 ms, and it is compiling
     const { x, y } = await editor.graphPoint({ type: MATERIAL });
     await page.mouse.dblclick(x, y + 20);
     await expect(page.getByRole('dialog', { name: 'Choose Material' })).toBeVisible();
@@ -363,7 +364,7 @@ test('the two ends of the mix are the two materials', async ({ editor, page }) =
             addMaterial('Blue').connect(0, mix, 1);
             mix.connect(0, output, slot('material'));
         }, alpha);
-        await page.waitForTimeout(200);
+        await waitForMaterial(page);
         const color = await editor.previewColor();
         expect(color[channel], `${color}`).toBeGreaterThan(color[2 - channel] + 30);
     }

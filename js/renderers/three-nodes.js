@@ -169,6 +169,12 @@ class ThreeNodesRenderer extends ThreePreview {
         return null;
     }
 
+    // three.js keeps asking if the programs that it is compiling are ready, and without them it throws an error
+    async disposeRenderer() {
+        while (this.compiling_meshes.size) await Promise.allSettled([...this.compiling_meshes]);
+        super.disposeRenderer();
+    }
+
     // As the exported material reads them
     getCubeFaces(image) {
         return getMirroredFaces(image);

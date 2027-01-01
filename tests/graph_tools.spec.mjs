@@ -1,10 +1,9 @@
 // What helps with big graphs: Reroute, the layout, the view, and finding nodes.
 import fs from 'node:fs';
-import { test, expect } from './editor.mjs';
+import { test, expect, waitForHistory as settle } from './editor.mjs';
 
 const listed = JSON.parse(fs.readFileSync(new URL('../graphs/catalog/list.json', import.meta.url), 'utf8')).map(({ name }) => `${name.toLowerCase()}.json`);
 
-const settle = (page) => page.waitForTimeout(250);
 const code = (page) => page.evaluate(() => {
     const shader = testGraph.generateShader(testGraph.shader_target);
     return shader.material_code || shader.vertex_code + shader.fragment_code;
