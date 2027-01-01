@@ -37,13 +37,25 @@ function Example({ name, onClick }) {
  * To choose one of the examples. The images are made with: npm run thumbnails
  *
  *   onPick  gets its name
+ *   onLink  gets the link of a graph that was pasted, without it there is no place for that
  *   onFile  when the person wants one of their files, without it there is no button for that
  */
-export function GraphPicker({ title, onPick, onFile, onClosed }) {
+export function GraphPicker({ title, onPick, onLink, onFile, onClosed }) {
     const [names, setNames] = useState([]);
     useEffect(() => { loadList('graph').then((names) => setNames(names.filter(Boolean)), console.error); }, []);
     return <Popup title={title} width={640} height={560} onClosed={onClosed}>
         {(close) => <div className="mt-[40px] h-4/5 w-full">
+            {onLink && <form id="graph_link" className="mb-[8px] flex gap-[6px] px-[10px]" onSubmit={(event) => {
+                event.preventDefault();
+                const text = new FormData(event.currentTarget).get('link').trim();
+                if (!text) return;
+                close();
+                onLink(text);
+            }}>
+                <input name="link" autoComplete="off" spellCheck={false} placeholder="paste the link of a graph" aria-label="Link of a graph"
+                    className="min-w-0 flex-1 rounded-[3px] border border-line bg-back px-[8px] text-light outline-none" />
+                <button>Open</button>
+            </form>}
             <ul id="popup-list" className={`${list} grid! grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-[10px] p-[10px]!`}>
                 {onFile && <li id="material_file" className="flex min-h-[140px] cursor-pointer items-center justify-center border border-title bg-button hover:border-accent hover:bg-[#3a3a3a]"
                     onClick={() => { close(); onFile(); }}>From file...</li>}

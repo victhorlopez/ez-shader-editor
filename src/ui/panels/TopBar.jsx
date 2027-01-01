@@ -1,12 +1,12 @@
 import { useEditor } from '../useEditor.js';
 
-const item = `float-left box-border w-[104px] cursor-pointer border border-t-0 border-[#111] border-l-button bg-linear-to-b text-center font-bar text-[16px] font-bold leading-[normal]`;
+const item = `float-left box-border w-[96px] cursor-pointer border border-t-0 border-[#111] border-l-button bg-linear-to-b text-center font-bar text-[16px] font-bold leading-[normal]`;
 const idle = 'from-back to-panel text-text hover:from-[#3a3a3a] hover:to-[#4f4f4f] hover:text-bright';
 const pressed = 'from-[#3a3a3a] to-[#4f4f4f] text-bright';
 
 function Button({ icon, active, children, ...anchor }) {
     return <div className={`${item} ${active ? pressed : idle}`}>
-        <a className="block p-[4px] text-inherit no-underline" {...anchor}><i className={`fa ${icon} block! text-center`} />{children}</a>
+        <a className="block px-0 py-[4px] whitespace-nowrap text-inherit no-underline" {...anchor}><i className={`fa ${icon} block! text-center`} />{children}</a>
     </div>;
 }
 
@@ -27,7 +27,7 @@ function setFile(event, file) {
     event.currentTarget.href = file.url;
 }
 
-export function TopBar({ is_full_screen, onFullScreen, onLoad, onClear, onAbout }) {
+export function TopBar({ is_full_screen, onFullScreen, onLoad, onShare, onClear, onAbout }) {
     const editor = useEditor();
     const { live_update, materials } = editor;
     return <div className="absolute inset-x-0 top-0 h-[44px] overflow-hidden rounded-[4px] bg-panel text-light">
@@ -35,9 +35,10 @@ export function TopBar({ is_full_screen, onFullScreen, onLoad, onClear, onAbout 
             <Button id="load_graph" icon="fa-upload" onClick={onLoad}>Load</Button>
             <Button id="download_code" icon="fa-download" onClick={(event) => setFile(event, editor.saveGraph())}>Download</Button>
             <Button id="export_code" icon="fa-file-code-o" onClick={(event) => setFile(event, editor.exportShader())}>Export</Button>
-            <Select id="renderer_select" icon="fa-cubes" title="Export as" className="w-[98px] text-[12px]"
+            <Button id="share" icon="fa-link" onClick={onShare}>Share</Button>
+            <Select id="renderer_select" icon="fa-cubes" title="Export as" className="w-[90px] text-[12px]"
                 value={editor.renderer_id} options={editor.getRenderers()} onChange={(id) => editor.chooseRenderer(id)} />
-            {materials && <Select id="material_select" icon="fa-adjust" title="Material" className="w-[96px] text-[14px]"
+            {materials && <Select id="material_select" icon="fa-adjust" title="Material" className="w-[90px] text-[14px]"
                 value={editor.material_id} options={materials} onChange={(id) => editor.chooseMaterial(id)} />}
             <Button id="live_update" icon={`fa-refresh ${live_update ? 'fa-spin' : ''}`} active={live_update} onClick={() => editor.setLiveUpdate(!live_update)}>Live Update</Button>
             <Button id="apply" icon="fa-check-circle" onClick={() => editor.compile(true)}>Apply</Button>

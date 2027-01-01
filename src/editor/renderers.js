@@ -20,6 +20,7 @@
  *                                   If the target has createLive, shader comes from it: with the same code and other `values`
  *                                   nothing has to be compiled
  *   render(view)                    view is {mesh, flags, camera, show_grid, show_skybox}. camera is where it starts, or null
+ *   has_lighting                    optional, true if render also reads view.show_light and view.show_environment
  *   dispose()
  *
  * These are optional, for the images inside the nodes. Without them there are none:

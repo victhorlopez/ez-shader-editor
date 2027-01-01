@@ -1981,7 +1981,7 @@ ShaderGraphCanvas.prototype.getNodeMenuOptions = function(node)
 var WITHOUT_PREVIEW = {};
 ["core/Output", "constants/Color", "constants/Number", "constants/FrameTime", "constants/Time", "constants/InstanceID",
     "constants/ConstVec2", "constants/ConstVec3", "constants/ConstVec4", "coordinates/InstanceGrid",
-    "coordinates/Depth", "texture/TextureSample", "texture/TextureSampleCube", "materials/Material", "materials/MaterialMix",
+    "coordinates/Depth", "coordinates/FrontFacing", "texture/TextureSample", "texture/TextureSampleCube", "materials/Material", "materials/MaterialMix",
     "materials/Convert", "materials/MeshNormal", "tools/Reroute"].forEach(function(type){ WITHOUT_PREVIEW[type] = true; });
 
 var SPACE = 130; // that the image adds to the height of the node
@@ -2114,7 +2114,7 @@ function getPreviewSlot(node)
     for(var i = 0; i < outputs.length; ++i)
         if(outputs[i].links && outputs[i].links.length)
             return i;
-    return 0;
+    return outputs.length && outputs[0].type == "Texture" ? 1 : 0; // the image itself is not a value
 }
 
 // with the code of the functions of the materials
@@ -2551,6 +2551,87 @@ LGraph3ParamNode.prototype.getOutputExtraInfo = function()
 
 
 //LiteGraph.registerNodeType("texture/reflect", LGraphReflect);
+
+/**
+ * Registers a node that is a small calculation with several inputs, see PFormula. For only one input there is addFormulaNode.
+ *
+ * @param {String} type category and title of the node
+ * @param {Object} settings
+ *    desc
+ *    inputs       [{name, type, piece, property}]. Without a connection an input has the code of `piece`, or the number of `property`.
+ *                 If it has none of them, the node has no value until something is connected. The ones of type vec3 accept a vec4.
+ *    output       {name, type}
+ *    properties, options
+ *    uv_input     the input that has the texture coordinates of the mesh if nothing is connected
+ *    write        gets the writer, the value of each input, the properties, and true in the vertex shader
+ */
+function registerFormulaNode(type, settings)
+{
+    var title = type.split("/")[1];
+    var name = title.toLowerCase();
+
+    function LGraphFormulaNode()
+    {
+        var that = this;
+        var getTypes = function(type){
+            var types = {};
+            types[type] = 1;
+            return types;
+        };
+        this.addShaderOutput(settings.output.name, settings.output.type, getTypes(settings.output.type));
+        settings.inputs.forEach(function(input){
+            that.addShaderInput(input.name, input.type, input.type == "vec3" ? {vec3:1, vec4:1} : getTypes(input.type));
+        });
+        this.properties = Object.assign({}, settings.properties);
+        this.options = LiteGraph.cloneObject(settings.options || {});
+        this.shader_piece = new PFormula(name, settings.write);
+    }
+
+    LGraphFormulaNode.title = title;
+    LGraphFormulaNode.desc = settings.desc;
+    if(settings.hasOwnProperty("uv_input"))
+        LGraphFormulaNode.prototype.uv_input = settings.uv_input;
+
+    LGraphFormulaNode.prototype.processInputCode = function(scope)
+    {
+        this.codes = []; // without its inputs the node has no code
+        var used = [], values = [];
+        for(var i = 0; i < settings.inputs.length; ++i){
+            var input = settings.inputs[i];
+            var code = this.getInputCode(i);
+            var is_connected = !!code;
+            if(!code && input.piece)
+                code = input.piece.getCode({order:this.order-1, scope:scope});
+            if(code){
+                used.push(code);
+                values.push(code.getOutputVar() + (is_connected && input.type == "vec3" && this.getConnectedType(i) == "vec4" ? ".xyz" : ""));
+            } else if(input.property) {
+                values.push(PFormula.number(this.properties[input.property]));
+            } else {
+                return;
+            }
+        }
+        var result = this.codes[0] = this.shader_piece.getCode({
+            out_var:this.getVarName(name),
+            args:values.concat(this.properties),
+            scope:scope,
+            order:this.order
+        });
+        used.forEach(function(code){ result.merge(code); });
+    };
+
+    // the numbers that are used when nothing is connected
+    LGraphFormulaNode.prototype.onDrawBackground = function()
+    {
+        var that = this;
+        settings.inputs.forEach(function(input, i){
+            if(input.property)
+                that.inputs[i].label = input.name + (that.isInputConnected(i) ? "" : "=" + Number(that.properties[input.property]).toFixed(3));
+        });
+    };
+
+    LiteGraph.registerShaderNodeType(type, LGraphFormulaNode);
+}
 
 //Constant
 function LGraphConstColor()
@@ -3020,6 +3101,75 @@ LGraphConstVec4.prototype.callbackIsGlobal = function(  )
 
 LiteGraph.registerShaderNodeType("constants/"+LGraphConstVec4.title, LGraphConstVec4);
 
+(function(){
+
+var number = PFormula.number;
+var SMALL = "0.00001"; // to not divide by 0
+
+registerFormulaNode("color/Desaturate", {
+    desc: "Takes the color out: with amount 1 it is grey, with the same brightness",
+    inputs: [{name:"color", type:"vec3"}, {name:"amount", type:"float", property:"amount"}],
+    output: {name:"color", type:"vec3"},
+    properties: {amount:1.0},
+    options: {amount:{min:0, max:1, step:0.01}},
+    write: function(w, color, amount){
+        var grey = w.set("float", w.target.call("dot", [color, "vec3(0.2126,0.7152,0.0722)"], "vec3"));
+        return ["vec3", w.target.call("mix", [color, "vec3(" + grey + "," + grey + "," + grey + ")", amount], "vec3")];
+    }
+});
+
+registerFormulaNode("color/Posterize", {
+    desc: "Leaves only some levels of each channel, from 0 to 1, like in a poster or a cartoon",
+    inputs: [{name:"color", type:"vec3"}],
+    output: {name:"color", type:"vec3"},
+    properties: {steps:4},
+    options: {steps:{min:2, max:32, step:1}},
+    write: function(w, color, p){
+        var steps = Math.max(2, Math.round(p.steps) || 2);
+        var level = w.call("vec3", "floor", [w.op("vec3", "*", color, number(steps))]);
+        level = w.call("vec3", "clamp", [level, "0.0", number(steps - 1)]);
+        return ["vec3", w.target.operation("/", level, number(steps - 1))];
+    }
+});
+
+// https://lolengine.net/blog/2013/07/27/rgb-to-hsv-in-glsl, with the lightness
+registerFormulaNode("color/RGBToHSL", {
+    desc: "The hue, saturation and lightness of a color, in x, y and z, from 0 to 1. HSLToRGB goes back",
+    inputs: [{name:"rgb", type:"vec3"}],
+    output: {name:"hsl", type:"vec3"},
+    write: function(w, rgb){
+        var c = w.set("vec3", rgb);
+        var p = w.call("vec4", "mix", ["vec4(" + c + ".z," + c + ".y,-1.0,0.66667)", "vec4(" + c + ".y," + c + ".z,0.0,-0.33333)",
+            w.call("float", "step", [c + ".z", c + ".y"])]);
+        var q = w.call("vec4", "mix", ["vec4(" + p + ".x," + p + ".y," + p + ".w," + c + ".x)", "vec4(" + c + ".x," + p + ".y," + p + ".z," + p + ".x)",
+            w.call("float", "step", [p + ".x", c + ".x"])]);
+        var size = w.op("float", "-", q + ".x", w.call("float", "min", [q + ".w", q + ".y"]));
+        var turn = w.op("float", "/", w.op("float", "-", q + ".w", q + ".y"), w.op("float", "+", w.op("float", "*", size, "6.0"), SMALL));
+        var hue = w.call("float", "abs", [w.op("float", "+", q + ".z", turn)]);
+        var lightness = w.op("float", "-", q + ".x", w.op("float", "*", size, "0.5"));
+        var limit = w.op("float", "-", "1.0", w.call("float", "abs", [w.op("float", "-", w.op("float", "*", lightness, "2.0"), "1.0")]));
+        var saturation = w.op("float", "/", size, w.call("float", "max", [limit, SMALL]));
+        return ["vec3", "vec3(" + hue + "," + w.call("float", "min", [saturation, "1.0"]) + "," + lightness + ")"];
+    }
+});
+
+registerFormulaNode("color/HSLToRGB", {
+    desc: "The color with the hue, saturation and lightness of x, y and z, from 0 to 1. The hue goes around: 1 is red again, like 0",
+    inputs: [{name:"hsl", type:"vec3"}],
+    output: {name:"rgb", type:"vec3"},
+    write: function(w, hsl){
+        var c = w.set("vec3", hsl);
+        var hue = w.op("float", "*", c + ".x", "6.0");
+        var turn = w.call("vec3", "mod", [w.op("vec3", "+", "vec3(" + hue + "," + hue + "," + hue + ")", "vec3(0.0,4.0,2.0)"), "6.0"]);
+        var color = w.call("vec3", "clamp", [w.op("vec3", "-", w.call("vec3", "abs", [w.op("vec3", "-", turn, "3.0")]), "1.0"), "0.0", "1.0"]);
+        var limit = w.op("float", "-", "1.0", w.call("float", "abs", [w.op("float", "-", w.op("float", "*", c + ".z", "2.0"), "1.0")]));
+        var amount = w.op("float", "*", limit, c + ".y");
+        return ["vec3", w.target.operation("+", w.op("vec3", "*", w.op("vec3", "-", color, "0.5"), amount), c + ".z")];
+    }
+});
+
+})();
+
 //UVS
 function LGraphCamToPixelWS()
 {
@@ -3074,6 +3224,22 @@ LGraphDepth.prototype.processInputCode = function()
 }
 
 LiteGraph.registerShaderNodeType("coordinates/"+LGraphDepth.title, LGraphDepth);
+
+function LGraphFrontFacing()
+{
+    this.addShaderOutput("front","float", {float:1});
+    this.shader_piece = new PProcedural("front_facing", "frontFacing");
+}
+
+LGraphFrontFacing.title = "FrontFacing";
+LGraphFrontFacing.desc = "1 in the front of the surface and 0 in its back. To give each side a different color, when both are drawn";
+
+LGraphFrontFacing.prototype.processInputCode = function(scope)
+{
+    this.codes[0] = this.shader_piece.getCode({out_var:this.getVarName("front"), args:[], scope:scope, order:this.order});
+}
+
+LiteGraph.registerShaderNodeType("coordinates/"+LGraphFrontFacing.title, LGraphFrontFacing);
 
 function LGraphInstanceGrid()
 {
@@ -3190,6 +3356,69 @@ LGraphSceneDepth.prototype.processInputCode = function(scope)
 }
 
 LiteGraph.registerShaderNodeType("coordinates/"+LGraphSceneDepth.title, LGraphSceneDepth);
+
+function LGraphScreenPosition()
+{
+    this.addShaderOutput("position","vec2", {vec2:1});
+    this.shader_piece = PScreenPosition;
+}
+
+LGraphScreenPosition.title = "ScreenPosition";
+LGraphScreenPosition.desc = "Where the surface is seen in the image: 0, 0 is the bottom left corner and 1, 1 the top right one. For patterns that do not follow the mesh";
+
+LGraphScreenPosition.prototype.processInputCode = function()
+{
+    this.codes[0] = this.shader_piece.getCode({order:this.order});
+}
+
+LiteGraph.registerShaderNodeType("coordinates/"+LGraphScreenPosition.title, LGraphScreenPosition);
+
+// Nodes that move the texture coordinates around a point
+(function(){
+
+// Turns what is seen counterclockwise, `angle` is in degrees
+function rotate(w, delta, angle, p)
+{
+    var radians = w.op("float", "*", angle, PFormula.number(Math.PI / 180));
+    var sin = w.call("float", "sin", [radians]);
+    var cos = w.call("float", "cos", [radians]);
+    var x = w.op("float", "+", w.op("float", "*", cos, delta + ".x"), w.op("float", "*", sin, delta + ".y"));
+    var y = w.op("float", "-", w.op("float", "*", cos, delta + ".y"), w.op("float", "*", sin, delta + ".x"));
+    return "vec2(" + w.op("float", "+", x, PFormula.number(p.center_x)) + "," + w.op("float", "+", y, PFormula.number(p.center_y)) + ")";
+}
+
+function getDelta(w, uv, p)
+{
+    return w.op("vec2", "-", uv, "vec2(" + PFormula.number(p.center_x) + "," + PFormula.number(p.center_y) + ")");
+}
+
+var center_options = {center_x:{step:0.01}, center_y:{step:0.01}};
+
+registerFormulaNode("coordinates/RotateUV", {
+    desc: "Turns the texture coordinates around a center. The angle is in degrees",
+    inputs: [{name:"coordinate", type:"vec2", piece:PUVs}, {name:"angle", type:"float", property:"angle"}],
+    output: {name:"coordinate", type:"vec2"},
+    properties: {angle:45.0, center_x:0.5, center_y:0.5},
+    options: Object.assign({angle:{step:1}}, center_options),
+    uv_input: 0,
+    write: function(w, uv, angle, p){ return ["vec2", rotate(w, getDelta(w, uv, p), angle, p)]; }
+});
+
+registerFormulaNode("coordinates/Twirl", {
+    desc: "Turns the texture coordinates more when they are farther from the center, like a whirlpool. The angle is how many degrees at a distance of 1",
+    inputs: [{name:"coordinate", type:"vec2", piece:PUVs}, {name:"angle", type:"float", property:"angle"}],
+    output: {name:"coordinate", type:"vec2"},
+    properties: {angle:360.0, center_x:0.5, center_y:0.5},
+    options: Object.assign({angle:{step:1}}, center_options),
+    uv_input: 0,
+    write: function(w, uv, angle, p){
+        var delta = getDelta(w, uv, p);
+        var distance = w.set("float", w.target.call("length", [delta], "vec2"));
+        return ["vec2", rotate(w, delta, w.op("float", "*", distance, angle), p)];
+    }
+});
+
+})();
 
 //UVS
 function LGraphUVs()
@@ -3986,6 +4215,105 @@ LGraphCubemap.prototype.onGetNullCode = function(slot)
 
 LiteGraph.registerShaderNodeType("texture/"+LGraphCubemap.title, LGraphCubemap );
 window.LGraphCubemap = LGraphCubemap;
+
+// An image that is projected from the three axes. It has the properties and the outputs of TextureSample
+function LGraphTriplanar()
+{
+    LGraphTexture.call(this);
+    this.inputs = [];
+    this.addShaderInput("position","vec3", {vec3:1, vec4:1});
+    this.properties.space = "Object";
+    this.properties.scale = 1.0;
+    this.properties.sharpness = 4.0;
+    this.options.space = {multichoice:["Object", "World"]};
+    this.options.scale = {step:0.1};
+    this.options.sharpness = {min:1, max:32, step:0.5};
+    this.size = [170,130];
+    this.shader_piece = new PFormula("triplanar", writeTriplanar);
+}
+
+LiteGraph.extendClass(LGraphTriplanar, LGraphTexture);
+
+LGraphTriplanar.title = "Triplanar";
+LGraphTriplanar.desc = "Puts an image on the mesh from its three axes, so it needs no texture coordinates and has no seams. In the space of the object it moves with it";
+LGraphTriplanar.widgets_info = LGraphTexture.widgets_info;
+
+LGraphTriplanar.prototype.uv_input = null;
+LGraphTriplanar.prototype.onDrawBackground = null; // the image is in the preview
+
+// the other types of normal maps are for the coordinates of the mesh
+LGraphTriplanar.prototype.toggleNormalMap = function()
+{
+    LGraphTexture.prototype.toggleNormalMap.call(this);
+    this.options.normal_map_type.hidden = 1;
+}
+
+LGraphTriplanar.prototype.processInputCode = function(scope)
+{
+    var target = EZShaderLib.target;
+    var is_object = this.properties.space != "World";
+    var is_normal = this.properties.texture_type == "Normal map";
+    var input = this.getInputCode(0);
+    var position = input || (is_object ? PVertexPosLocal : PVertexPosWS).getCode({order:this.order-1});
+    var normal = (is_object ? PNormalLocal : PPixelNormalWS).getCode({order:this.order-1, scope:scope});
+    var texture = this.getTextureUniform();
+    var code = this.shader_piece.getCode({
+        out_var:this.getVarName("triplanar"),
+        args:[position.getOutputVar() + (input && this.getConnectedType(0) == "vec4" ? ".xyz" : ""), normal.getOutputVar(), texture,
+            PFormula.number(this.properties.scale), PFormula.number(Math.max(1, Number(this.properties.sharpness) || 1)), is_normal, is_object],
+        scope:scope,
+        order:this.order
+    });
+    var piece = scope == CodePiece.VERTEX ? code.vertex : code.fragment;
+    piece.addHeaderLine("uniform sampler2D " + texture + ";\n");
+    if(is_normal && is_object && scope != CodePiece.VERTEX && target.worldNormalHeader())
+        piece.addHeaderLine(target.worldNormalHeader());
+    code.merge(position);
+    code.merge(normal);
+    this.codes = [null, code].concat(["r", "g", "b", "a"].map(function(channel){
+        var output = code.clone();
+        output.output_var = code.getOutputVar() + "." + channel;
+        return output;
+    }));
+}
+
+function writeTriplanar(w, position, normal, texture, scale, sharpness, is_normal, is_object, is_vertex)
+{
+    var pos = w.op("vec3", "*", position, scale);
+    var n = w.call("vec3", "normalize", [normal]);
+    // how much is seen of each projection
+    var amount = w.call("vec3", "pow", [w.call("vec3", "abs", [n]), "vec3(" + [sharpness, sharpness, sharpness].join(",") + ")"]);
+    var total = w.op("float", "+", w.op("float", "+", amount + ".x", amount + ".y"), amount + ".z");
+    amount = w.op("vec3", "/", amount, total);
+
+    var values = [["z", "y"], ["x", "z"], ["x", "y"]].map(function(axes){
+        return w.set("vec4", w.target.sample2D(texture, "vec2(" + pos + "." + axes[0] + "," + pos + "." + axes[1] + ")"));
+    });
+    if(is_normal) { // https://bgolus.medium.com/normal-mapping-for-a-triplanar-shader-10bf39dca05a, the whiteout blend
+        values = values.map(function(value, i){
+            var t = w.op("vec3", "-", w.op("vec3", "*", value + ".xyz", "2.0"), "1.0");
+            var front = w.call("float", "abs", [t + ".z"]);
+            var add = function(channel, axis){ return w.op("float", "+", t + "." + channel, n + "." + axis); };
+            var channels = [
+                function(){ return [w.op("float", "*", front, n + ".x"), add("y", "y"), add("x", "z")]; },
+                function(){ return [add("x", "x"), w.op("float", "*", front, n + ".y"), add("y", "z")]; },
+                function(){ return [add("x", "x"), add("y", "y"), w.op("float", "*", front, n + ".z")]; }
+            ][i]();
+            return w.set("vec3", "vec3(" + channels.join(",") + ")");
+        });
+    }
+    var type = is_normal ? "vec3" : "vec4";
+    var parts = values.map(function(value, i){ return w.op(type, "*", value, amount + "." + "xyz".charAt(i)); });
+    var sum = w.op(type, "+", parts[0], parts[1]);
+    if(!is_normal)
+        return ["vec4", w.target.operation("+", sum, parts[2])];
+    var result = w.call("vec3", "normalize", [w.op("vec3", "+", sum, parts[2])]);
+    if(is_object)
+        result = w.set("vec3", w.target.worldNormal(result, is_vertex));
+    return ["vec4", "vec4(" + result + ",1.0)"];
+}
+
+LiteGraph.registerShaderNodeType("texture/"+LGraphTriplanar.title, LGraphTriplanar);
 
 //Constant
 function LGraphVecToComps()
@@ -5088,6 +5416,11 @@ function add2ParamNode(title, code_name, desc, labels, B, gives_float)
 }
 
 add1ParamNode("Floor", "floor", "Without its decimals, rounded down");
+add1ParamNode("Ceil", "ceil", "Without its decimals, rounded up");
+add1ParamNode("Sign", "sign", "-1 if it is negative, 1 if it is positive, and 0 if it is 0");
+add1ParamNode("Sqrt", "sqrt", "Square root. Negative numbers do not have one");
+add1ParamNode("Log", "log", "Natural logarithm: the exponent of 2.718 that gives the value. Only for numbers over 0");
+add1ParamNode("Tan", "tan", "Tangent of an angle in radians");
 add1ParamNode("FWidth", "fwidth", "How much it changes from one pixel to the next one. To make lines of the same width at any distance");
 add1ParamNode("Length", "length", "Length of a vector", true);
 add2ParamNode("Distance", "distance", "Distance between two points", ["A", "B"], 0, true);
@@ -5152,6 +5485,11 @@ addFormulaNode("math/OneMinus", "1 - A, to turn around a value from 0 to 1", {},
     return [type, w.target.operation("-", "1.0", a)];
 });
 
+// round() is not in WebGL 1, and what it does with the halves depends on the computer
+addFormulaNode("math/Round", "The nearest integer. The halves go up", {}, {}, null, function(w, a, type){
+    return [type, w.target.call("floor", [w.op(type, "+", a, "0.5")], type)];
+});
+
 addFormulaNode("math/Remap", "Changes the range of a value: from_min becomes to_min, and from_max becomes to_max",
     {from_min:0.0, from_max:1.0, to_min:0.0, to_max:1.0, limit:false},
     {from_min:{step:0.01}, from_max:{step:0.01}, to_min:{step:0.01}, to_max:{step:0.01}}, null, function(w, a, type, p){
@@ -5202,6 +5540,37 @@ addFormulaNode("math/ColorOverflow", "What a channel has over its limit goes to 
 }, {vec3:1});
 
 })();
+
+registerFormulaNode("math/Cross", {
+    desc: "A vector that is perpendicular to the other two",
+    inputs: [{name:"A", type:"vec3"}, {name:"B", type:"vec3"}],
+    output: {name:"result", type:"vec3"},
+    write: function(w, a, b){ return ["vec3", w.target.call("cross", [a, b], "vec3")]; }
+});
+
+registerFormulaNode("math/Atan2", {
+    desc: "Angle of the direction x, y, in radians: from -3.1416 to 3.1416. It is 0 to the right and grows counterclockwise",
+    inputs: [{name:"y", type:"float", property:"y"}, {name:"x", type:"float", property:"x"}],
+    output: {name:"angle", type:"float"},
+    properties: {y:0.0, x:1.0},
+    options: {y:{step:0.01}, x:{step:0.01}},
+    write: function(w, y, x){ return ["float", w.target.call("atan", [y, x], "float")]; }
+});
+
+// How much each normal tilts the surface is added, so none of them hides the other, and a flat one changes nothing
+registerFormulaNode("math/NormalBlend", {
+    desc: "Joins two normals, like the ones of two normal maps: the details of both are kept. For the normal of Output",
+    inputs: [{name:"A", type:"vec3", piece:PPixelNormalWS}, {name:"B", type:"vec3", piece:PPixelNormalWS}, {name:"surface", type:"vec3", piece:PPixelNormalWS}],
+    output: {name:"normal", type:"vec3"},
+    write: function(w, a, b, surface){
+        var getTilt = function(normal){ // the limit is for the ones that look to the other side
+            var front = w.set("float", w.target.call("dot", [normal, surface], "vec3"));
+            return w.op("vec3", "/", normal, w.call("float", "max", [front, "0.05"]));
+        };
+        var sum = w.op("vec3", "-", w.op("vec3", "+", getTilt(a), getTilt(b)), surface);
+        return ["vec3", w.target.call("normalize", [sum], "vec3")];
+    }
+});
 
 // Colors in some positions, mixed between them
 function LGraphGradient()
@@ -6073,6 +6442,70 @@ addFunction("math/PingPong", "Goes up and down in a straight line. With Time it 
 addFunction("math/Random", "A different number for each copy of the mesh, or for each tile with Floor before it", "a number", "from 0 to 1, always the same for the same number", {seed: "another one gives other numbers"});
 addFunction("math/ColorOverflow", "For fire, lava and energy: multiply a color by more than 1 and this makes its brightest part white. Connect it to the emission", "a color, that can be more than 1", "a vec3",
     {limit_red: "from where the red goes to the other colors", limit_green: "the same for the green", limit_blue: "the same for the blue"});
+
+addFunction("math/Ceil", "Steps, like Floor but rounding up", ANY, "the integer over it");
+addFunction("math/Round", "Steps, where each one is around its integer", ANY, "the nearest integer");
+addFunction("math/Sign", "Only if a value is positive or negative. For a mask use Step, that gives 0 and 1", ANY, "-1, 0 or 1");
+addFunction("math/Sqrt", "Makes a value from 0 to 1 brighter, and its dark parts the most. It is the opposite of Pow with 2", ANY + ". It can't be negative", "the square root");
+addFunction("math/Log", "Makes very large values comparable with small ones. It is rarely needed for a material", ANY + ", over 0", "the natural logarithm, that is negative under 1");
+addFunction("math/Tan", "For angles. It has no limit near 1.57, so Sin is better for waves", "an angle in radians: " + ANY, "any number");
+
+addHelp("math/Cross", {use: "A direction at 90 degrees of other two, like the one that goes along the surface from its normal and the up vector",
+    inputs: [["A", "a vec3", true], ["B", "a vec3, in another direction than A", true]],
+    outputs: [["result", "a vec3, its length is not 1: use Normalize. Changing A and B turns it around"]]});
+addHelp("math/Atan2", {use: "The angle around a point, for rays, spirals and things that turn. Take 0.5 from the texture coordinates first, so the center is in the middle. With Remap from -3.1416..3.1416 to 0..1 it goes around once",
+    inputs: [["y", "a number. Without a link it is the property y"], ["x", "a number. Without a link it is the property x"]],
+    outputs: [["angle", "in radians, from -3.1416 to 3.1416"]], properties: {y: "value of y if nothing is connected to it", x: "value of x if nothing is connected to it"}});
+addHelp("math/NormalBlend", {use: "Small details over a large relief: joins two normals and keeps both. Mix would make them flatter",
+    inputs: [["A", "a normal, from HeightToNormal or a normal map. The one of the surface without a link"], ["B", "the other normal. The one of the surface without a link"],
+        ["surface", "the normal from which both are tilted. The one of the surface without a link, and it is almost never another one"]],
+    outputs: [["normal", "for the normal of Output"]]});
+
+//*********************************************************************************
+// Colors
+//*********************************************************************************
+
+addHelp("color/Desaturate", {use: "Takes the color out of an image or a pattern, for old and dusty things, or to color it again with a Gradient",
+    inputs: [["color", "a vec3 or a vec4", true], ["amount", "0 changes nothing and 1 is grey. Without a link it is the property amount"]],
+    outputs: [["color", "a vec3"]], properties: {amount: "the amount if nothing is connected"}});
+addHelp("color/Posterize", {use: "Flat levels of color, for a cartoon or a poster",
+    inputs: [["color", "a vec3 or a vec4, from 0 to 1", true]], outputs: [["color", "a vec3"]], properties: {steps: "how many levels each channel has"}});
+addHelp("color/RGBToHSL", {use: "To change only the hue, the saturation or the lightness of a color: take them with VecToComps, change one, join them with CompsToVec, and go back with HSLToRGB",
+    inputs: [["rgb", "a color, a vec3 or a vec4 from 0 to 1", true]], outputs: [["hsl", "a vec3 from 0 to 1: x is the hue, y the saturation and z the lightness"]]});
+addHelp("color/HSLToRGB", {use: "A color from its hue. With a number that changes in x it is a rainbow, and with Random each copy or tile has another hue",
+    inputs: [["hsl", "a vec3 from 0 to 1: x is the hue, y the saturation and z the lightness. 0.5 is the lightness with the purest color", true]], outputs: [["rgb", "a vec3"]]});
+
+//*********************************************************************************
+// More coordinates
+//*********************************************************************************
+
+var CENTER = {center_x: "horizontal position of the center, 0.5 is the middle", center_y: "vertical position of the center, 0.5 is the middle"};
+
+addHelp("coordinates/FrontFacing", {use: "A mask for the two sides of a surface, like a leaf or a cloth. Use `two_sided` in the scene, or the back is not drawn",
+    outputs: [["front", "1 in the front and 0 in the back"]]});
+addHelp("coordinates/ScreenPosition", {use: "Patterns that stay still in the image while the object moves, like the lines of a screen or a hologram. They do not follow the mesh",
+    outputs: [["position", "a vec2, from 0, 0 at the bottom left to 1, 1 at the top right of the image"]]});
+addHelp("coordinates/RotateUV", {use: "Turns an image or a pattern. Connect it to its coordinates. With Time multiplied in the angle it spins",
+    inputs: [["coordinate", "a vec2. The texture coordinates of the mesh without a link"], ["angle", "in degrees, counterclockwise. Without a link it is the property angle"]],
+    outputs: [["coordinate", "a vec2"]], properties: Object.assign({angle: "degrees if nothing is connected"}, CENTER)});
+addHelp("coordinates/Twirl", {use: "A whirlpool or a portal: turns an image or a pattern more when it is farther from the center. Connect it to its coordinates",
+    inputs: [["coordinate", "a vec2. The texture coordinates of the mesh without a link"], ["angle", "degrees that it turns at a distance of 1. Without a link it is the property angle"]],
+    outputs: [["coordinate", "a vec2"]], properties: Object.assign({angle: "degrees if nothing is connected"}, CENTER)});
+
+addHelp("texture/Triplanar", {use: "An image on any mesh without seams or stretched parts, for rocks, walls and terrains. It reads the image three times, so it is slower than TextureSample",
+    inputs: [["position", "a vec3 or a vec4. Without a link it is the position in the space of the property"]],
+    outputs: [["Texture", "not used, take Color or a channel"], ["Color", "a vec4. With `Normal map` it is the normal, ready for the one of Output"],
+        ["R", "red, or the value of a grey image"], ["G", "green"], ["B", "blue"], ["A", "alpha"]],
+    properties: {
+        name: "the image, one of the editor or one that the person dropped in the node",
+        texture_type: "`Color`, or `Normal map` for the images with normals",
+        normal_map_type: "not used here",
+        color_space: COLOR_SPACE,
+        space: "`Object` moves with the mesh. `World` stays still, so the images of several meshes match",
+        scale: "how many times the image is repeated in each unit. The meshes measure about 1",
+        sharpness: "how fast it goes from one side to the next one: 1 is very soft and 32 is a hard edge",
+        is_global: IS_GLOBAL, global_name: GLOBAL_NAME
+    }});
 
 //*********************************************************************************
 // Materials and tools

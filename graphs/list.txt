@@ -12,6 +12,7 @@ Animated_Material
 Leaf
 Lava_blocks
 Lava_rock
+Mossy_bricks
 Wobbly_ball
 Checkers
 Dissolve
@@ -23,3 +24,5 @@ Instancing_grid
 Ripple
 Wire_ripple
 Wireframe
+Car_paint
+Carbon_fiber

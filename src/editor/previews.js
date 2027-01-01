@@ -15,7 +15,6 @@ export class Previews {
     enabled = true;
     #items = new Map(); // by id of the node. `shader` is the last one, and `material` was made with the code of `material_shader`
     #making = 0;
-    #capturing = 0;
     #renderer = null;
     #update_at = 0; // when the code has to be read again, 0 if nothing changed
     #last_animation = 0;
@@ -100,18 +99,6 @@ export class Previews {
      * {image, shape} for each one, or null if it has no value. redraw() draws the preview again, because this uses its canvas.
      */
     async capture(requests, redraw) {
-        ++this.#capturing;
-        try {
-            // three.js shares what it compiles between the materials with the same code. If the image of the node was being made
-            // too, this one would look ready before it is, and nothing would be drawn.
-            while (this.#making) await new Promise((resolve) => setTimeout(resolve, 5));
-            return await this.#capture(requests, redraw);
-        } finally {
-            --this.#capturing;
-        }
-    }
-
-    async #capture(requests, redraw) {
         const renderer = this.#renderer;
         const results = [];
         if (!renderer) return requests.map(() => null);
@@ -149,7 +136,7 @@ export class Previews {
         for (const node of graph_canvas.visible_nodes) {
             const item = this.#items.get(node.id);
             if (!item || node.flags.collapsed) continue;
-            if (item.material_key !== item.key && !item.making && !this.#capturing && this.#making < MAX_NEW) this.#make(item);
+            if (item.material_key !== item.key && !item.making && this.#making < MAX_NEW) this.#make(item);
             if (item.is_made) {
                 item.is_made = false;
                 drawn = true;

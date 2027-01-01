@@ -49,6 +49,10 @@ Patterns
 -----
 The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the texture coordinates if there is nothing connected, or a solid pattern with a position, and they only move with a `Time` connected. `HeightToNormal` makes the normal of Output from any height. `Stylized_water` is an example with the three.
 
+`Triplanar`, in `texture`, puts an image on the mesh from its three axes, so it needs no texture coordinates. It also does it with normal maps. `NormalBlend`, in `math`, joins two normals and keeps the details of both. `Mossy_bricks` is an example: the moss is where the bricks look up, and `RotateUV` turns its image.
+
+The nodes of `color` work with the numbers that the material has. In node materials the colors are linear, so the lightness of `RGBToHSL` is not the one of an image editor.
+
 `SceneDepth`, in `coordinates`, is the distance from the surface to what is seen behind it: with it water can be clear at the shore and dark where it is deep. The material has to be drawn after the rest of the scene, and the exported one already is. It only works in node materials with `WebGPURenderer`: in the raw shader it is always far. The Pool button of the preview has something to see through the water.
 Its `mode` can also give the distance from the camera to what is behind, in the units of the scene (`From camera`) or from 0 to 1 between its near and far planes (`Camera 0-1`).
 
@@ -108,9 +112,32 @@ Each saved graph has its `format`, a whole number that is in `src/editor/format.
  * A graph with a newer format, or with nodes that this editor does not have, is not opened, and the message says why.
  * The graphs without it are 0, and they are always opened. `version` is the one of litegraph, it is not used.
 
+Sharing a graph
+-----
+The Share button copies a link with the whole graph inside. Opening it, or pasting it in the Load window, opens the graph. It is the JSON of the graph, compressed and in base64, after the `#` of the address: no server keeps it, and its `format` says if this editor can open it. `src/editor/share.js` has how.
+
+ * Images: only the ones that come with the editor, those of `list.txt`. Share says which ones are not in the link before copying it, and who opens it sees them as a plain texture. The addresses inside a link are never used.
+ * A mesh that was dropped is not in the link either, it opens with Lee.
+
+Looking at the values
+-----
+The mouse over the preview of a node says the exact color of that pixel, from 0 to 255, as it is seen on the screen. In node materials, the two buttons over the preview with a light bulb and a cloud turn off the light and the environment. They do not change the graph or the file that is exported.
+
 Credits
 -----
 If a graph is based on the work of someone else, select the Output node and write its address in `based_on`. It is saved in the file of the graph, and shown over the preview when the graph is opened.
+
+`Car_paint` and `Carbon_fiber` are based on the [clearcoat example](https://github.com/mrdoob/three.js/blob/master/examples/webgpu_clearcoat.html) of three.js. `carbon.png` and `carbon_normal.png` come from its repository, and `flakes_normal.png` was made with the algorithm of its [FlakesTexture](https://github.com/mrdoob/three.js/blob/master/examples/jsm/textures/FlakesTexture.js). This is its license:
+
+> The MIT License
+>
+> Copyright (c) 2010-2026 three.js authors
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Renderers and targets
 -----
