@@ -5,7 +5,7 @@ const write = (urls, is_cube, indent) => is_cube ? `[\n${urls.map((url) => `${in
 /**
  * textures.js: the addresses of the images, by uniform
  *
- * @return {Promise<Object>} text, or null if there is nothing to write, and has_environment, if it could be read
+ * @return {Promise<Object>} text, or null if there is nothing to write, has_environment, if it could be read, and is_hdr, if it is a .hdr and not six images
  */
 export async function writeTextures({ shader, renderer }, assets, { images, environment }) {
     const parts = [];
@@ -19,9 +19,10 @@ export async function writeTextures({ shader, renderer }, assets, { images, envi
         }
         parts.push(`// The images of the material, for loadTextures\nexport const urls = {\n${lines.join('')}};\n`);
     }
-    const urls = environment ? await assets.addImage('cube_default', true) : null;
+    const hdr = environment && renderer.has_lighting ? await assets.addHdr() : null;
+    const urls = hdr || (environment ? await assets.addImage('cube_default', true) : null);
     if (urls) parts.push(`export const environment_urls = ${write(urls, true, '')};\n`);
-    return { text: parts.length ? parts.join('\n') : null, has_environment: !!urls };
+    return { text: parts.length ? parts.join('\n') : null, has_environment: !!urls, is_hdr: !!hdr };
 }
 
 // How the material is made with its images: {imports, call, has_textures}

@@ -26,7 +26,7 @@ import { writeTextures } from './writers/textures.js';
 export const choices = {
     images: { label: 'Images', help: 'The textures of the material', initial: true, needs: ['getCubeFaces'] },
     vite: { label: 'npm project', help: 'The whole preview, to run it with Vite: npm install, npm run dev', initial: false },
-    environment: { label: 'Environment', help: 'The cubemap, for the reflections and the background', initial: true },
+    environment: { label: 'Environment', help: 'The image around it, for the reflections and the background', initial: true },
     controls: { label: 'Mouse controls', help: 'Turn around the mesh and zoom', initial: true },
     size: { label: 'Size of the images', initial: '1024', values: ['512', '1024', '2048', '4096'] },
     graph: { label: 'Graph', help: 'To open it again in the editor', initial: false },
@@ -36,10 +36,10 @@ export const choices = {
 const text = (path, text) => text ? [{ path, text }] : [];
 
 // The modules of the preview that are around the material, in the order that they need
-async function createStage({ shader, renderer, view }, assets, has_environment) {
+async function createStage({ shader, renderer, view }, assets, { has_environment, is_hdr }) {
     const { modules, file } = await renderer.getMesh(view);
     const mesh_url = file === null ? null : await assets.add(file.path, new Blob([file.data], { type: file.type }));
-    return [...modules, { path: 'stage.js', text: renderer.writeStage(shader, view, { mesh_url, has_environment }) }];
+    return [...modules, { path: 'stage.js', text: renderer.writeStage(shader, view, { mesh_url, has_environment, is_hdr }) }];
 }
 
 const material = {
@@ -72,7 +72,7 @@ const react_material = {
             files: [
                 ...files,
                 ...text('App.jsx', react.writeApp(source, { controls, has_environment })),
-                ...await createStage(source, assets, has_environment),
+                ...await createStage(source, assets, textures),
                 ...text('main.jsx', react.writeEntry()),
                 ...text('index.html', writePage({ entry: 'main.jsx' })),
                 ...text('vite.config.js', react.writeConfig()),
@@ -91,8 +91,8 @@ const scene = {
     async create(source, { images, environment, controls, vite, single }, assets) {
         const { file, renderer } = source;
         const { three_version } = renderer;
-        const { text: textures, has_environment } = await writeTextures(source, assets, { images, environment });
-        const stage = await createStage(source, assets, has_environment);
+        const { text: textures, has_environment, is_hdr } = await writeTextures(source, assets, { images, environment });
+        const stage = await createStage(source, assets, { has_environment, is_hdr });
         const main = writeMain(source, { controls, has_environment });
         if (single) {
             const script = link([file.content, ...(textures ? [textures] : []), ...stage.map(({ text }) => text), main], true);

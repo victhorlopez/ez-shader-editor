@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tone_mappings } from '../../editor/environment.js';
 import { describe } from '../../editor/properties.js';
 import { Folder, RowList } from '../controls/Folder.jsx';
 import { PropertyRow } from '../controls/PropertyRow.jsx';
@@ -41,6 +42,7 @@ export function Properties({ hidden, onEnvironment }) {
         <Folder title="Environment">
             <ActionRow name="environment" onClick={onEnvironment} />
             <Settings object={scene_properties} rows={[['environment_name']]} />
+            {editor.has_lighting && <Settings object={scene_properties} rows={[['environment_intensity', { min: 0, max: 3 }], ['environment_rotation', { min: 0, max: 360 }], ['tone_mapping', { choices: tone_mappings }]]} />}
         </Folder>
     </RowList>;
 }

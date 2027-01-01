@@ -37,7 +37,8 @@ ${update.map((line) => `        ${line}\n`).join('')}    });
 }
 
 // App.jsx: the scene of the preview with the component
-export function writeApp({ shader }, { controls, has_environment }) {
+export function writeApp({ shader, renderer, view }, { controls, has_environment }) {
+    const has_tone_mapping = renderer.has_lighting && view.environment.tone_mapping !== 'None';
     const names = ['createRenderer', 'createSurroundings', 'loadGeometry', 'view', ...(has_environment ? ['addEnvironment'] : [])];
     const hooks = ['useMemo', 'use', 'Suspense', ...(controls || has_environment ? ['useEffect'] : [])].sort();
     return `import { ${hooks.join(', ')} } from 'react';
@@ -73,8 +74,11 @@ function Mesh() {
 
 export function App() {
     const surroundings = useMemo(createSurroundings, []);
-    // \`flat\` is without tone mapping, like in the editor. The material needs the renderer of stage.js
-    return <Canvas flat gl={createRenderer} camera={view.camera} onCreated={({ camera }) => camera.lookAt(...view.mesh)}>
+    // \`flat\` is without ${has_tone_mapping ? 'the tone mapping of React Three Fiber, the one of the editor is in the view' : 'tone mapping, like in the editor'}. The material needs the renderer of stage.js
+    return <Canvas flat gl={createRenderer} camera={view.camera} onCreated={${has_tone_mapping ? `({ camera, gl }) => {
+        camera.lookAt(...view.mesh);
+        gl.toneMapping = view.tone_mapping;
+    }` : '({ camera }) => camera.lookAt(...view.mesh)'}}>
         <primitive object={surroundings} />
 ${has_environment ? '        <Environment />\n' : ''}${controls ? '        <Controls />\n' : ''}        <Suspense fallback={null}>
             <Mesh />

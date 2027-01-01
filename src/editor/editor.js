@@ -1,7 +1,8 @@
 import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphMaterial, LGraphTexture, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
-import { loadGraph, loadExamples, loadGraphFile, loadList, paths } from './assets.js';
+import { getHdr, loadGraph, loadExamples, loadGraphFile, loadList, paths } from './assets.js';
 import { Autosave } from './autosave.js';
 import { Copies } from './copies.js';
+import { default_environment_properties, getEnvironment } from './environment.js';
 import { createExport, describeFormats } from './export/index.js';
 import { FORMAT, readContent, readValues } from './format.js';
 import { History } from './history.js';
@@ -28,7 +29,7 @@ const node_target = EZShaderLib.targets['three-nodes'];
  */
 export class Editor {
     // What the preview shows, renderers read it on each frame
-    view = {
+    view = Object.defineProperty({
         mesh: 'lee',
         camera: null, // [x, y, z] of where it starts, for the graphs that have to be seen from another place
         flags: { flip_normals: false, depth_test: true, depth_write: true, blending: false, blending_mode: 'additive', two_sided: false },
@@ -36,7 +37,7 @@ export class Editor {
         show_skybox: true,
         show_light: true, // these two are only to look at the material: they are not saved, and not all the renderers have them
         show_environment: true,
-    };
+    }, 'environment', { enumerable: true, get: () => getEnvironment(this.scene_properties) });
 
     // The light, for the graphs that do not have their own
     default_scene_properties = {
@@ -46,6 +47,7 @@ export class Editor {
         light_dir_z: 1.0,
         alpha_threshold: 0.5,
         environment_name: 'default',
+        ...default_environment_properties,
     };
 
     scene_properties = this.default_scene_properties;
@@ -687,7 +689,7 @@ export class Editor {
     #setGraph(content) {
         if (content.node_flags) this.view.flags = readValues(this.view.flags, content.node_flags);
         this.scene_properties = this.graph.scene_properties = content.scene_properties
-            ? readValues(this.default_scene_properties, content.scene_properties) : this.default_scene_properties;
+            ? readValues({ ...this.default_scene_properties, ...default_environment_properties }, content.scene_properties) : this.default_scene_properties;
         this.#touch?.forgetLink();
         this.graph.configure({ ...content, scene_properties: this.scene_properties });
         this.#updateEnvironment();
@@ -908,12 +910,16 @@ export class Editor {
         const name = this.scene_properties.environment_name;
         const file = this.images.cubemap.find((file) => LiteGraph.removeExtension(file) === name) || `${default_environment}.jpg`;
         if (LiteGraph.removeExtension(file) === this.textures.environment) return;
-        this.textures.setEnvironment(LiteGraph.removeExtension(file), paths.cubemap + file);
+        this.#loadEnvironment(LiteGraph.removeExtension(file), file);
+    }
+
+    #loadEnvironment(name, file) {
+        this.textures.setEnvironment(name, paths.cubemap + file, getHdr(name));
     }
 
     setEnvironment(file) {
         this.scene_properties.environment_name = LiteGraph.removeExtension(file);
-        this.textures.setEnvironment(this.scene_properties.environment_name, paths.cubemap + file);
+        this.#loadEnvironment(this.scene_properties.environment_name, file);
         this.previews.update();
         this.#notify();
     }
@@ -925,6 +931,7 @@ export class Editor {
         await this.ready;
         const names = (this.graph.shader_output?.samplers || []).map(({ name }) => name);
         if (await this.textures.wait(names)) await this.#renderer.material_result;
+        await this.#renderer?.environment_result;
     }
 
     // If the preview can be captured from another place

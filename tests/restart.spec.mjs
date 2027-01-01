@@ -42,6 +42,8 @@ test('starting again is the same as loading the page', async ({ editor, page, sh
     await page.mouse.wheel(0, 300);
     await page.getByText('Code', { exact: true }).click();
     await page.evaluate(async () => {
+        vik.app.setEnvironment('studio.jpg');
+        Object.assign(vik.app.scene_properties, { environment_intensity: 2, environment_rotation: 90, tone_mapping: 'AgX' });
         vik.app.toggleSkybox();
         vik.app.toggleGrid();
         vik.app.toggleLight();

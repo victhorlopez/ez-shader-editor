@@ -7,6 +7,7 @@
  */
 import { loadExamples, loadGraph, loadGraphFile } from '../editor/assets.js';
 import { describeType, getOutputName, getTypes, isValue } from '../editor/catalog.js';
+import { default_environment_properties, tone_mappings } from '../editor/environment.js';
 import { readContent } from '../editor/format.js';
 import { LiteGraph, ShaderGraph } from '../editor/libraries.js';
 import { getPalette } from '../editor/palette.js';
@@ -61,6 +62,7 @@ function getScene(editor) {
         light_color: scene.color,
         light_direction: [scene.light_dir_x, scene.light_dir_y, scene.light_dir_z],
         environment: editor.textures.environment,
+        ...(editor.has_lighting && Object.fromEntries(Object.keys(default_environment_properties).map((name) => [name, scene[name]]))),
         alpha_threshold: scene.alpha_threshold,
         blending: view.flags.blending,
         blending_mode: view.flags.blending_mode,
@@ -179,7 +181,10 @@ export const tools = [
             mesh: { type: 'string', enum: MESHES, description: 'sphere is good for most materials, shaderball to see them in curves and edges, plane and box to see a pattern, pool for water' },
             light_color: text('like "#ffffff"'),
             light_direction: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'from the object to the light, each number from -1 to 1' },
-            environment: text('one of the environments of list_assets, it is what the material reflects'),
+            environment: text('one of the environments of list_assets, it is what the material reflects. studio, sunset and overcast have a stronger and more real light, and studio is the best one for metals and glass'),
+            environment_intensity: { type: 'number', minimum: 0, maximum: 3, description: 'how strong the light and the reflections of the environment are, 1 is the normal. Only for node materials, like the next two' },
+            environment_rotation: { type: 'number', minimum: 0, maximum: 360, description: 'degrees, to move the reflections' },
+            tone_mapping: { type: 'string', enum: tone_mappings, description: 'None shows the exact colors, and what is brighter than white is cut. The others keep the detail of strong lights: Neutral changes the colors the least, and AgX is softer' },
             alpha_threshold: { type: 'number', minimum: 0, maximum: 1, description: 'for the alpha clip of Output' },
             blending: { type: 'boolean', description: 'true to see the alpha' },
             blending_mode: { type: 'string', enum: ['alpha_blended', 'additive', 'substractive', 'multiplicative', 'screen'] },
