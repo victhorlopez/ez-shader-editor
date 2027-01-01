@@ -8,6 +8,8 @@ uniform vec4 u_color;
 uniform vec3 u_light_dir;
 uniform vec4 u_light_color;
 uniform float u_alpha_threshold;
+uniform vec4 vec4_Paint_color;
+uniform float float_Panel_size;
 vec3 voronoi3Hash(vec3 cell) {
       vec3 p = fract(cell * vec3(0.1031, 0.1030, 0.0973));
       p += dot(p, p.yxz + 33.33);
@@ -18,7 +20,7 @@ vec3 voronoi3(vec3 p, float time, float jitter) {
       vec3 f = fract(p);
       float nearest = 8.0;
       float second = 8.0;
-      float number = 0.0;
+      vec3 nearest_cell = vec3(0.0);
       for (int z = -1; z <= 1; z++)
       for (int y = -1; y <= 1; y++)
       for (int x = -1; x <= 1; x++) {
@@ -28,15 +30,15 @@ vec3 voronoi3(vec3 p, float time, float jitter) {
             if (d < nearest) {
                   second = nearest;
                   nearest = d;
-                  number = fract(hash.x + hash.y + hash.z);
+                  nearest_cell = g;
             } else {
                   second = min(second, d);
             }
       }
+      // not inside of the loop: with Direct3D, that WebGL uses in Windows, the sum is 0 there
+      float number = fract(dot(voronoi3Hash(cell + nearest_cell), vec3(1.0)));
       return vec3(nearest, 0.5 * (second - nearest), number);
 }
-uniform vec4 vec4_Paint_color;
-uniform float float_Panel_size;
 uniform samplerCube u_cube_default_texture;
 void main() {
       vec3 normal = normalize(v_normal);

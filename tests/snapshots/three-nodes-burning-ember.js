@@ -32,7 +32,7 @@ const voronoi3 = Fn(([p, time, jitter]) => {
     const f = fract(p).toVar();
     const nearest = float(8.0).toVar();
     const second = float(8.0).toVar();
-    const number = float(0.0).toVar();
+    const nearest_cell = vec3(0.0).toVar();
     const range = { start: -1, end: 1, condition: '<=' };
     Loop(range, range, range, ({ i, j, k }) => {
         const g = vec3(float(k), float(j), float(i)).toVar();
@@ -41,11 +41,13 @@ const voronoi3 = Fn(([p, time, jitter]) => {
         If(d.lessThan(nearest), () => {
             second.assign(nearest);
             nearest.assign(d);
-            number.assign(fract(hash.x.add(hash.y).add(hash.z)));
+            nearest_cell.assign(g);
         }).Else(() => {
             second.assign(min(second, d));
         });
     });
+    // not inside of the loop: with Direct3D, that WebGL uses in Windows, the sum is 0 there
+    const number = fract(dot(voronoi3Hash(cell.add(nearest_cell)), vec3(1.0)));
     return vec3(nearest, second.sub(nearest).mul(0.5), number);
 }, { p: 'vec3', time: 'float', jitter: 'float', return: 'vec3' });
 const material = new THREE.MeshStandardNodeMaterial();

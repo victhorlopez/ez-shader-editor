@@ -7,6 +7,7 @@ import * as box from './meshes/box.js';
 import * as plane from './meshes/plane.js';
 import * as water from './meshes/water.js';
 import * as blade from './meshes/blade.js';
+import * as gem from './meshes/gem.js';
 import { createPool } from './meshes/pool.js';
 import { parseGeometry } from './meshes/obj.js';
 
@@ -19,6 +20,7 @@ const meshes = {
     floor: { file: 'water.js', ...water },
     pool: { file: 'water.js', ...water },
     grass: { file: 'blade.js', ...blade },
+    gem: { file: 'gem.js', ...gem },
 };
 
 async function readModule(file) {

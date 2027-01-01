@@ -424,6 +424,69 @@ test('an exported Volume makes its own pattern', async ({ editor, page, renderer
     expect(Math.max(...colors[1])).toBeLessThan(10);
 });
 
+test('each cell of a solid Voronoi has its number', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.evaluate(() => {
+        const add = (type) => { const node = LiteGraph.createNode(type); testGraph.add(node); return node; };
+        const [position, voronoi, grey] = ['coordinates/VertexPositionLocal', 'procedural/Voronoi', 'coordinates/CompsToVec'].map(add);
+        position.connect(0, voronoi, 0);
+        for (let i = 0; i < 3; ++i) voronoi.connect(2, grey, i);
+        grey.connect(0, testGraph.findNodesByType('core/Output')[0], 2);
+        vik.app.compiler.compile(true, true);
+    });
+    await editor.expectCompiled();
+    // Direct3D gave 0 in all of them, so it is not enough that it compiles
+    const colors = await page.evaluate(async () => {
+        const canvas = await vik.app.capturePreview(128, true);
+        const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+        const found = new Set();
+        for (let i = 0; i < data.length; i += 4 * 7) found.add(data[i] >> 4);
+        return found.size;
+    });
+    expect(colors).toBeGreaterThan(5);
+});
+
+test('InsidePosition is under the surface', async ({ editor, page, renderer }) => {
+    test.skip(renderer === 'ez', 'it does not show the values of the nodes');
+    await editor.open('empty_graph.json');
+    await page.evaluate(() => {
+        vik.app.preview.view.mesh = 'sphere';
+        const add = (type, properties) => { const node = LiteGraph.createNode(type); Object.assign(node.properties, properties); testGraph.add(node); return node; };
+        const inside = add('coordinates/InsidePosition', { Depth: 0.25, Refraction: 1 });
+        const length = add('math/Length');
+        const grey = add('coordinates/CompsToVec');
+        inside.connect(0, length, 0);
+        for (let i = 0; i < 3; ++i) length.connect(0, grey, i);
+        grey.connect(0, testGraph.findNodesByType('core/Output')[0], 2);
+    });
+    const look = () => page.evaluate(async () => (await vik.agent.run('look_at_nodes', { nodes: [String(testGraph.findNodesByType('math/Length')[0].title)] })).result);
+    await page.evaluate(() => { testGraph.findNodesByType('math/Length')[0].title = 'Distance'; vik.app.compiler.compile(true, true); });
+    await editor.expectCompiled();
+    const { values: [{ value }] } = await look();
+    expect(Math.abs(value.min - 0.25), 'in the center it is half of the radius').toBeLessThan(0.02);
+});
+
+test('the mesh and the node of the cut stone have the same sides', async () => {
+    const { createGeometry } = await import('../js/renderers/meshes/gem.js');
+    const { getGemFacets } = await import('../libs/ez-node-shaderlib/src/targets/gem.js');
+    const { table, facets } = getGemFacets();
+    const sides = [[0, 1, 0, Number(table)]];
+    for (const [cos, sin, width, height, distance] of facets.map((facet) => facet.map(Number))) {
+        for (let i = 0; i < 8; ++i) {
+            const [c, s] = [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)];
+            sides.push([(cos * c - sin * s) * width, height, (cos * s + sin * c) * width, distance]);
+        }
+    }
+    const { position, normal } = createGeometry().attributes;
+    const found = new Set();
+    for (let i = 0; i < position.count; ++i) {
+        const [x, y, z] = [normal.getX(i), normal.getY(i), normal.getZ(i)];
+        const distance = x * position.getX(i) + y * position.getY(i) + z * position.getZ(i);
+        found.add(sides.findIndex((side) => Math.hypot(side[0] - x, side[1] - y, side[2] - z) < 1e-4 && Math.abs(side[3] - distance) < 1e-4));
+    }
+    expect([...found].sort((a, b) => a - b)).toEqual(sides.map((_, i) => i));
+});
+
 test('the raw shader says that it has no Volume', async ({ editor, page, renderer }) => {
     test.skip(renderer === 'three-nodes');
     await editor.open('empty_graph.json');

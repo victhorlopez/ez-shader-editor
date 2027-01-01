@@ -52,6 +52,7 @@ export const meshes = [
     { id: 'lee', icon: 'fa-user', label: 'Lee' },
     { id: 'suzanne', icon: 'fa-smile-o', label: 'Suzanne' },
     { id: 'grass', icon: 'fa-leaf', label: 'Blade of grass' },
+    { id: 'gem', icon: 'fa-diamond', label: 'Cut stone' },
 ];
 export const default_mesh = 'lee';
 export const model_mesh = 'drop_mesh'; // the one of the person, see model.js

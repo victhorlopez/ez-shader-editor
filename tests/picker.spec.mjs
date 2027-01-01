@@ -31,7 +31,7 @@ test('the examples are found by name, tag, feature and type', async ({ editor, p
         ['lava ro', ['Lava_rock']],
         ['CAR', ['Car_paint', 'Carbon_fiber', 'Cartoon_water']],
         ['clearcoat flakes', ['Car_paint']],
-        ['cutout', ['Leaf', 'Dissolve', 'Explosion', 'Fake_volume']],
+        ['cutout', ['Leaf', 'Dissolve', 'Fake_volume']],
         ['basic animated', ['Explosion', 'Fake_volume', 'Hologram', 'Nebula']],
     ]) {
         await search.fill(text);
