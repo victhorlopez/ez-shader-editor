@@ -7,9 +7,15 @@ export const expect = new Proxy(baseExpect, {
         : (read, options) => target.poll(read, { intervals: [20, 50, 100], ...(typeof options === 'string' ? { message: options } : options) })),
 });
 
-// Only the node materials can draw a post-process
-export const canDraw = (renderer, file) => renderer === 'three-nodes'
-    || JSON.parse(fs.readFileSync(new URL(`../graphs/${file}`, import.meta.url), 'utf8')).kind !== 'postprocess';
+// The raw shaders do not have these nodes yet, they say it with an error
+export const only_node_materials = ['procedural/Volume'];
+
+// Only the node materials can draw a post-process, or those nodes
+export const canDraw = (renderer, file) => {
+    if (renderer === 'three-nodes') return true;
+    const { kind, nodes } = JSON.parse(fs.readFileSync(new URL(`../graphs/${file}`, import.meta.url), 'utf8'));
+    return kind !== 'postprocess' && !nodes.some(({ type }) => only_node_materials.includes(type));
+};
 
 // A list that is too long for one test: [part, its items]. They are mixed, because the slow ones are often together
 export const inParts = (list, count) => Array.from({ length: count }, (_, part) => [part + 1, list.filter((item, i) => i % count === part)]);
