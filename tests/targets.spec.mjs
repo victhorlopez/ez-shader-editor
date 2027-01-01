@@ -286,3 +286,50 @@ test('HeightToNormal leans away from what is higher', async ({ editor, page }) =
     const right = await lit_from(1);
     expect(left).toBeGreaterThan(right + 80);
 });
+
+// Connects `density` to a Volume, and shows its alpha as a color
+const showVolume = (page, properties, density = [['constants/Number', { value: 1 }]]) => page.evaluate(({ properties, density }) => {
+    testGraph.clear();
+    testGraph.material = 'basic';
+    Object.assign(vik.app.preview.view, { mesh: properties.Shape === 'Box' ? 'box' : 'sphere', camera: null });
+    const add = (type, properties) => {
+        const node = LiteGraph.createNode(type);
+        Object.assign(node.properties, properties);
+        testGraph.add(node);
+        return node;
+    };
+    const volume = add('procedural/Volume', properties);
+    const chain = [...density.map(([type, properties]) => add(type, properties)), volume];
+    for (let i = 1; i < chain.length; ++i) if (!chain[i - 1].connect(0, chain[i], 0)) throw new Error('not connected');
+    const grey = add('coordinates/CompsToVec');
+    for (let i = 0; i < 3; ++i) volume.connect(0, grey, i);
+    grey.connect(0, add('core/Output'), 0);
+    vik.app.compiler.compile(true, true);
+}, { properties, density });
+
+test('Volume adds what there is along the ray', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three-nodes');
+    await editor.open('empty_graph.json');
+    const getAlpha = async () => {
+        await editor.expectCompiled();
+        const value = (await editor.previewColor(4))[0] / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    // the ray of the middle goes through 1 unit in both meshes, so with the same density everywhere it is exactly 1 - exp(-density)
+    for (const Shape of ['Sphere', 'Box']) for (const [Steps, Density] of [[4, 1], [48, 1], [48, 0.3]]) {
+        await showVolume(page, { Shape, Steps, Density });
+        expect(Math.abs(await getAlpha() - (1 - Math.exp(-Density))), `${Shape} ${Steps} ${Density}`).toBeLessThan(0.01);
+    }
+    // its density is the one of each step and not the one of the surface: length(position) is 0.5 there, and 0.25 on average inside
+    await showVolume(page, { Shape: 'Sphere', Steps: 64, Density: 4 }, [['coordinates/VertexPositionLocal'], ['math/Length']]);
+    expect(Math.abs(await getAlpha() - (1 - Math.exp(-1)))).toBeLessThan(0.02);
+});
+
+test('the raw shader says that it has no Volume', async ({ editor, page, renderer }) => {
+    test.skip(renderer === 'three-nodes');
+    await editor.open('empty_graph.json');
+    await showVolume(page, {});
+    await expect.poll(() => page.evaluate(() => String(vik.app.compiler.material_error))).toContain('Volume only works in node materials');
+    await page.evaluate(() => vik.app.compiler.ready);
+    editor.errors.length = 0;
+});

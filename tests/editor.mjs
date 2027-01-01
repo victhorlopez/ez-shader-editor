@@ -11,6 +11,9 @@ export const expect = new Proxy(baseExpect, {
 export const canDraw = (renderer, file) => renderer === 'three-nodes'
     || JSON.parse(fs.readFileSync(new URL(`../graphs/${file}`, import.meta.url), 'utf8')).kind !== 'postprocess';
 
+// The raw shaders do not have these nodes yet, they say it with an error
+export const only_node_materials = ['procedural/Volume'];
+
 // A list that is too long for one test: [part, its items]. They are mixed, because the slow ones are often together
 export const inParts = (list, count) => Array.from({ length: count }, (_, part) => [part + 1, list.filter((item, i) => i % count === part)]);
 

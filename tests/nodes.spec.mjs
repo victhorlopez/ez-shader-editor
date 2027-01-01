@@ -1,5 +1,5 @@
 // Every palette node, with all its inputs connected, must generate a valid shader.
-import { test, expect } from './editor.mjs';
+import { test, expect, only_node_materials } from './editor.mjs';
 
 // Builds a graph around one node, connects one of its outputs to Output and compiles it.
 // `sources` replaces the node connected to an input, by input position; null leaves it unconnected.
@@ -44,7 +44,7 @@ async function tryNode({ type, slot = 0, sources = {}, rejectedFirst = false }) 
 }
 
 for (const part of [0, 1, 2, 3, 4]) {
-    test(`every palette node compiles, part ${part + 1}`, async ({ editor, page }) => {
+    test(`every palette node compiles, part ${part + 1}`, async ({ editor, page, renderer }) => {
         await editor.open('empty_graph.json');
         const cases = await page.locator('#palette [draggable="true"]:not([id^="material"])').evaluateAll((items) => items.flatMap(({ id }) =>
             (LiteGraph.createNode(id).outputs || []).map((output, slot) => ({ type: id, slot, name: output.name, kind: output.type }))));
@@ -53,6 +53,7 @@ for (const part of [0, 1, 2, 3, 4]) {
         const failures = [];
         for (const item of cases.filter((item, i) => i % 5 === part)) {
             if (['Texture', 'Cubemap'].includes(item.name)) continue; // the image itself, not a value
+            if (renderer !== 'three-nodes' && only_node_materials.includes(item.type)) continue;
             const problem = await page.evaluate(tryNode, item);
             if (problem) failures.push(`${item.type} "${item.name}": ${problem}`);
         }

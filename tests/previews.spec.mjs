@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { test, expect, canDraw } from './editor.mjs';
+import { test, expect, canDraw, only_node_materials } from './editor.mjs';
 
 // The images inside the nodes. ez-render does not draw them.
 test.beforeEach(({ renderer }) => test.skip(renderer === 'ez', 'it has no previews'));
@@ -193,7 +193,7 @@ test('the modes of SceneDepth compile in both shaders, and the older graphs have
     }
 });
 
-test('the preview of every palette node compiles', async ({ editor, page }) => {
+test('the preview of every palette node compiles', async ({ editor, page, renderer }) => {
     await editor.open('empty_graph.json');
     const missing = await page.evaluate(async () => {
         const types = Object.keys(LiteGraph.registered_node_types).filter((type) => !LiteGraph.registered_node_types[type].skip_list && vik.lib.ShaderGraph.acceptsNode('material', type));
@@ -219,7 +219,7 @@ test('the preview of every palette node compiles', async ({ editor, page }) => {
         for (let i = 0; i < 200 && nodes.some((node) => !vik.app.previews.getImage(node)); ++i) await new Promise((resolve) => setTimeout(resolve, 50));
         return nodes.filter((node) => !vik.app.previews.getImage(node)).map((node) => node.type);
     });
-    expect(missing).toEqual([]);
+    expect(missing).toEqual(renderer === 'three-nodes' ? [] : only_node_materials);
 });
 
 for (const file of fs.readdirSync('graphs').filter((name) => name.endsWith('.json'))) {
