@@ -209,10 +209,14 @@ class Editor {
             vik.app.preview.render(); // it can only be read just after it is drawn
             const source = document.getElementById('preview_canvas');
             const copy = document.createElement('canvas');
-            copy.width = copy.height = 1;
+            copy.width = copy.height = size;
             const context = copy.getContext('2d');
-            context.drawImage(source, (source.width - size) / 2, (source.height - size) / 2, size, size, 0, 0, 1, 1);
-            resolve([...context.getImageData(0, 0, 1, 1).data].slice(0, 3));
+            context.drawImage(source, (source.width - size) / 2, (source.height - size) / 2, size, size, 0, 0, size, size);
+            // drawing it in only one pixel would not be the average, the browser does not read all of them
+            const { data } = context.getImageData(0, 0, size, size);
+            const sum = [0, 0, 0];
+            for (let i = 0; i < data.length; i += 4) for (let j = 0; j < 3; ++j) sum[j] += data[i + j];
+            resolve(sum.map((value) => Math.round(value / (size * size))));
         })), size);
     }
 
