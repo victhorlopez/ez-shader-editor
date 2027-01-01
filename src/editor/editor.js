@@ -231,7 +231,7 @@ export class Editor {
         await lists; // the graph can use them
         if (signal.aborted) return;
         // with a link that is broken there is also something to see
-        if (!hasLink() || !await this.files.openLink(location.hash)) await this.files.openGraph(params.get('graph') || 'lee.json');
+        if (!hasLink() || !await this.files.openLink(location.hash)) await this.files.openGraph(params.get('graph') || 'reactor_core.json');
         if (signal.aborted) return;
         this.history.start(signal);
         window.addEventListener('hashchange', () => { if (hasLink()) this.files.openLink(location.hash); }, { signal });

@@ -100,7 +100,7 @@ test.describe('what is replaced', () => {
         await part(page, 'Graph').uncheck();
         await expect(part(page, 'Post-FX Graph')).toBeDisabled();
         expect(await disabled()).toEqual(getNames(catalog.filter(({ graphs }) => !graphs.includes('postprocess'))));
-        expect((await shown(page))[0], 'the ones that can be chosen are the first').toBe('Nebula');
+        expect((await shown(page))[0], 'the ones that can be chosen are the first').toBe('Explosion');
         const before = await types(page);
         await card(page, 'Lava').click({ force: true });
         await expect(page.locator('#graph_parts')).toBeVisible();
