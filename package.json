@@ -6,10 +6,9 @@
   "description": "Node based shader editor in WebGL",
   "scripts": {
     "build": "node build.mjs",
-    "check": "node build.mjs --check",
     "watch": "vite build --watch",
     "thumbnails": "node thumbnails.mjs",
-    "test": "npm run check && npm test --prefix libs/ez-node-shaderlib && playwright test"
+    "test": "npm run build && npm test --prefix libs/ez-node-shaderlib && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

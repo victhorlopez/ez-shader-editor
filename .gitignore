@@ -1,3 +1,13 @@
 node_modules/
 test-results/
 playwright-report/
+
+# Made by npm run build. The other files of the external folders are not.
+/js/editor.bundle.js
+/css/editor.css
+/css/external/litegraph.css
+/js/external/three/
+/js/external/litegraph.js
+/js/external/gl-matrix.js
+/js/external/ez-node-shaderlib.*.js
+/js/external/ez.render.js

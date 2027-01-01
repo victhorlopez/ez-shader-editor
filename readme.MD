@@ -160,7 +160,7 @@ Structure of the editor
  * `src/ui`: the UI, made with React and Tailwind. It calls the methods of the editor and draws its state again when notified. The colors and fonts are in `theme.css`, and the generic controls in `controls`.
  * `js/renderers`: the engines of the preview, loaded only when they are used.
 
-`npm run build` makes `js/editor.bundle.js` and `css/editor.css` from `src`, so don't edit those two. They are committed because the page is served as it is in the repo.
+`npm run build` makes `js/editor.bundle.js` and `css/editor.css` from `src`, so don't edit those two. They are not in git.
 `npm run watch` builds them again with each change.
 
 Building
@@ -182,10 +182,12 @@ Edit the `src` folders of the first two, or the one of the editor, then run this
     npm install
     npm run build
 
-It builds both libraries, copies everything to `js/external` and `css/external`, and builds the editor. `npm run check` tells you if anything is out of date.
+It builds both libraries, copies everything to `js/external` and `css/external`, and builds the editor. None of those files is in git, so run it after cloning and after each pull. `npm test` does it too.
+The site is built in the same way when it is deployed, by the workflow of [victhorlopez.github.io](https://github.com/victhorlopez/victhorlopez.github.io).
+
 Each library has its own `build.mjs`, that also works without the editor. New source files must be added to its list.
 
-To save a library change, check out its main branch inside its `libs` folder, commit and push there first, then commit the updated `libs` entry and bundles here.
+To save a library change, check out its main branch inside its `libs` folder, commit and push there first, then commit the updated `libs` entry here.
 
 Updating three.js
 -----

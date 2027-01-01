@@ -2,14 +2,11 @@
 // The ones that are ours are built first, each one with its own build.mjs.
 // Then builds the editor, from src/ to js/editor.bundle.js and css/editor.css, with the options of vite.config.mjs.
 //
-//   npm run build   build and copy everything
-//   npm run check   write nothing, fail if something is out of date
-//
+// None of these files is in git: run it with npm run build after cloning, pulling or changing something.
 // It needs: npm install
 // If libs/ is empty, run: git submodule update --init
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -59,16 +56,15 @@ const threeFiles = {
     'examples/jsm/utils/BufferGeometryUtils.js': 'js/external/three/utils/BufferGeometryUtils.js',
 };
 
-const check = process.argv.includes('--check');
-
 function fail(message) {
     console.error(`build: ${message}`);
     process.exit(1);
 }
 
-// Git can change the line endings of the copies
-function readText(file) {
-    return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+function copy(source, target) {
+    fs.mkdirSync(path.dirname(path.join(editorDir, target)), { recursive: true });
+    fs.copyFileSync(source, path.join(editorDir, target));
+    console.log(`copied  ${target}`);
 }
 
 if (!fs.existsSync(threeDir)) fail('three is missing. Run: npm install');
@@ -77,39 +73,16 @@ for (const { repo, build } of libraries) {
     if (!fs.existsSync(path.join(repoDir, 'src'))) fail(`${repo} not found at ${repoDir}. Run: git submodule update --init`);
     if (!build) continue;
     console.log(`${repo}:`);
-    const { status } = spawnSync(process.execPath, [path.join(repoDir, 'build.mjs'), ...(check ? ['--check'] : [])], { stdio: 'inherit' });
+    const { status } = spawnSync(process.execPath, [path.join(repoDir, 'build.mjs')], { stdio: 'inherit' });
     if (status !== 0) fail(`${repo} failed`);
 }
 
 console.log('editor:');
-const outdated = [];
-function update(name, source) {
-    const content = readText(source);
-    const target = path.join(editorDir, name);
-    if (fs.existsSync(target) && readText(target) === content) {
-        console.log(`up to date  ${name}`);
-    } else if (check) {
-        outdated.push(name);
-    } else {
-        fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.writeFileSync(target, content);
-        console.log(`written     ${name}`);
-    }
-}
-
 for (const { repo, files } of libraries) {
-    for (const [file, target] of Object.entries(files)) update(target, path.join(libsDir, repo, file));
+    for (const [file, target] of Object.entries(files)) copy(path.join(libsDir, repo, file), target);
 }
-for (const [file, target] of Object.entries(threeFiles)) update(target, path.join(threeDir, file));
+for (const [file, target] of Object.entries(threeFiles)) copy(path.join(threeDir, file), target);
 
-// It is built in another folder, to compare it before writing anything
 const { build } = await import('vite').catch(() => fail('vite is missing. Run: npm install'));
-const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ez-shader-editor-'));
-try {
-    await build({ root: editorDir, configFile: path.join(editorDir, 'vite.config.mjs'), logLevel: 'warn', build: { outDir } });
-    for (const name of ['js/editor.bundle.js', 'css/editor.css']) update(name, path.join(outDir, name));
-} finally {
-    fs.rmSync(outDir, { recursive: true, force: true });
-}
-
-if (outdated.length) fail(`out of date, run "npm run build": ${outdated.join(', ')}`);
+await build({ root: editorDir, configFile: path.join(editorDir, 'vite.config.mjs'), logLevel: 'warn' });
+console.log('built   js/editor.bundle.js, css/editor.css');
