@@ -8,6 +8,7 @@ export class GraphView {
     canvas = null; // the one of litegraph, after start
     #graphs;
     #places = new WeakMap(); // by graph, what was seen of the ones that are not: {scale, offset, selected}
+    shows_all_links = false; // without it, the ones of Time, UV... are only a label in the input
     #options;
     #touch = null; // the fingers
 
@@ -66,6 +67,7 @@ export class GraphView {
         const canvas = this.canvas = new ShaderGraphCanvas(html_canvas, this.#graph);
         canvas.background_image = 'img/grid.png';
         canvas.getPreviewImage = getPreviewImage;
+        canvas.show_link_chips = !this.shows_all_links;
         this.resize(...getSize(element));
 
         // double click on the background to search a node, without the ones that are not in the palette
@@ -180,6 +182,12 @@ export class GraphView {
         this.#places.delete(graph);
         if (graph !== this.#graph) return; // all of it is seen the next time
         this.canvas.showArea(graph.getArea());
+        this.draw();
+    }
+
+    setAllLinks(shows_all_links) {
+        this.shows_all_links = shows_all_links;
+        if (this.canvas) this.canvas.show_link_chips = !shows_all_links;
         this.draw();
     }
 

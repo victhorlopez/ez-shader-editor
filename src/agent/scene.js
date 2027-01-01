@@ -16,7 +16,7 @@ function getSchema({ value, choices, min, max, agent }) {
 }
 
 export const scene_input = {
-    material: { type: 'string', enum: ['standard', 'physical', 'subsurface', 'phong', 'lambert', 'toon', 'basic'], description: 'standard is the normal one, physical also has clearcoat, transmission, sheen and iridescence, and subsurface is physical with light that goes through it' },
+    material: { type: 'string', enum: ['standard', 'physical', 'subsurface', 'phong', 'lambert', 'toon', 'basic'], description: 'standard is the normal one, physical also has clearcoat, transmission, sheen, iridescence and anisotropy, and subsurface is physical with light that goes through it' },
     mesh: { type: 'string', enum: mesh_names, description: 'sphere is good for most materials, shaderball to see them in curves and edges, plane and box to see a pattern, pool for water' },
     light_color: { type: 'string', description: 'like "#ffffff"' },
     light_direction: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'from the object to the light, each number from -1 to 1' },
