@@ -17,6 +17,7 @@ import { Properties } from './panels/Properties.jsx';
 import { TopBar } from './panels/TopBar.jsx';
 import { About } from './popups/About.jsx';
 import { Alert, Confirm } from './popups/dialogs.jsx';
+import { Export } from './popups/Export.jsx';
 import { GraphPicker, ImagePicker } from './popups/pickers.jsx';
 import { Share } from './popups/Share.jsx';
 
@@ -131,6 +132,7 @@ export function App({ editor, agent }) {
             onFile={() => pickFile((file) => editor.setMaterialFromFile(node, file))} onClosed={closePopup} />,
         image: ({ kind, onPick }) => <ImagePicker kind={kind} onPick={onPick} onClosed={closePopup} />,
         clear: () => <Confirm message="Are you sure you want to delete the graph?" onYes={() => editor.clear()} onClosed={closePopup} />,
+        export: () => <Export onClosed={closePopup} />,
         about: () => <About onClosed={closePopup} />,
         share: ({ link, is_left }) => <Share key={String(!!is_left)} link={link} is_left={is_left} onCopy={copyLink} onClosed={closePopup} />,
         alert: ({ message }) => <Alert message={message} onClosed={closePopup} />,
@@ -138,7 +140,7 @@ export function App({ editor, agent }) {
 
     return <EditorContext value={editor}>
         <TopBar is_full_screen={!!layout.full_screen} onFullScreen={() => setLayout(layouts.toggleFullScreen(layout))}
-            onLoad={() => setPopup({ type: 'graph' })} onShare={share} onClear={() => setPopup({ type: 'clear' })} onAbout={() => setPopup({ type: 'about' })} />
+            onLoad={() => setPopup({ type: 'graph' })} onExport={() => setPopup({ type: 'export' })} onShare={share} onClear={() => setPopup({ type: 'clear' })} onAbout={() => setPopup({ type: 'about' })} />
 
         <Panel {...getPanel('preview')} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.dropMesh(event.dataTransfer.files[0]); }}>
             <PreviewButtons />

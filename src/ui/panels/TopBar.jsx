@@ -30,14 +30,14 @@ function setFile(event, file) {
     event.currentTarget.href = file.url;
 }
 
-export function TopBar({ is_full_screen, onFullScreen, onLoad, onShare, onClear, onAbout }) {
+export function TopBar({ is_full_screen, onFullScreen, onLoad, onExport, onShare, onClear, onAbout }) {
     const editor = useEditor();
     const { live_update } = editor;
     return <div className="absolute inset-x-0 top-0 h-[44px] overflow-hidden rounded-[4px] bg-panel text-light">
         <div id="top-buttons" className="ml-[10px]">
             <Button id="load_graph" icon="fa-upload" onClick={onLoad}>Load</Button>
             <Button id="download_code" icon="fa-download" onClick={(event) => setFile(event, editor.saveGraph())}>Download</Button>
-            <Button id="export_code" icon="fa-file-code-o" onClick={(event) => setFile(event, editor.exportShader())}>Export</Button>
+            <Button id="export_code" icon="fa-file-code-o" onClick={onExport}>Export</Button>
             <Options id="renderer_select" title="Export as" value={editor.renderer_id} options={editor.getRenderers()} onChange={(id) => editor.chooseRenderer(id)} />
             <Button id="share" icon="fa-link" onClick={onShare}>Share</Button>
             <Button id="live_update" icon={`fa-refresh ${live_update ? 'fa-spin' : ''}`} active={live_update} onClick={() => editor.setLiveUpdate(!live_update)}>Live Update</Button>

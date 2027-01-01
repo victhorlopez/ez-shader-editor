@@ -131,6 +131,53 @@ class ThreeNodesRenderer extends ThreePreview {
         return null;
     }
 
+    // As the exported material reads them
+    getCubeFaces(image) {
+        return getMirroredFaces(image);
+    }
+
+    writeStage(shader, view, options) {
+        const light_dir = EZShaderLib.getGlobalValue(shader.globals.light_dir);
+        const color = EZShaderLib.getGlobalValue(shader.globals.light_color).slice(0, 3).map((value) => Math.round(value * 10000) / 10000);
+        return this.writeStageModule({
+            shader, view,
+            three: 'three/webgpu',
+            renderer: ['const renderer = new THREE.WebGPURenderer(options); // it uses WebGL 2 if there is no WebGPU', 'await renderer.init();'],
+            lights: [
+                `const light = new THREE.DirectionalLight(new THREE.Color().setRGB(${color.join(', ')}, THREE.SRGBColorSpace), Math.PI);`,
+                `light.position.set(${light_dir.join(', ')}).add(new THREE.Vector3(...view.mesh));`,
+                'light.target.position.set(...view.mesh);',
+                `group.add(light, light.target, new THREE.AmbientLight(0xffffff, ${AMBIENT.toFixed(4)}));`,
+            ],
+            environment: options.has_environment ? [
+                'const environment = await new THREE.CubeTextureLoader().loadAsync(environment_urls);',
+                'scene.environment = environment;',
+                ...(view.show_skybox ? ['scene.background = environment;'] : []),
+            ] : null,
+            mesh_url: options.mesh_url,
+        });
+    }
+
+    // three.js gives the time to the node materials
+    writeUpdate() {
+        return [];
+    }
+
+    async createGlb(shader, view, options) {
+        const { createGlb } = await import('./three-glb.js');
+        await Promise.all(this.loading_meshes);
+        const geometry = this.geometries[view.mesh];
+        if (!geometry) throw new Error('The mesh could not be loaded');
+        const material = this.createMaterial(shader);
+        this.updateGlobals(material, shader);
+        try {
+            return await createGlb({ renderer: this.renderer, camera: this.camera, position: this.main.position, geometry, material, shader,
+                settings: this.settings, ...options });
+        } finally {
+            material.dispose();
+        }
+    }
+
     drawPreview(material, shader, side) {
         this.updateGlobals(material, shader);
         if (shader.shape === 'scene' || shader.shape === 'screen') return this.drawScenePreview(material, shader.shape, side);

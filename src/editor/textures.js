@@ -54,6 +54,7 @@ export class Textures {
             reader.readAsArrayBuffer(file);
             return;
         }
+        entry.file = file;
         const url = URL.createObjectURL(file);
         this.loadImage(name, entry, url, () => URL.revokeObjectURL(url));
     }
@@ -72,6 +73,19 @@ export class Textures {
     getImage(name) {
         const entry = this.entries[name === 'cube_default' ? this.environment : name];
         return entry && !entry.cube && entry.source instanceof Image ? entry.source : null;
+    }
+
+    // The image with its file: {name, image, blob, cube}, or null if it is not there or its file can't be read
+    async getFile(name) {
+        name = name === 'cube_default' ? this.environment : name;
+        const entry = this.entries[name];
+        if (!(entry?.source instanceof Image)) return null;
+        try {
+            const blob = entry.file || await fetch(entry.source.src).then((response) => response.ok ? response.blob() : null);
+            return blob && { name, image: entry.source, blob, cube: entry.cube };
+        } catch {
+            return null; // the server of the image does not allow it
+        }
     }
 
     // changes when there is another image with the same name

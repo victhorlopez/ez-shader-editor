@@ -37,6 +37,17 @@ void main() {
     frag_color = vec4(vec3(max(0.0, normalize(v_normal).x)), 1.0);
 }`;
 
+// Without the position of the camera, so it is always in the middle
+const skyboxVertexShader = `precision highp float;
+in vec3 position;
+out vec3 v_pos;
+uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix;
+void main() {
+    v_pos = position;
+    gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0);
+}`;
+
 const skyboxFragmentShader = `precision highp float;
 in vec3 v_pos;
 out vec4 frag_color;
@@ -44,6 +55,30 @@ uniform samplerCube u_cubemap;
 void main() {
     frag_color = texture(u_cubemap, v_pos);
 }`;
+
+// The exported material does not have it. The same settings as setTexture
+const textureLoader = `import * as THREE from 'three';
+
+// Loads the images for createMaterial, with the settings of the editor
+export async function loadTextures(urls) {
+    const result = {};
+    await Promise.all(Object.entries(urls).map(async ([uniform, url]) => {
+        const texture = await new (Array.isArray(url) ? THREE.CubeTextureLoader : THREE.TextureLoader)().loadAsync(url);
+        texture.colorSpace = THREE.NoColorSpace; // the shader uses the values of the image as they are
+        if (!texture.isCubeTexture) {
+            const { width, height } = texture.image;
+            if (THREE.MathUtils.isPowerOfTwo(width) && THREE.MathUtils.isPowerOfTwo(height)) {
+                texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+            } else {
+                texture.minFilter = THREE.NearestFilter;
+                texture.generateMipmaps = false;
+            }
+        }
+        result[uniform] = texture;
+    }));
+    return result;
+}
+`;
 
 function createPlaceholder(color, cube) {
     const pixel = () => new THREE.DataTexture(new Uint8Array([...color, 255]), 1, 1);
@@ -67,7 +102,7 @@ class ThreeRenderer extends ThreePreview {
         this.grey_cube = createPlaceholder([34, 34, 34], true);
 
         this.shader = null;
-        this.box = new THREE.Mesh(this.geometries.box, createMaterial(simpleVertexShader, skyboxFragmentShader,
+        this.box = new THREE.Mesh(this.geometries.box, createMaterial(skyboxVertexShader, skyboxFragmentShader,
             { u_cubemap: { value: this.grey_cube } }, { side: THREE.BackSide, depthTest: false, depthWrite: false }));
         this.box.scale.setScalar(50);
         this.box.frustumCulled = false;
@@ -130,6 +165,55 @@ class ThreeRenderer extends ThreePreview {
         return createMaterial(shader.vertex_code, shader.fragment_code, uniforms, {});
     }
 
+    // As the exported material reads them
+    getCubeFaces(image) {
+        return getFaces(image);
+    }
+
+    get texture_loader() {
+        return textureLoader;
+    }
+
+    writeStage(shader, view, options) {
+        return this.writeStageModule({
+            shader, view,
+            three: 'three',
+            renderer: ['const renderer = new THREE.WebGLRenderer(options);'],
+            lights: view.mesh === 'pool' ? [
+                '// Only for the pool, the shader has its own light',
+                'const light = new THREE.DirectionalLight(0xffffff, 2.5);',
+                'light.position.set(1, 1, 1);',
+                'group.add(light, new THREE.AmbientLight(0xffffff, 0.8));',
+            ] : ['// Nothing, the shader has its own light'],
+            environment: !options.has_environment ? null : view.show_skybox ? [
+                'const cubemap = await new THREE.CubeTextureLoader().loadAsync(environment_urls);',
+                'cubemap.colorSpace = THREE.NoColorSpace; // it is seen as it is, like the material',
+                'const skybox = new THREE.Mesh(new THREE.BoxGeometry(50, 50, 50), new THREE.RawShaderMaterial({',
+                '    glslVersion: THREE.GLSL3,',
+                '    side: THREE.BackSide,',
+                '    depthTest: false,',
+                '    depthWrite: false,',
+                '    uniforms: { u_cubemap: { value: cubemap } },',
+                `    vertexShader: \`${skyboxVertexShader}\`,`,
+                `    fragmentShader: \`${skyboxFragmentShader}\`,`,
+                '}));',
+                'skybox.frustumCulled = false;',
+                'skybox.renderOrder = -1; // it does not use the depth, so it has to be the first',
+                'scene.add(skybox);',
+            ] : null,
+            mesh_url: options.mesh_url,
+        });
+    }
+
+    // What `material` needs on each frame, with `time` and `delta` in seconds
+    writeUpdate(shader) {
+        const uniforms = EZShaderLib.getUniforms(shader);
+        return [
+            ...(uniforms.u_time ? ['material.uniforms.u_time.value = time;'] : []),
+            ...(uniforms.u_frame_time ? ['material.uniforms.u_frame_time.value = delta;'] : []),
+        ];
+    }
+
     async compileMesh(mesh, camera, scene) {
         await this.renderer.compileAsync(mesh, camera, scene);
         // three.js checks a program the first time that it is used
@@ -161,7 +245,6 @@ class ThreeRenderer extends ThreePreview {
         this.updateUniforms(this.tick());
         this.updateView(view, target);
         this.box.visible = view.show_skybox;
-        this.box.position.copy(this.camera.position);
         this.box.material.uniforms.u_cubemap.value = this.getTexture('cube_default', true);
         this.renderer.render(this.scene, this.camera);
     }
