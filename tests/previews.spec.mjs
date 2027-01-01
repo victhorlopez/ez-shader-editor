@@ -122,6 +122,61 @@ test('only what depends on the time is drawn again', async ({ editor, page }) =>
     await expect.poll(async () => isNear(await getColor(page, ids.wave), first)).toBe(false);
 });
 
+// SceneDepth and a Mul, so the value fits in a color
+async function buildDepth(page, mode, factor) {
+    await page.evaluate(() => { vik.app.view.mesh = 'pool'; });
+    return build(page, { depth: ['coordinates/SceneDepth', { mode }], mul: ['math/Mul', { B: factor }] }, [['depth', 0, 'mul', 0]]);
+}
+
+const toLinear = (value) => value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4;
+
+test('SceneDepth shows the depth of the scene, seen by its camera', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three-nodes', 'the raw shader can not read the scene');
+    await editor.open('empty_graph.json');
+    for (const [mode, factor, near, far] of [['From camera', 0.1, 3.5, 6.5], ['Camera 0-1', 100, 0.0034, 0.0064], ['Behind surface', 0.5, 0.53, 0.55]]) {
+        await page.evaluate(() => testGraph.clear());
+        const { depth, mul } = await buildDepth(page, mode, factor);
+        const read = async () => toLinear((await getColor(page, mul))?.[0] ?? 0) / factor;
+        const move = (k) => page.evaluate((k) => { vik.app.view.camera = [0, 0.5 + 1.5 * k, 2.6 * k]; }, k);
+        await expect.poll(() => getColor(page, depth)).not.toBe(null);
+        // the point that is seen is the same, from 3 and from 6. What is between the surface and the sand does not change
+        for (const [k, expected] of [[1, near], [2, far]]) {
+            await move(k);
+            await expect.poll(async () => Math.abs(await read() - expected) / expected, `${mode}, ${expected}`).toBeLessThan(0.07);
+        }
+    }
+});
+
+test('SceneDepth is only far in the raw shader, and has no image', async ({ editor, page, renderer }) => {
+    test.skip(renderer !== 'three');
+    await editor.open('empty_graph.json');
+    const { depth, mul } = await buildDepth(page, 'Camera 0-1', 0.5);
+    await expectColor(page, mul, [128, 128, 128]);
+    expect(await getColor(page, depth)).toBe(null);
+});
+
+test('the modes of SceneDepth compile in both shaders, and the older graphs have the first one', async ({ editor, page }) => {
+    await editor.open('stylized_water.json');
+    expect(await page.evaluate(() => testGraph.findNodesByType('coordinates/SceneDepth').map((node) => [node.properties.mode, node.options.mode.multichoice.length])))
+        .toEqual([['Behind surface', 3]]);
+    await editor.open('empty_graph.json');
+    for (const mode of ['Behind surface', 'From camera', 'Camera 0-1']) {
+        await page.evaluate((mode) => {
+            testGraph.clear();
+            const [output, depth] = ['core/Output', 'coordinates/SceneDepth'].map((type) => {
+                const node = LiteGraph.createNode(type);
+                testGraph.add(node);
+                return node;
+            });
+            depth.properties.mode = mode;
+            depth.connect(0, output, output.inputs.findIndex((input) => input.name === 'emission'));
+            depth.connect(0, output, output.inputs.findIndex((input) => input.name === 'vertex offset'));
+            vik.app.compile(true, true);
+        }, mode);
+        await editor.expectCompiled();
+    }
+});
+
 test('the preview of every palette node compiles', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const missing = await page.evaluate(async () => {
@@ -129,9 +184,10 @@ test('the preview of every palette node compiles', async ({ editor, page }) => {
         const nodes = [];
         types.forEach((type) => {
             const node = LiteGraph.createNode(type);
-            if (!node.hasPreview?.()) return;
+            if (!node.hasPreview) return;
             node.pos = [20, 60];
             testGraph.add(node);
+            if (!node.hasPreview()) return;
             nodes.push(node);
             // something that it accepts in each input
             (node.inputs || []).forEach((input, slot) => {

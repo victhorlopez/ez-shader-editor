@@ -9097,14 +9097,18 @@ oe = 128, se = 150, ce = 2, le = 1e3 / 15, ue = .2, de = class {
 			}
 			if (!e.material) continue;
 			let a = JSON.stringify(Object.values(e.shader.globals).map((e) => EZShaderLib.getGlobalValue(e)));
+			if (e.shader.shape === "scene" || e.shader.shape === "screen") {
+				if (e.values && !n) continue;
+				a += this.#t.getSceneState();
+			}
 			if (e.values === a && !(e.shader.is_animated && n)) continue;
 			let o = this.#t.drawPreview(e.material, e.shader, oe);
 			o && (e.values = a, this.#s(e, o), i = !0);
 		}
 		return i;
 	}
-	#s(e, { canvas: t, x: n, y: r, side: i }) {
-		e.image ||= document.createElement("canvas"), e.image.width !== i && (e.image.width = e.image.height = i), e.image.getContext("2d").drawImage(t, n, r, i, i, 0, 0, i, i);
+	#s(e, { canvas: t, x: n, y: r, side: i, size: a = i }) {
+		e.image ||= document.createElement("canvas"), e.image.width !== a && (e.image.width = e.image.height = a), e.image.getContext("2d").drawImage(t, n, r, i, i, 0, 0, a, a);
 	}
 }, 
 // src/editor/textures.js

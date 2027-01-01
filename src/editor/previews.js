@@ -99,7 +99,11 @@ export class Previews {
             }
             if (!item.material) continue;
             // the globals are uniforms, they change without another shader
-            const values = JSON.stringify(Object.values(item.shader.globals).map((global) => EZShaderLib.getGlobalValue(global)));
+            let values = JSON.stringify(Object.values(item.shader.globals).map((global) => EZShaderLib.getGlobalValue(global)));
+            if (item.shader.shape === 'scene' || item.shader.shape === 'screen') {
+                if (item.values && !is_step) continue; // the camera can move in every frame, and these are slower
+                values += this.#renderer.getSceneState();
+            }
             if (item.values === values && !(item.shader.is_animated && is_step)) continue;
             const source = this.#renderer.drawPreview(item.material, item.shader, SIDE);
             if (!source) continue; // there is no place for it now
@@ -110,10 +114,10 @@ export class Previews {
         return drawn;
     }
 
-    // source is {canvas, x, y, side}. It has to be read before the browser shows the frame
-    #copy(item, { canvas, x, y, side }) {
+    // source is what drawPreview returns. It has to be read before the browser shows the frame
+    #copy(item, { canvas, x, y, side, size = side }) {
         item.image ||= document.createElement('canvas');
-        if (item.image.width !== side) item.image.width = item.image.height = side;
-        item.image.getContext('2d').drawImage(canvas, x, y, side, side, 0, 0, side, side);
+        if (item.image.width !== size) item.image.width = item.image.height = size;
+        item.image.getContext('2d').drawImage(canvas, x, y, side, side, 0, 0, size, size);
     }
 }

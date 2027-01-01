@@ -33,6 +33,7 @@ Patterns
 The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the texture coordinates if there is nothing connected, or a solid pattern with a position, and they only move with a `Time` connected. `HeightToNormal` makes the normal of Output from any height. `Stylized_water` is an example with the three.
 
 `SceneDepth`, in `coordinates`, is the distance from the surface to what is seen behind it: with it water can be clear at the shore and dark where it is deep. The material has to be drawn after the rest of the scene, and the exported one already is. It only works in node materials with `WebGPURenderer`: in the raw shader it is always far. The Pool button of the preview has something to see through the water.
+Its `mode` can also give the distance from the camera to what is behind, in the units of the scene (`From camera`) or from 0 to 1 between its near and far planes (`Camera 0-1`).
 
 `VertexPositionLocal`, in `coordinates`, is the position in the space of the object, so a pattern made with it moves with the object. `VertexPositionWS` is the one in the world. `Wobbly_ball` uses the first one to move the vertices of a sphere.
 
@@ -75,7 +76,7 @@ Renderers and targets
 Each option of "Export as" is a renderer, that draws the preview, with its target, that is how its code is written. [ez-render](https://github.com/victhorlopez/ez-render) is hidden, but `?renderer=ez` in the address still opens it.
 `?backend=webgl` draws the node materials without WebGPU.
 
-Each node shows an image of its value: a square, or a sphere if it depends on the mesh or the camera. The eye in its title hides it, and that is saved with the graph. The Previews button hides all of them.
+Each node shows an image of its value: a square, or a sphere if it depends on the mesh or the camera. What depends on `SceneDepth` is drawn in the scene of the preview, seen by its camera. The eye in its title hides it, and that is saved with the graph. The Previews button hides all of them.
 `src/editor/previews.js` decides which ones are made again, and the renderer draws them in the canvas of the preview. ez-render does not have them.
 
 To add a renderer, write a file in `js/renderers` and add it to `src/editor/renderers.js`, that explains what it has to do.

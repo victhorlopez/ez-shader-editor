@@ -40,6 +40,14 @@ class ThreeNodesRenderer extends ThreePreview {
         this.light.target = this.main;
         this.ambient = new THREE.AmbientLight(0xffffff, EZShaderLib.toLinear([0.2])[0] * Math.PI);
         this.scene.add(this.light, this.ambient);
+
+        // for the images of the nodes that read the depth of the scene
+        this.depth_material = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide });
+        this.depth_line_material = new THREE.LineBasicNodeMaterial({ colorWrite: false });
+        this.screen = new THREE.Mesh(this.node_plane, this.plain_material);
+        this.screen.visible = false;
+        this.screen.renderOrder = 2;
+        this.scene.add(this.screen);
         this.resize(width, height);
     }
 
@@ -101,7 +109,55 @@ class ThreeNodesRenderer extends ThreePreview {
 
     drawPreview(material, shader, side) {
         this.updateGlobals(material, shader);
+        if (shader.shape === 'scene' || shader.shape === 'screen') return this.drawScenePreview(material, shader.shape, side);
         return super.drawPreview(material, shader, side);
+    }
+
+    // What has to be drawn again when it changes: the camera and the meshes
+    getSceneState() {
+        const { width, height } = this.canvas;
+        return [width, height, this.main.geometry.uuid, this.grid.visible, this.pool.visible, ...this.camera.matrixWorld.elements].join();
+    }
+
+    // The value with the depth of the real scene, seen by its camera. Everything else is drawn without color, only for its depth.
+    // The whole canvas is used, because the depth is read by the position in the screen, and the middle of it is the image.
+    drawScenePreview(material, shape, side) {
+        const { width, height } = this.canvas;
+        const square = Math.min(width, height);
+        if (square < 16) return null;
+        const is_screen = shape === 'screen';
+        const { background } = this.scene;
+        const changed = [];
+        this.scene.traverse((object) => {
+            if (!object.material || object === this.main || object === this.screen) return;
+            changed.push([object, object.material]);
+            object.material = object.isLine ? this.depth_line_material : this.depth_material;
+        });
+        const mesh = is_screen ? this.screen : this.main;
+        const previous = mesh.material;
+        const { visible } = this.main;
+        mesh.material = material;
+        this.main.visible = visible && !is_screen;
+        this.screen.visible = is_screen;
+        this.scene.background = null;
+        if (is_screen) { // in front of the camera, a bit larger than what it sees
+            const distance = this.camera.near * 2;
+            const size = 2 * distance * Math.tan(this.camera.fov * Math.PI / 360);
+            this.screen.quaternion.copy(this.camera.quaternion);
+            this.screen.position.set(0, 0, -distance).applyQuaternion(this.camera.quaternion).add(this.camera.position);
+            this.screen.scale.set(size * Math.max(1, this.camera.aspect), size * Math.max(1, this.camera.aspect), 1);
+        }
+        try {
+            this.renderer.render(this.scene, this.camera);
+        } finally {
+            this.scene.background = background;
+            this.screen.visible = false;
+            this.main.visible = visible;
+            mesh.material = previous;
+            for (const [object, own] of changed) object.material = own;
+        }
+        return { canvas: this.canvas, x: Math.floor((width - square) / 2), y: Math.floor((height - square) / 2), side: square,
+            size: Math.min(square, Math.round(side * this.renderer.getPixelRatio())) };
     }
 
     setMaterial(shader) {
