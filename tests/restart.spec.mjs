@@ -67,3 +67,14 @@ test('starting again is the same as loading the page', async ({ editor, page, sh
     const difference = started.pixels.reduce((sum, value, i) => sum + Math.abs(value - loaded.pixels[i]), 0) / started.pixels.length;
     expect(difference).toBeLessThan(0.5);
 });
+
+test('the search of nodes does not stay after stopping', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    const { x, y } = await editor.graphPoint([150, 300]);
+    await page.mouse.dblclick(x, y);
+    await expect(page.locator('.litesearchbox')).toBeVisible();
+    await editor.open('empty_graph.json');
+    await expect(page.locator('.litesearchbox')).toHaveCount(0);
+    await page.locator('.search').fill('fresnel');
+    await expect(page.locator('.search')).toHaveValue('fresnel');
+});
