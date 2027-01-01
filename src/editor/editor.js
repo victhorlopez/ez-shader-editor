@@ -1,20 +1,21 @@
-import { EZShaderLib, LGraphCanvas, LGraphCubemap, LGraphMaterial, LGraphTexture, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
-import { getHdr, loadGraph, loadExamples, loadGraphFile, loadList, paths } from './assets.js';
+import { EZShaderLib, LGraphCubemap, LGraphMaterial, LGraphTexture, LiteGraph, ShaderGraph } from './libraries.js';
+import { getHdr, loadGraph, loadGraphFile, loadList, paths } from './assets.js';
 import { Autosave } from './autosave.js';
 import { Copies } from './copies.js';
 import { createExport, describeFormats } from './export/index.js';
 import { FORMAT, readContent, readValues } from './format.js';
+import { GraphView } from './graph-view.js';
 import { History } from './history.js';
+import { Inspector } from './inspector.js';
+import { Materials } from './materials.js';
 import { getModelSize, packModel, readModelFile, unpackModel } from './model.js';
 import { known, readChoice, saveChoice } from './preferences.js';
-import { describeNode } from './properties.js';
 import { createLive, renderers } from './renderers.js';
 import { CopyShaders, createCopy, getKind, hasPostProcess, kinds, readEffects, readSubject } from './postprocess.js';
 import { default_environment_properties, default_flags, default_mesh, default_scene_properties, getEnvironment, model_mesh } from './scene.js';
 import { clearLink, createLink, hasLink, pack, unpack } from './share.js';
 import { Previews } from './previews.js';
 import { Textures } from './textures.js';
-import { Touch } from './touch.js';
 
 const default_environment = 'miramar_large';
 const node_target = EZShaderLib.targets['three-nodes'];
@@ -50,11 +51,6 @@ export class Editor {
     code = null; // the last shader: {label, parts: [{id, title, language, text}]}
     images = { texture: [], cubemap: [] }; // names of the files to choose from
 
-    // The properties that are shown: the ones of a node, and the ones of all the global nodes. They are described once,
-    // and `id` changes when it is done again.
-    details = { id: 0, node: null, rows: [] };
-    globals = [];
-    settings_id = 0;
     postprocess = []; // the ones over the material, see postprocess.js
     subject = null; // the material under the post-process that is open, without it there is a grey one
     has_no_uvs = false; // the mesh that the person just added has no texture coordinates
@@ -85,9 +81,9 @@ export class Editor {
     #background = { show_grid: true, show_skybox: true }; // what the person chose, for the graphs that do not say it
     #model = null; // the mesh of the person, see model.js
     #model_request = 0; // changes when the mesh has to be another one
-    #graph_canvas = null;
-    #touch = null; // the fingers on the graph
-    uses_touch = matchMedia('(pointer: coarse)').matches; // or since the first finger
+    #graph_view; // the canvas of the graph, see graph-view.js
+    #inspector; // the properties that are shown, see inspector.js
+    #materials; // the graphs of the Material nodes, see materials.js
     #preview = null; // the element with the canvas of the renderer
 
     // `kept` is what dispose(true) gives
@@ -96,7 +92,7 @@ export class Editor {
         this.graph = new ShaderGraph();
         this.graph.scene_properties = this.scene_properties;
         this.graph.onUpdateExecutionOrder = () => this.compile(false, true);
-        this.graph.onNodeRemoved = (node) => this.#forget(node);
+        this.graph.onNodeRemoved = (node) => this.#inspector.forget(node);
 
         this.textures = new Textures(() => {
             this.previews.update();
@@ -106,6 +102,31 @@ export class Editor {
         this.previews.enabled = readChoice('previews', { on: 1, off: 1 }) !== 'off';
         this.graph.onPreviewToggled = () => this.previews.update();
         LiteGraph.shader_textures = this.textures;
+
+        this.#graph_view = new GraphView(this.graph, {
+            getPreviewImage: (node) => this.previews.getImage(node),
+            onSelect: (node) => this.select(node),
+            onSelection: (nodes) => {
+                if (!nodes.includes(this.details.node)) this.select(nodes.at(-1));
+                else this.#notify();
+            },
+            onChange: () => this.#notify(),
+            onDropFile: (name, text) => this.#tryOpen(name, () => JSON.parse(text)),
+            signal: this.#end.signal,
+        });
+        this.#inspector = new Inspector(this.graph, {
+            onChange: () => this.#notify(),
+            compile: () => this.compile(false, true),
+            draw: () => this.draw(),
+        });
+        this.#materials = new Materials(this.graph, {
+            onChange: (node) => {
+                this.select(node);
+                this.draw();
+            },
+            onFile: (node) => this.#handlers.file?.({ node }),
+            onError: (message) => this.#handlers.error?.(message),
+        });
 
         const editor = this;
         LiteGraph.extendNodeTypeProperties(LGraphTexture, 'Texture', function () {
@@ -120,7 +141,7 @@ export class Editor {
             update: (node) => this.updateMaterial(node),
             turnIntoNodes: (node) => {
                 this.graph.turnIntoNodes(node);
-                this.#resetProperties(this.graph._nodes);
+                this.#inspector.reset();
                 if (!this.live_update) this.draw();
             },
         });
@@ -167,8 +188,7 @@ export class Editor {
         this.#material_request = null; // nobody wants its errors
         this.previews.setRenderer(null);
         this.textures.renderer = null;
-        this.#graph_canvas?.stopRendering();
-        this.#graph_canvas?.unbindEvents();
+        this.#graph_view.dispose();
         const [id, renderer] = [this.#renderer_id, this.#renderer];
         this.#renderer = null;
         if (!keeps_renderer || !renderer?.reset) {
@@ -181,7 +201,7 @@ export class Editor {
 
     async #start(graph_element, preview_element) {
         const { signal } = this.#end;
-        this.#createGraphCanvas(graph_element);
+        this.#graph_view.start(graph_element, ...getSize(graph_element));
         this.#preview = preview_element;
         this.textures.setEnvironment(default_environment, `${paths.cubemap}${default_environment}.jpg`);
         const lists = Promise.all(['texture', 'cubemap'].map((kind) => loadList(kind).then((names) => {
@@ -202,7 +222,7 @@ export class Editor {
             if (signal.aborted) return;
             requestAnimationFrame(render);
             if (!this.#renderer) return;
-            if (this.previews.draw(this.#graph_canvas)) this.#graph_canvas.setDirty(true);
+            if (this.previews.draw(this.#graph_view.canvas)) this.#graph_view.canvas.setDirty(true);
             this.#renderer.render(this.view);
         };
         render();
@@ -218,104 +238,32 @@ export class Editor {
         window.addEventListener('hashchange', () => { if (hasLink()) this.openLink(location.hash); }, { signal });
     }
 
-    #createGraphCanvas(element) {
-        const canvas = document.createElement('canvas');
-        canvas.id = 'graph';
-        canvas.className = 'graph';
-        element.append(canvas);
-        const graph_canvas = this.#graph_canvas = new ShaderGraphCanvas(canvas, this.graph);
-        graph_canvas.background_image = 'img/grid.png';
-        graph_canvas.getPreviewImage = (node) => this.previews.getImage(node);
-        this.resizeGraph(...getSize(element));
+    // ---- The canvas of the graph, see graph-view.js
 
-        // double click on the background to search a node, without the ones that are not in the palette
-        graph_canvas.onSearchBox = (helper, text) => Object.keys(LiteGraph.registered_node_types).filter((type) =>
-            !LiteGraph.registered_node_types[type].skip_list && ShaderGraph.acceptsNode(this.kind, type) && type.toLowerCase().includes(text.toLowerCase()));
+    get uses_touch() { return this.#graph_view.uses_touch; }
+    get is_selecting() { return this.#graph_view.is_selecting; }
+    get selected_count() { return this.#graph_view.selected_count; }
+    setSelecting(is_selecting) { this.#graph_view.setSelecting(is_selecting); }
+    copySelected() { this.#graph_view.copySelected(); }
+    paste() { this.#graph_view.paste(); }
+    cloneSelected() { this.#graph_view.cloneSelected(); }
+    deleteSelected() { this.#graph_view.deleteSelected(); }
+    addNode(type) { this.#graph_view.addNode(type); }
+    zoomToFit() { this.#graph_view.zoomToFit(); }
+    findNodes(text) { return this.#graph_view.findNodes(text); }
+    readPreview(x, y) { return this.#graph_view.readPreview(x, y); }
+    resizeGraph(width, height) { this.#graph_view.resize(width, height); }
+    draw() { this.#graph_view.draw(); }
 
-        graph_canvas.onNodeSelected = (node) => this.select(node);
-        // also without a click on a node: with a rectangle, or when nothing is selected any more
-        graph_canvas.onSelectionChange = (selected) => {
-            const nodes = Object.values(selected);
-            if (!nodes.includes(this.details.node)) this.select(nodes.at(-1));
-            else this.#notify();
-        };
-
-        graph_canvas.onDropFile = (data, filename) => {
-            if (LGraphCanvas.getFileExtension(filename) !== 'json') return;
-            this.#tryOpen(filename, () => JSON.parse(data));
-        };
-
-        this.#touch = new Touch(graph_canvas, {
-            signal: this.#end.signal,
-            onUse: () => {
-                if (this.uses_touch) return;
-                this.uses_touch = true;
-                this.#notify();
-            },
-        });
+    showNode(node) {
+        this.#graph_view.showNode(node);
+        this.select(node);
     }
 
-    // ---- What the keyboard and the mouse do in the graph, for the buttons
-
-    get is_selecting() {
-        return !!this.#touch?.is_selecting;
-    }
-
-    // Fingers select several nodes instead of moving them
-    setSelecting(is_selecting) {
-        this.#touch.is_selecting = is_selecting;
-        this.#notify();
-    }
-
-    get selected_count() {
-        return Object.keys(this.#graph_canvas?.selected_nodes || {}).length;
-    }
-
-    copySelected() {
-        this.#graph_canvas.copyToClipboard();
-    }
-
-    // In the middle of what is seen
-    paste() {
-        this.#graph_canvas.graph_mouse = this.#getCenter();
-        this.#graph_canvas.pasteFromClipboard();
-        this.#notify();
-    }
-
-    cloneSelected() {
-        const [node] = Object.values(this.#graph_canvas.selected_nodes);
-        if (!node) return;
-        LGraphCanvas.active_canvas = this.#graph_canvas;
-        ShaderGraphCanvas.onMenuNodeClone(null, null, null, null, node);
-        this.#notify();
-    }
-
-    deleteSelected() {
-        this.#graph_canvas.deleteSelectedNodes();
-        this.#notify();
-    }
-
-    // Like dragging it from the palette to the middle of what is seen
-    addNode(type) {
-        const node = LiteGraph.createNode(type);
-        const [x, y] = this.#getCenter();
-        node.pos = [Math.round(x - node.size[0] / 2), Math.round(y - node.size[1] / 2)];
-        while (this.graph._nodes.some(({ pos }) => pos[0] === node.pos[0] && pos[1] === node.pos[1])) {
-            node.pos = [node.pos[0] + 20, node.pos[1] + 20];
-        }
-        this.graph.add(node);
-        this.#graph_canvas.processNodeSelected(node);
-        this.#notify();
-    }
-
-    #getCenter() {
-        const { ds, canvas } = this.#graph_canvas;
-        return [canvas.clientWidth / 2 / ds.scale - ds.offset[0], canvas.clientHeight / 2 / ds.scale - ds.offset[1]];
-    }
-
-    // All the nodes, or the ones that are selected
-    zoomToFit() {
-        this.#graph_canvas.zoomToFit();
+    // Places all the nodes again
+    arrange() {
+        this.#graph_view.arrange();
+        this.history.look();
     }
 
     /**
@@ -338,52 +286,6 @@ export class Editor {
             this.compile(true, true);
         }
         this.history.finish();
-    }
-
-    // The color of the preview of a node, as it is seen, in a place of the page. null if there is none there
-    readPreview(x, y) {
-        const canvas = this.#graph_canvas;
-        if (!canvas) return null;
-        const { left, top } = canvas.canvas.getBoundingClientRect();
-        const point = canvas.ds.convertCanvasToOffset([x - left, y - top]);
-        const node = this.graph.getNodeOnPos(...point, canvas.visible_nodes);
-        const image = node && node.preview_height && !node.flags.collapsed && this.previews.getImage(node);
-        if (!image) return null;
-        const [area_x, area_y, side] = node.getPreviewArea();
-        const [column, row] = [point[0] - node.pos[0] - area_x, point[1] - node.pos[1] - area_y].map((value) => Math.floor(value / side * image.width));
-        if (!(column >= 0 && row >= 0 && column < image.width && row < image.height)) return null;
-        return [...image.getContext('2d').getImageData(column, row, 1, 1).data].slice(0, 3);
-    }
-
-    // Places all the nodes again
-    arrange() {
-        this.#arrange();
-        this.history.look();
-    }
-
-    #arrange() {
-        this.graph.arrange();
-        this.#graph_canvas.showArea(this.graph.getArea());
-        this.draw();
-    }
-
-    // The nodes with a text in their title, their type or their global name, from left to right
-    findNodes(text) {
-        text = text.trim().toLowerCase();
-        if (!text) return [];
-        return this.graph._nodes.filter(({ title, type, properties }) =>
-            [title, type, properties.is_global && properties.global_name].some((value) => value && String(value).toLowerCase().includes(text)))
-            .sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]);
-    }
-
-    showNode(node) {
-        this.#graph_canvas.selectNodes([node]);
-        this.#graph_canvas.centerOnNode(node);
-        this.select(node);
-    }
-
-    resizeGraph(width, height) {
-        if (width > 0 && height > 0) this.#graph_canvas?.resize(width, height);
     }
 
     resizePreview(width, height) {
@@ -542,10 +444,6 @@ export class Editor {
         return this.postprocess.filter(({ is_on }) => is_on).map((effect) => this.#getCopyShader(effect, errors)).filter(Boolean);
     }
 
-    draw() {
-        this.#graph_canvas?.draw(true, true);
-    }
-
     #addSceneGlobals(shader) {
         const value = this.scene_properties;
         shader.globals.light_dir = { name: 'u_light_dir', value, getValue() { return [this.value.light_dir_x, this.value.light_dir_y, this.value.light_dir_z]; } };
@@ -698,7 +596,7 @@ export class Editor {
             throw error;
         }
         if (!this.live_update) this.compile(true, true); // a graph just opened is always shown
-        if (!keeps_places) this.#arrange(); // before the history, so it is part of opening it and not another step
+        if (!keeps_places) this.#graph_view.arrange(); // before the history, so it is part of opening it and not another step
         this.history.open();
     }
 
@@ -719,11 +617,12 @@ export class Editor {
         if (content.node_flags) this.view.flags = readValues(this.view.flags, content.node_flags);
         this.scene_properties = this.graph.scene_properties = content.scene_properties
             ? readValues({ ...this.default_scene_properties, ...default_environment_properties }, content.scene_properties) : this.default_scene_properties;
-        this.#touch?.forgetLink();
+        this.#graph_view.forgetLink();
         this.graph.configure({ ...content, scene_properties: this.scene_properties });
         this.#updateEnvironment();
         this.#updateMaterial();
-        this.#resetProperties(this.graph._nodes);
+        this.scene_properties.environment_name ??= 'default';
+        this.#inspector.reset();
     }
 
     // The ones that did not change are the same objects, so their shaders are not written again
@@ -733,20 +632,12 @@ export class Editor {
 
     // A step of the history. In the same graph, the person keeps looking at the same place
     #restore(content, is_same) {
-        const canvas = this.#graph_canvas;
-        const { scale, offset: [x, y] } = canvas.ds;
-        const selected = Object.keys(canvas.selected_nodes);
-        if (!is_same) this.#setView(content);
-        this.#setGraph(content);
         if (is_same) {
-            canvas.ds.scale = scale;
-            canvas.ds.offset[0] = x;
-            canvas.ds.offset[1] = y;
-            const nodes = selected.map((id) => this.graph.getNodeById(id)).filter(Boolean);
-            if (nodes.length) {
-                canvas.selectNodes(nodes);
-                this.select(nodes.at(-1));
-            }
+            const node = this.#graph_view.keepPlace(() => this.#setGraph(content));
+            if (node) this.select(node);
+        } else {
+            this.#setView(content);
+            this.#setGraph(content);
         }
         this.draw();
     }
@@ -757,53 +648,10 @@ export class Editor {
         this.#handlers.graph?.({ node });
     }
 
-    // The graph of a node is one of the examples
-    async setMaterial(node, name) {
-        await this.#tryMaterial(name, async () => this.#setMaterialGraph(node, name.replace(/_/g, ' '), readContent(await loadGraph(name)), name));
-    }
-
-    async setMaterialFromFile(node, file) {
-        await this.#tryMaterial(file.name, async () => this.#setMaterialGraph(node, LiteGraph.removeExtension(file.name), readContent(JSON.parse(await file.text())), ''));
-    }
-
-    #setMaterialGraph(node, name, data, source) {
-        if (node.graph !== this.graph) return; // it was removed while loading
-        node.setMaterial(this.graph.addMaterial(name, data, source));
-        this.graph.updateExecutionOrder();
-        this.select(node);
-        this.draw();
-    }
-
-    // Reads the original again, for all the nodes that use it
-    async updateMaterial(node) {
-        const name = node.properties.material;
-        const source = this.graph.getMaterial(name)?.source || (await loadExamples()).find((example) => example.replace(/_/g, ' ') === name);
-        if (!source) {
-            this.#handlers.file?.({ node });
-            return;
-        }
-        await this.#tryMaterial(name, async () => this.#replaceMaterial(node, readContent(await loadGraph(source))));
-    }
-
-    async updateMaterialFromFile(node, file) {
-        await this.#tryMaterial(file.name, async () => this.#replaceMaterial(node, readContent(JSON.parse(await file.text()))));
-    }
-
-    #replaceMaterial(node, data) {
-        if (node.graph !== this.graph) return; // it was removed while loading
-        this.graph.updateMaterial(node.properties.material, data);
-        this.select(node);
-        this.draw();
-    }
-
-    async #tryMaterial(name, callback) {
-        try {
-            await callback();
-        } catch (error) {
-            console.warn(error);
-            this.#handlers.error?.(`${name} could not be used as a material: ${error.message || error}`);
-        }
-    }
+    setMaterial(node, name) { return this.#materials.set(node, name); }
+    setMaterialFromFile(node, file) { return this.#materials.setFromFile(node, file); }
+    updateMaterial(node) { return this.#materials.update(node); }
+    updateMaterialFromFile(node, file) { return this.#materials.updateFromFile(node, file); }
 
     // A new graph, one of `kinds`
     clear(kind = 'material') {
@@ -878,7 +726,7 @@ export class Editor {
         if (content.node_flags) this.view.flags = readValues(this.view.flags, content.node_flags);
         this.scene_properties = this.graph.scene_properties = readValues({ ...this.default_scene_properties, ...default_environment_properties }, content.scene_properties);
         this.#updateEnvironment();
-        ++this.settings_id;
+        this.#inspector.reloadSettings();
     }
 
     async #createCopy(name) {
@@ -1095,77 +943,22 @@ export class Editor {
         return this.previews.capture(requests, () => this.#renderer.render(this.view));
     }
 
-    // ---- Properties
+    // ---- Properties, see inspector.js
 
-    get output() {
-        return this.graph.getOutputNode();
-    }
-
-    // Shows the properties of a node. Without it, the ones of Output: they are the ones of the whole material
-    select(node) {
-        node ||= this.output;
-        this.details = { id: this.details.id + 1, node, rows: node ? describeNode(node) : [] };
-        this.#notify();
-    }
-
-    setNodeProperty(node, row, value) {
-        node.properties[row.name] = value;
-        if (row.callback) node[row.callback]();
-        if (row.name === 'is_global') {
-            if (value) this.#addGlobal(node);
-            else this.#removeGlobal(node);
-            this.compile(false, true);
-        } else if (node.properties.is_global !== true && !node.isLiveProperty?.(row.name)) {
-            this.compile(false, true);
-        } else {
-            this.draw(); // the shader reads it, it is not in its code
-        }
-        this.#notify();
-    }
-
-    // For the light and the flags of the material, that are read on each frame
-    setSetting(object, name, value) {
-        object[name] = value;
-        this.#notify();
-    }
-
-    // To describe the settings again
-    reloadSettings() {
-        ++this.settings_id;
-        this.#notify();
-    }
+    get details() { return this.#inspector.details; }
+    get globals() { return this.#inspector.globals; }
+    get settings_id() { return this.#inspector.settings_id; }
+    get output() { return this.graph.getOutputNode(); }
+    select(node) { this.#inspector.select(node); }
+    setNodeProperty(node, row, value) { this.#inspector.setNodeProperty(node, row, value); }
+    setSetting(object, name, value) { this.#inspector.setSetting(object, name, value); }
+    reloadSettings() { this.#inspector.reloadSettings(); }
 
     // The answer to `pick`
     setTexture({ kind, properties }, file) {
         properties.name = LiteGraph.removeExtension(file);
         properties.texture_url = paths[kind] + file;
         this.compile(false, true);
-    }
-
-    #addGlobal(node) {
-        this.globals = [...this.globals, { node, title: node.properties.global_name || node.title + node.id, rows: describeNode(node) }];
-    }
-
-    #removeGlobal(node) {
-        this.globals = this.globals.filter((global) => global.node !== node);
-    }
-
-    #forget(node) {
-        this.#removeGlobal(node);
-        this.select(null);
-    }
-
-    #resetProperties(nodes) {
-        this.scene_properties.environment_name ??= 'default';
-        this.globals = [];
-        for (const node of nodes) {
-            if (!node.properties.is_global) continue;
-            this.#addGlobal(node);
-            const callback = node.options?.is_global?.callback;
-            if (callback) node[callback]();
-        }
-        ++this.settings_id;
-        this.select(null);
     }
 }
 

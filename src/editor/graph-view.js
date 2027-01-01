@@ -1,0 +1,192 @@
+// The canvas of the graph: what is seen of it, what is selected, and what the keyboard, the mouse and the fingers do there.
+import { LGraphCanvas, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
+import { getKind } from './postprocess.js';
+import { Touch } from './touch.js';
+
+export class GraphView {
+    uses_touch = matchMedia('(pointer: coarse)').matches; // or since the first finger
+    canvas = null; // the one of litegraph, after start
+    #graph;
+    #options;
+    #touch = null; // the fingers
+
+    /**
+     *   getPreviewImage(node)   the image inside of a node, or null
+     *   onSelect(node)          a node was selected by itself
+     *   onSelection(nodes)      the ones that are selected now, also without a click on a node
+     *   onChange()              there is something new to show
+     *   onDropFile(name, text)  a .json was dropped
+     *   signal                  says when to stop
+     */
+    constructor(graph, options) {
+        this.#graph = graph;
+        this.#options = options;
+    }
+
+    // The element is where the canvas goes
+    start(element, width, height) {
+        const { getPreviewImage, onSelect, onSelection, onChange, onDropFile, signal } = this.#options;
+        const html_canvas = document.createElement('canvas');
+        html_canvas.id = 'graph';
+        html_canvas.className = 'graph';
+        element.append(html_canvas);
+        const canvas = this.canvas = new ShaderGraphCanvas(html_canvas, this.#graph);
+        canvas.background_image = 'img/grid.png';
+        canvas.getPreviewImage = getPreviewImage;
+        this.resize(width, height);
+
+        // double click on the background to search a node, without the ones that are not in the palette
+        canvas.onSearchBox = (helper, text) => Object.keys(LiteGraph.registered_node_types).filter((type) =>
+            !LiteGraph.registered_node_types[type].skip_list && ShaderGraph.acceptsNode(getKind(this.#graph), type) && type.toLowerCase().includes(text.toLowerCase()));
+
+        canvas.onNodeSelected = (node) => onSelect(node);
+        // also without a click on a node: with a rectangle, or when nothing is selected any more
+        canvas.onSelectionChange = (selected) => onSelection(Object.values(selected));
+
+        canvas.onDropFile = (data, filename) => {
+            if (LGraphCanvas.getFileExtension(filename) === 'json') onDropFile(filename, data);
+        };
+
+        this.#touch = new Touch(canvas, {
+            signal,
+            onUse: () => {
+                if (this.uses_touch) return;
+                this.uses_touch = true;
+                onChange();
+            },
+        });
+    }
+
+    dispose() {
+        this.canvas?.stopRendering();
+        this.canvas?.unbindEvents();
+    }
+
+    draw() {
+        this.canvas?.draw(true, true);
+    }
+
+    resize(width, height) {
+        if (width > 0 && height > 0) this.canvas?.resize(width, height);
+    }
+
+    // ---- What the keyboard and the mouse do, for the buttons
+
+    get is_selecting() {
+        return !!this.#touch?.is_selecting;
+    }
+
+    // Fingers select several nodes instead of moving them
+    setSelecting(is_selecting) {
+        this.#touch.is_selecting = is_selecting;
+        this.#options.onChange();
+    }
+
+    // The link that a finger is making is of a graph that is not there any more
+    forgetLink() {
+        this.#touch?.forgetLink();
+    }
+
+    get selected_count() {
+        return Object.keys(this.canvas?.selected_nodes || {}).length;
+    }
+
+    copySelected() {
+        this.canvas.copyToClipboard();
+    }
+
+    // In the middle of what is seen
+    paste() {
+        this.canvas.graph_mouse = this.#getCenter();
+        this.canvas.pasteFromClipboard();
+        this.#options.onChange();
+    }
+
+    cloneSelected() {
+        const [node] = Object.values(this.canvas.selected_nodes);
+        if (!node) return;
+        LGraphCanvas.active_canvas = this.canvas;
+        ShaderGraphCanvas.onMenuNodeClone(null, null, null, null, node);
+        this.#options.onChange();
+    }
+
+    deleteSelected() {
+        this.canvas.deleteSelectedNodes();
+        this.#options.onChange();
+    }
+
+    // Like dragging it from the palette to the middle of what is seen
+    addNode(type) {
+        const node = LiteGraph.createNode(type);
+        const [x, y] = this.#getCenter();
+        node.pos = [Math.round(x - node.size[0] / 2), Math.round(y - node.size[1] / 2)];
+        while (this.#graph._nodes.some(({ pos }) => pos[0] === node.pos[0] && pos[1] === node.pos[1])) {
+            node.pos = [node.pos[0] + 20, node.pos[1] + 20];
+        }
+        this.#graph.add(node);
+        this.canvas.processNodeSelected(node);
+        this.#options.onChange();
+    }
+
+    #getCenter() {
+        const { ds, canvas } = this.canvas;
+        return [canvas.clientWidth / 2 / ds.scale - ds.offset[0], canvas.clientHeight / 2 / ds.scale - ds.offset[1]];
+    }
+
+    // ---- What is seen
+
+    // All the nodes, or the ones that are selected
+    zoomToFit() {
+        this.canvas.zoomToFit();
+    }
+
+    // Places all the nodes again
+    arrange() {
+        this.#graph.arrange();
+        this.canvas.showArea(this.#graph.getArea());
+        this.draw();
+    }
+
+    // The nodes with a text in their title, their type or their global name, from left to right
+    findNodes(text) {
+        text = text.trim().toLowerCase();
+        if (!text) return [];
+        return this.#graph._nodes.filter(({ title, type, properties }) =>
+            [title, type, properties.is_global && properties.global_name].some((value) => value && String(value).toLowerCase().includes(text)))
+            .sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]);
+    }
+
+    showNode(node) {
+        this.canvas.selectNodes([node]);
+        this.canvas.centerOnNode(node);
+    }
+
+    // Changes the nodes with a function, and then the same place is seen and the same nodes are selected. Returns the last of them
+    keepPlace(change) {
+        const { scale, offset: [x, y] } = this.canvas.ds;
+        const selected = Object.keys(this.canvas.selected_nodes);
+        change();
+        const { ds } = this.canvas; // it can be another one
+        ds.scale = scale;
+        ds.offset[0] = x;
+        ds.offset[1] = y;
+        const nodes = selected.map((id) => this.#graph.getNodeById(id)).filter(Boolean);
+        if (nodes.length) this.canvas.selectNodes(nodes);
+        return nodes.at(-1) || null;
+    }
+
+    // The color of the preview of a node, as it is seen, in a place of the page. null if there is none there
+    readPreview(x, y) {
+        const { canvas } = this;
+        if (!canvas) return null;
+        const { left, top } = canvas.canvas.getBoundingClientRect();
+        const point = canvas.ds.convertCanvasToOffset([x - left, y - top]);
+        const node = this.#graph.getNodeOnPos(...point, canvas.visible_nodes);
+        const image = node && node.preview_height && !node.flags.collapsed && this.#options.getPreviewImage(node);
+        if (!image) return null;
+        const [area_x, area_y, side] = node.getPreviewArea();
+        const [column, row] = [point[0] - node.pos[0] - area_x, point[1] - node.pos[1] - area_y].map((value) => Math.floor(value / side * image.width));
+        if (!(column >= 0 && row >= 0 && column < image.width && row < image.height)) return null;
+        return [...image.getContext('2d').getImageData(column, row, 1, 1).data].slice(0, 3);
+    }
+}
