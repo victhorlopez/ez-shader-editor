@@ -5,6 +5,7 @@ import { Copies } from './copies.js';
 import { createExport, describeFormats } from './export/index.js';
 import { FORMAT, readContent, readValues } from './format.js';
 import { History } from './history.js';
+import { getModelSize, packModel, readModelFile, unpackModel } from './model.js';
 import { known, readChoice, saveChoice } from './preferences.js';
 import { describeNode } from './properties.js';
 import { createLive, renderers } from './renderers.js';
@@ -57,6 +58,7 @@ export class Editor {
     details = { id: 0, node: null, rows: [] };
     globals = [];
     settings_id = 0;
+    has_no_uvs = false; // the mesh that the person just added has no texture coordinates
     missing_images = []; // names of the ones that were not in the link of the graph
     saved_content = null; // the graph of the last visit, until the person says what to do with it
 
@@ -79,7 +81,8 @@ export class Editor {
     #renderer_request = 0;
     #pixel_ratio = window.devicePixelRatio;
     #background = { show_grid: true, show_skybox: true }; // what the person chose, for the graphs that do not say it
-    #dropped_mesh = null; // content of the .obj dropped on the preview
+    #model = null; // the mesh of the person, see model.js
+    #model_request = 0; // changes when the mesh has to be another one
     #graph_canvas = null;
     #preview = null; // the element with the canvas of the renderer
 
@@ -314,7 +317,8 @@ export class Editor {
             this.#renderer_id = id;
             this.#preview.append(renderer.canvas);
             this.resizePreview(...getSize(this.#preview)); // it can be another one since it was asked
-            if (this.#dropped_mesh) renderer.addMesh('drop_mesh', this.#dropped_mesh);
+            if (this.#model) renderer.addMesh('drop_mesh', this.#model)
+                .catch((error) => this.#handlers.error?.(`${renderers[id].label} can not show your model: ${error.message || error}`));
             this.textures.setRenderer(renderer);
             this.previews.setRenderer(renderer);
             this.graph.shader_target = EZShaderLib.targets[renderers[id].target];
@@ -511,6 +515,7 @@ export class Editor {
             this.missing_images = [];
             if (!keeps_address) clearLink();
             this.#notify();
+            if (data.model) await this.#addModel('The model of the graph', () => unpackModel(data.model));
             return true;
         } catch (error) {
             console.warn(error);
@@ -554,7 +559,9 @@ export class Editor {
 
     // What is only of the preview
     #setView(content) {
+        ++this.#model_request;
         this.view.mesh = typeof content.mesh === 'string' ? content.mesh : this.view.mesh;
+        if (this.view.mesh === 'drop_mesh' && !this.#model) this.view.mesh = 'lee'; // it was of another visit
         this.view.camera = readCamera(content);
         this.#readBackground(content);
     }
@@ -663,6 +670,14 @@ export class Editor {
         return { name: 'graph.json', url: `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(this.getContent()))}` };
     }
 
+    // The same with the mesh of the person inside, if has_model. It is not in getContent, because it would also be in each step of
+    // Undo, in the links and in what is kept in the browser
+    async saveGraphFile(has_model) {
+        const content = this.getContent();
+        if (has_model && this.shows_model) content.model = await packModel(this.#model);
+        return { name: 'graph.json', url: URL.createObjectURL(new Blob([JSON.stringify(content)], { type: 'application/json' })) };
+    }
+
     // null if there is no shader
     exportShader() {
         const result = this.#writeShader();
@@ -695,6 +710,7 @@ export class Editor {
     // ---- Preview
 
     setMesh(name) {
+        ++this.#model_request;
         this.view.mesh = name;
     }
 
@@ -721,12 +737,51 @@ export class Editor {
         this.#notify();
     }
 
-    async dropMesh(file) {
-        if (!file || !this.#renderer || !/\.obj$/i.test(file.name)) return;
-        const content = await file.text();
-        this.#renderer.addMesh('drop_mesh', content);
-        this.#dropped_mesh = content;
-        this.view.mesh = 'drop_mesh';
+    // A .glb or an .obj of the person
+    async addModel(file) {
+        if (file && this.#renderer) await this.#addModel(file.name, () => readModelFile(file));
+    }
+
+    // If it can't be used the previous one stays
+    async #addModel(name, read) {
+        const request = ++this.#model_request;
+        try {
+            const model = await read();
+            let renderer, result;
+            do {
+                renderer = this.#renderer;
+                result = await renderer.addMesh('drop_mesh', model);
+            } while (renderer !== this.#renderer); // another one was chosen in the meantime
+            if (request !== this.#model_request) { // and another graph or mesh
+                if (this.#model) await renderer.addMesh('drop_mesh', this.#model);
+                return;
+            }
+            this.#model = model;
+            this.view.mesh = 'drop_mesh';
+            this.has_no_uvs = result?.has_uvs === false;
+            this.#notify();
+        } catch (error) {
+            console.warn(error);
+            if (request === this.#model_request) this.#handlers.error?.(`${name} could not be used: ${error.message || error}`);
+        }
+    }
+
+    // If there is a mesh of the person, and if it is the one that is seen
+    get has_model() {
+        return !!this.#model;
+    }
+
+    get shows_model() {
+        return this.has_model && this.view.mesh === 'drop_mesh';
+    }
+
+    get model_size() {
+        return this.#model ? getModelSize(this.#model) : 0;
+    }
+
+    forgetUvs() {
+        this.has_no_uvs = false;
+        this.#notify();
     }
 
     // The one that the graph says, if it is one of the editor

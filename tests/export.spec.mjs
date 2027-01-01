@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import { test, expect, exportFile } from './editor.mjs';
+import { addModel, createGlb, square } from './glb.mjs';
 
 test.beforeEach(({ renderer }) => test.skip(renderer === 'ez'));
 
@@ -24,7 +25,7 @@ function unzip(data) {
     return files;
 }
 
-const types = { html: 'text/html', js: 'text/javascript', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', obj: 'text/plain' };
+const types = { html: 'text/html', js: 'text/javascript', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', obj: 'text/plain', glb: 'model/gltf-binary' };
 const cdn = /^https:\/\/cdn\.jsdelivr\.net\/npm\/three@0\.\d+\.0\//;
 
 // Opens the files as a page of their own, with three.js from node_modules. Returns a picture of it
@@ -202,6 +203,24 @@ async function buildProject(files, name) {
     const dist = path.join(root, 'dist');
     return Object.fromEntries(fs.readdirSync(dist, { recursive: true }).filter((file) => fs.statSync(path.join(dist, file)).isFile())
         .map((file) => [file.replace(/\\/g, '/'), fs.readFileSync(path.join(dist, file))]));
+}
+
+for (const single of [false, true]) {
+    test(`the scene of a .glb looks like the preview${single ? ', in one file' : ''}`, async ({ editor, page, context }) => {
+        await editor.open('checkers.json');
+        await stopTime(page);
+        // it is not symmetric, so it would be seen if it is turned around
+        await addModel(page, createGlb({ nodes: [{ mesh: 0 }, { mesh: 0, translation: [3, 1, 0], scale: [0.5, 2, 1] }], meshes: [square] }));
+        await editor.expectCompiled();
+        const preview = await takePreview(page);
+        const { data } = await exportFile(page, { ...all, single });
+        const files = single ? { 'index.html': data } : unzip(data);
+        if (!single) expect(Object.keys(files)).toEqual(expect.arrayContaining(['mesh.glb', 'geometry.js']));
+        const scene = await run(context, files, preview.size);
+        fs.writeFileSync(test.info().outputPath('preview.png'), preview.image);
+        fs.writeFileSync(test.info().outputPath('scene.png'), scene);
+        expect(await compare(page, [preview.image, scene])).toBeLessThan(2);
+    });
 }
 
 for (const graph of ['lee.json', 'instancing_grid.json', 'stylized_water.json']) {

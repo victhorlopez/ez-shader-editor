@@ -17,6 +17,7 @@ import { Properties } from './panels/Properties.jsx';
 import { TopBar } from './panels/TopBar.jsx';
 import { About } from './popups/About.jsx';
 import { Alert, Confirm } from './popups/dialogs.jsx';
+import { Download } from './popups/Download.jsx';
 import { Export } from './popups/Export.jsx';
 import { GraphPicker, ImagePicker } from './popups/pickers.jsx';
 import { Share } from './popups/Share.jsx';
@@ -132,6 +133,7 @@ export function App({ editor, agent }) {
             onFile={() => pickFile((file) => editor.setMaterialFromFile(node, file))} onClosed={closePopup} />,
         image: ({ kind, onPick }) => <ImagePicker kind={kind} onPick={onPick} onClosed={closePopup} />,
         clear: () => <Confirm message="Are you sure you want to delete the graph?" onYes={() => editor.clear()} onClosed={closePopup} />,
+        download: () => <Download onClosed={closePopup} />,
         export: () => <Export onClosed={closePopup} />,
         about: () => <About onClosed={closePopup} />,
         share: ({ link, is_left }) => <Share key={String(!!is_left)} link={link} is_left={is_left} onCopy={copyLink} onClosed={closePopup} />,
@@ -140,9 +142,9 @@ export function App({ editor, agent }) {
 
     return <EditorContext value={editor}>
         <TopBar is_full_screen={!!layout.full_screen} onFullScreen={() => setLayout(layouts.toggleFullScreen(layout))}
-            onLoad={() => setPopup({ type: 'graph' })} onExport={() => setPopup({ type: 'export' })} onShare={share} onClear={() => setPopup({ type: 'clear' })} onAbout={() => setPopup({ type: 'about' })} />
+            onLoad={() => setPopup({ type: 'graph' })} onDownload={() => setPopup({ type: 'download' })} onExport={() => setPopup({ type: 'export' })} onShare={share} onClear={() => setPopup({ type: 'clear' })} onAbout={() => setPopup({ type: 'about' })} />
 
-        <Panel {...getPanel('preview')} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.dropMesh(event.dataTransfer.files[0]); }}>
+        <Panel {...getPanel('preview')} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.addModel(event.dataTransfer.files[0]); }}>
             <PreviewButtons />
             <Credits />
             <MaterialError />
@@ -159,6 +161,8 @@ export function App({ editor, agent }) {
                     The graph of your last visit is saved</Notice>}
                 {editor.missing_images.length > 0 && <Notice id="missing_images" onClose={() => editor.forgetMissing()}>
                     The link does not have some images: {editor.missing_images.join(', ')}</Notice>}
+                {editor.has_no_uvs && <Notice id="no_uvs" onClose={() => editor.forgetUvs()}>
+                    Your model has no texture coordinates: use Triplanar for the images</Notice>}
                 {is_copied && <Notice id="link_copied" onClose={() => setCopied(false)}>The link of the graph is copied</Notice>}
             </div>
         </Panel>
