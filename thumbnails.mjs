@@ -51,6 +51,7 @@ async function capture(browser, name) {
         // WebGL, so the images do not depend on the browser having WebGPU
         await page.goto(`${origin}/?renderer=three-nodes&backend=webgl&graph=${name}.json`);
         await page.waitForFunction(() => document.querySelector('#material_code'));
+        await page.evaluate(() => vik.app.settle()); // the big graphs need more time to compile
         await page.evaluate(() => { vik.app.preview.view.show_grid = vik.app.preview.view.show_skybox = false; });
         await page.waitForLoadState('networkidle');
         await page.waitForTimeout(1000); // the textures are given to the material, and the animated ones start to move
