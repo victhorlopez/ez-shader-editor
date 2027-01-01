@@ -124,13 +124,16 @@ test('the patterns are the same in every target', async ({ editor, page, rendere
     await editor.open('empty_graph.json');
     const linear = (value) => (value /= 255) <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
     const cases = [];
-    for (const scale of [1.3, 2.9, 4.4]) for (const [type, slot] of [['Noise', 0], ['Voronoi', 0], ['Voronoi', 1], ['Voronoi', 2]]) cases.push({ type, slot, scale });
+    for (const scale of [1.3, 2.9, 4.4]) for (const [type, slot, properties] of [['Noise', 0], ['Voronoi', 0], ['Voronoi', 1], ['Voronoi', 2],
+        ['Noise', 0, { Type: 'Ridged' }], ['Noise', 0, { Type: 'Turbulence' }], ['Bricks', 1, { Columns: scale * 2, Rows: scale * 3 }], ['Hexagons', 1], ['Hexagons', 2]]) {
+        cases.push({ type, slot, scale, properties });
+    }
     const measure = async (id) => {
         await page.locator('#renderer_select').selectOption(id);
         await expect.poll(() => page.evaluate(() => testGraph.shader_target.label && !!testGraph.shader_target.materials)).toBe(id === 'three-nodes');
         const values = [];
         for (const item of cases) {
-            await page.evaluate(({ type, slot, scale }) => {
+            await page.evaluate(({ type, slot, scale, properties }) => {
                 testGraph.clear();
                 testGraph.material = 'basic';
                 vik.app.view.mesh = 'plane';
@@ -141,8 +144,8 @@ test('the patterns are the same in every target', async ({ editor, page, rendere
                     return node;
                 };
                 const output = add('core/Output');
-                const node = add(`procedural/${type}`, { Scale: scale });
-                add('constants/Number', { value: 0.7 }).connect(0, node, 1);
+                const node = add(`procedural/${type}`, { Scale: scale, ...properties });
+                if (node.inputs[1]) add('constants/Number', { value: 0.7 }).connect(0, node, 1);
                 // in the raw shader the emission is the only one without light, and in Basic it is the color
                 const is_raw = !testGraph.shader_target.materials;
                 const grey = add('coordinates/CompsToVec');

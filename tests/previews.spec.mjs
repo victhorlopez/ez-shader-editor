@@ -159,7 +159,7 @@ test('the depth is seen in a graph that was just opened', async ({ editor, page,
         const { data } = image.getContext('2d').getImageData(0, 0, image.width, image.height);
         return new Set(data.filter((value, i) => i % 4 === 0)).size;
     });
-    await expect.poll(count).toBeGreaterThan(20);
+    await expect.poll(count, { timeout: 20000 }).toBeGreaterThan(20); // the water takes several seconds to compile
 });
 
 test('SceneDepth is only far in the raw shader, and has no image', async ({ editor, page, renderer }) => {
