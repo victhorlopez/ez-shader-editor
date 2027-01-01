@@ -33,7 +33,7 @@ export class Touch {
     #timer = null;
     #is_linking = false; // a tap started a link
 
-    constructor(graph_canvas, { onUse }) {
+    constructor(graph_canvas, { onUse, signal }) {
         this.#graph_canvas = graph_canvas;
         this.#element = graph_canvas.canvas;
         this.#onUse = onUse;
@@ -53,7 +53,8 @@ export class Touch {
         const before = closing.map((name) => LiteGraph[name]);
         window.addEventListener('pointerdown', ({ pointerType }) => closing.forEach((name, i) => {
             LiteGraph[name] = pointerType === 'mouse' ? before[i] : false;
-        }), true);
+        }), { capture: true, signal });
+        signal.addEventListener('abort', () => closing.forEach((name, i) => { LiteGraph[name] = before[i]; }));
     }
 
     // ---- Fingers

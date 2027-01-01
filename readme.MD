@@ -250,6 +250,8 @@ The tests drive the real editor in Chrome, which must be installed:
     npm test
 
 Everything is tested with each renderer, and the node materials with and without WebGPU. To use only one: `npx playwright test --project=nodes`.
+
+Each worker has only one page, where the editor starts again for each test, because loading it is most of the time. If a test changes something of the page that is not of the editor, like a prototype of the browser, set `shared.must_load = true`: see `SharedPage` in `tests/editor.mjs`.
 `tests/materials.spec.mjs` uses the exported materials in a scene without the editor.
 They check that every graph in `graphs` still generates the same shader, that every node in the palette compiles, and that building a graph by hand works.
 If you change the generated code on purpose, run `npx playwright test --update-snapshots` and review the changes in `tests/snapshots`.

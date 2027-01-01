@@ -244,6 +244,7 @@ export class Editor {
         };
 
         this.#touch = new Touch(graph_canvas, {
+            signal: this.#end.signal,
             onUse: () => {
                 if (this.uses_touch) return;
                 this.uses_touch = true;

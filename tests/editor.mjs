@@ -116,7 +116,9 @@ class Editor {
             && !!document.querySelector('#fragment_code, #material_code'), timeout);
         expect(this.errors.filter((error) => error.startsWith('page error'))).toEqual([]);
         await this.#wait(() => Object.values(vik.app.textures.entries).every(({ source }) => source), 15000, () => true);
-        await this.page.evaluate((is_empty) => {
+        await this.page.evaluate(async (is_empty) => {
+            await vik.app.settle();
+            for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame); // it is seen
             window.testGraph = vik.app.graph;
             window.test_names ||= new Set([...Object.keys(window), 'test_names', 'test_kept']);
             // The tests that build a graph by hand use places of the page, and it opens centered
@@ -238,8 +240,8 @@ export const test = base.extend({
         await use(shared);
         await shared.close();
     }, { scope: 'worker' }],
-    page: async ({ shared, baseURL, viewport, deviceScaleFactor }, use, testInfo) => {
-        await use(await shared.get({ baseURL, viewport, deviceScaleFactor }));
+    page: async ({ shared, baseURL, viewport, deviceScaleFactor, hasTouch, isMobile }, use, testInfo) => {
+        await use(await shared.get({ baseURL, viewport, deviceScaleFactor, hasTouch, isMobile }));
         // after an error, also the ones that are expected, nothing is sure
         if (testInfo.status !== 'passed') await shared.close();
         else await shared.clean(viewport);
