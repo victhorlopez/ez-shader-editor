@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" prefix="og: http://ogp.me/ns#">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>About the Node Based Shader Editor for three.js</title>
+    <meta name="description" content="What the free node based shader editor can do: export TSL, GLSL and React Three Fiber materials for three.js, and make materials with ChatGPT or Claude."/>
+    <link rel="canonical" href="https://victhorlopez.github.io/editor/about.html"/>
+    <meta property="og:title" content="About the Node Based Shader Editor for three.js"/>
+    <meta property="og:description" content="What the free node based shader editor can do: export TSL, GLSL and React Three Fiber materials for three.js, and make materials with ChatGPT or Claude."/>
+    <meta property="og:image" content="https://victhorlopez.github.io/editor/img/demo.jpg"/>
+    <meta property="og:type" content="website"/>
+    <meta property="og:url" content="https://victhorlopez.github.io/editor/about.html"/>
+    <style>
+        body { max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; background: #222; color: #c0c8d5; font: 16px/1.6 Verdana, Arial, sans-serif; }
+        h1, h2 { color: #e5e6e7; line-height: 1.3; }
+        h2 { margin-top: 36px; }
+        a { color: #5cb8e6; }
+        code { overflow-wrap: anywhere; background: #333; padding: 1px 4px; }
+        li { margin: 6px 0; overflow-wrap: anywhere; }
+        .open { display: inline-block; padding: 8px 16px; border-radius: 4px; background: #1b6d94; color: #fff; text-decoration: none; }
+    </style>
+
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-TDDP7WC326"></script>
+    <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-TDDP7WC326');
+    </script>
+</head>
+<body>
+<p><a class="open" href="./">Open the editor</a></p>
+
+<!-- The About window of the editor shows what is inside of main, without the styles of this page. See src/ui/popups/About.jsx -->
+<main>
+<h1>Node Based Shader Editor for three.js</h1>
+
+<p>A free and open source shader graph editor that runs in the browser. Connect nodes to make a material, see it at once in WebGPU or WebGL, and use it in your own three.js scene. There is nothing to install and no account.</p>
+
+<h2>What it exports</h2>
+<ul>
+    <li><b>three.js node material</b>, written in TSL. It works with the lights, shadows, fog and environment of your scene.</li>
+    <li><b>GLSL shader</b>, as a <code>RawShaderMaterial</code> for <code>WebGLRenderer</code>.</li>
+    <li><b>React component</b> for React Three Fiber.</li>
+    <li><b>Scene</b>: the whole preview as a page that runs, which can also be opened in StackBlitz.</li>
+    <li><b>3D model (.glb)</b>, with the material in images, for programs like Blender, Unity or Godot.</li>
+</ul>
+
+<h2>Make materials with ChatGPT or Claude</h2>
+<p>An AI agent can build the material in the graph that is open: it connects the nodes, looks at the preview and improves it. You see each step and can undo it. The editor does not have an AI of its own. It uses the one that you already have, so it needs no key.</p>
+<ul>
+    <li><b>ChatGPT:</b> open the editor in the browser of its desktop app, and ask for a material in the chat. The Prompt tab of the editor says which models can do it.</li>
+    <li><b>Claude Code:</b> run <code>claude mcp add chrome-devtools -- npx chrome-devtools-mcp@latest --categoryExperimentalWebmcp=true --chrome-arg=--enable-features=WebMCP</code>, and ask it to open the editor.</li>
+</ul>
+<p>It works with <a href="https://developer.chrome.com/docs/ai/webmcp" target="_blank" rel="noreferrer">WebMCP</a>, which is still experimental. The Prompt tab also has ideas to copy.</p>
+
+<h2>Examples</h2>
+<p>Each one opens in the editor, to see how it is made and change it.</p>
+<ul>
+    <li><a href="./?graph=stylized_water.json" target="_blank">Stylized water</a>, with foam and no images</li>
+    <li><a href="./?graph=lava.json" target="_blank">Lava</a></li>
+    <li><a href="./?graph=glass.json" target="_blank">Glass</a></li>
+    <li><a href="./?graph=hologram.json" target="_blank">Hologram</a></li>
+    <li><a href="./?graph=car_paint.json" target="_blank">Car paint</a></li>
+    <li><a href="./?graph=grass.json" target="_blank">Grass</a></li>
+</ul>
+
+<h2>Source code</h2>
+<p>The code is on <a href="https://github.com/victhorlopez/ez-shader-editor" target="_blank" rel="noreferrer">GitHub</a> with the MIT License, and its readme explains the nodes and the exported files. The parts made by others keep their own licenses, which are in the <a href="THIRD_PARTY_NOTICES.md" target="_blank">third-party notices</a>.</p>
+
+<h2>History and thanks</h2>
+<p>This editor started as my final degree's project. Many thanks to my tutor, <a href="https://github.com/jagenjo" target="_blank" rel="noreferrer">Javier Agenjo</a>, who advised me throughout the entire project and also provided me with very useful libraries to develop it:</p>
+<ul>
+    <li><a href="https://github.com/jagenjo/litegl.js" target="_blank" rel="noreferrer">Litegl.js</a> is a library that wraps WebGL to make it more user-friendly.</li>
+    <li><a href="https://github.com/jagenjo/litegraph.js" target="_blank" rel="noreferrer">Litegraph.js</a> is the core library of the project, used to create graphs and nodes visually.</li>
+</ul>
+<p>It also uses <a href="https://threejs.org" target="_blank" rel="noreferrer">three.js</a>, <a href="https://react.dev" target="_blank" rel="noreferrer">React</a>, <a href="https://tailwindcss.com" target="_blank" rel="noreferrer">Tailwind CSS</a> and <a href="http://fortawesome.github.io/Font-Awesome/" target="_blank" rel="noreferrer">Font Awesome</a>.</p>
+
+<h2>Assets</h2>
+<p>The assets of the project come from these links:</p>
+<ul>
+    <li>http://artsaucebyjesse.blogspot.com.es/2015/02/zbrush-tiling-seamless-texture.html</li>
+    <li>http://graphics.cs.williams.edu/data/meshes.xml</li>
+    <li>https://forums.epicgames.com/threads/506748-My-skies-and-and-cliff-textures-(large-images</li>
+    <li>http://www.humus.name/index.php?page=Textures</li>
+    <li>http://irrlicht.sourceforge.net/forum//viewtopic.php?t=21057</li>
+    <li>http://unigine.com/articles/130605-procedural-content-generation/</li>
+</ul>
+</main>
+</body>
+</html>

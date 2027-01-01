@@ -30,6 +30,13 @@ function setFile(event, file) {
     event.currentTarget.href = file.url;
 }
 
+// The link is for search engines, and to open the page in another tab. A normal click opens the window
+function openHere(event, onOpen) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    onOpen();
+}
+
 export function TopBar({ is_full_screen, onFullScreen, onLoad, onExport, onShare, onClear, onAbout }) {
     const editor = useEditor();
     const { live_update } = editor;
@@ -45,7 +52,7 @@ export function TopBar({ is_full_screen, onFullScreen, onLoad, onExport, onShare
             {editor.has_previews && <Button id="node_previews" icon={editor.show_previews ? 'fa-eye' : 'fa-eye-slash'} active={editor.show_previews} onClick={() => editor.togglePreviews()}>Previews</Button>}
             <Button id="clean_graph" icon="fa-trash-o" onClick={onClear}>Clean Up</Button>
             <Button id="change_layout" icon="fa-desktop" onClick={onFullScreen}>{is_full_screen ? 'Edit Graph' : 'Full Screen'}</Button>
-            <Button id="about" icon="fa-info" onClick={onAbout}>About</Button>
+            <Button id="about" icon="fa-info" href="about.html" onClick={(event) => openHere(event, onAbout)}>About</Button>
             <Button id="contact" icon="fa-linkedin-square" href="https://www.linkedin.com/in/victhorlopez/">Contact</Button>
         </div>
     </div>;

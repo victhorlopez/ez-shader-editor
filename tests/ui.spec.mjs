@@ -306,6 +306,22 @@ test('a popup can be moved, and closes outside of it', async ({ editor, page }) 
     await expect(popup).toHaveCount(0);
 });
 
+test('About is a window in the editor, and also a page with the same text', async ({ editor, page }) => {
+    await editor.open('empty_graph.json');
+    await page.locator('#about').click();
+    const title = 'Node Based Shader Editor for three.js';
+    await expect(page.locator('#w2ui-popup').getByRole('heading', { name: title })).toBeVisible();
+    await expect(page).toHaveURL(/graph=empty_graph\.json/);
+    for (const address of ['/about.html', '/readme.html']) {
+        await page.goto(address);
+        await expect(page).toHaveURL(/about\.html$/);
+        await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    }
+    const examples = await page.locator('a[href*="graph="]').evaluateAll((links) => links.map((link) => new URL(link.href).searchParams.get('graph')));
+    expect(examples.length).toBeGreaterThan(0);
+    for (const name of examples) expect((await page.request.get(`/graphs/${name}`)).ok(), name).toBe(true);
+});
+
 test('About can be maximized', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await page.locator('#about').click();
