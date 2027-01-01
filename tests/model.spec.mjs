@@ -1,7 +1,7 @@
 // The mesh of the person, a .glb or an .obj.
 import fs from 'node:fs';
 import { test, expect } from './editor.mjs';
-import { addModel, createGlb, square } from './glb.mjs';
+import { addModel, chooseModel, createGlb, square } from './glb.mjs';
 
 test.beforeEach(({ renderer }) => test.skip(renderer === 'ez', 'it only reads .obj'));
 
@@ -107,17 +107,17 @@ test('a model is chosen, seen, and changed by another one', async ({ editor, pag
     expect(await page.evaluate(() => vik.app.shows_model)).toBe(true);
 
     // a broken one does not remove it
-    await page.locator('#model_file_input').setInputFiles({ name: 'bad.glb', mimeType: '', buffer: Buffer.from('nothing') });
+    await chooseModel(page, 'bad.glb', Buffer.from('nothing'));
     await expect(page.getByText('bad.glb could not be used')).toBeVisible();
     await page.getByRole('button', { name: 'Ok' }).click();
     expect(await page.evaluate(() => vik.app.shows_model)).toBe(true);
-    await page.locator('#model_file_input').setInputFiles({ name: 'mine.fbx', mimeType: '', buffer: Buffer.from('nothing') });
+    await chooseModel(page, 'mine.fbx', Buffer.from('nothing'));
     await expect(page.getByText('Only .glb and .obj')).toBeVisible();
     await page.getByRole('button', { name: 'Ok' }).click();
 
     // without texture coordinates it is seen, and the person knows it
     const { TEXCOORD_0, ...plain } = square;
-    await page.locator('#model_file_input').setInputFiles({ name: 'plain.glb', mimeType: '', buffer: createGlb({ nodes: [{ mesh: 0 }], meshes: [plain] }) });
+    await chooseModel(page, 'plain.glb', createGlb({ nodes: [{ mesh: 0 }], meshes: [plain] }));
     await expect(page.locator('#no_uvs')).toBeVisible();
     await editor.expectCompiled();
 

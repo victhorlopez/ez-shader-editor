@@ -511,6 +511,12 @@ export class Editor {
 
     // ---- Files
 
+    // One of the files of the person
+    openFile(file) {
+        ++this.#open_request;
+        return this.#tryOpen(file.name, async () => JSON.parse(await file.text()));
+    }
+
     // One of the files of the editor
     async openGraph(file) {
         const request = ++this.#open_request;

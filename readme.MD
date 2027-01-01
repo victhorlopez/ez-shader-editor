@@ -65,7 +65,7 @@ Each call of `edit_graph` is one step for Undo. If one of its changes is not val
 
 Your own model
 -----
-The folder over the preview opens a `.glb` or an `.obj`, up to 50 MB, and they can also be dropped there. A `.glb` is joined in only one mesh, in the pose that it has without animations, centered and as big as the other meshes. Only its shape is used, not its materials. It has to be without compression (Draco or Meshopt), and with everything inside of the file.
+The arrow over the preview opens a `.glb` or an `.obj`, up to 50 MB, and they can also be dropped there. A `.glb` is joined in only one mesh, in the pose that it has without animations, centered and as big as the other meshes. Only its shape is used, not its materials. It has to be without compression (Draco or Meshopt), and with everything inside of the file.
 
 The exported scene has the file of the model. Download asks if it has to be inside of the graph. Undo, the links and the graph that is kept in the browser do not have it.
 

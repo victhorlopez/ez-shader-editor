@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { useEditor } from '../useEditor.js';
 
 const meshes = [
@@ -31,10 +30,9 @@ export function Credits() {
     </div>;
 }
 
-// What goes over the preview. Its canvas is next to it, the editor puts it there.
-export function PreviewButtons() {
+// What goes over the preview. Its canvas is next to it, the editor puts it there. `onOpen` is to choose a file with a mesh
+export function PreviewButtons({ onOpen }) {
     const editor = useEditor();
-    const file = useRef(null);
     return <div id="mesh-changer" className="absolute top-[15px] right-[15px]">
         {meshes.map(([id, icon, title]) => <Button key={id} id={id} icon={icon} title={title} onClick={() => editor.setMesh(id)} />)}
         <Button id="grid" icon="fa-th" title="Toggle Grid" onClick={() => editor.toggleGrid()} />
@@ -43,11 +41,7 @@ export function PreviewButtons() {
             <Button id="light" icon="fa-lightbulb-o" title="Light, only for the preview" is_off={!editor.view.show_light} onClick={() => editor.toggleLight()} />
             <Button id="environment" icon="fa-cloud" title="Environment, only for the preview" is_off={!editor.view.show_environment} onClick={() => editor.toggleEnvironment()} />
         </>}
-        <Button id="drop_mesh" icon="fa-folder-open" title={editor.has_model ? 'Your model. Click it again to choose another one' : 'Your model: choose a .glb or an .obj, or drop it here'}
-            onClick={() => editor.has_model && !editor.shows_model ? editor.setMesh('drop_mesh') : file.current.click()} />
-        <input ref={file} id="model_file_input" type="file" accept=".glb,.obj" className="hidden" onChange={({ target }) => {
-            editor.addModel(target.files[0]);
-            target.value = '';
-        }} />
+        <Button id="drop_mesh" icon="fa-folder-open" title="Your model" onClick={() => editor.has_model ? editor.setMesh('drop_mesh') : onOpen()} />
+        <Button id="open_mesh" icon="fa-upload" title="Open your model (.glb or .obj)" onClick={onOpen} />
     </div>;
 }

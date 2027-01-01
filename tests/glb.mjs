@@ -52,7 +52,13 @@ export function createGlb({ nodes, meshes, roots, ...others }) {
     return Buffer.concat([header(0x46546c67, 2, 28 + first.length + second.length), header(first.length, 0x4e4f534a), first, header(second.length, 0x004e4942), second]);
 }
 
+export async function chooseModel(page, name, buffer) {
+    await page.locator('#open_mesh').scrollIntoViewIfNeeded();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#open_mesh').click()]);
+    await chooser.setFiles({ name, mimeType: 'application/octet-stream', buffer });
+}
+
 export async function addModel(page, buffer, name = 'mine.glb') {
-    await page.locator('#model_file_input').setInputFiles({ name, mimeType: 'application/octet-stream', buffer });
+    await chooseModel(page, name, buffer);
     await expect.poll(() => page.evaluate(() => vik.app.shows_model)).toBe(true);
 }
