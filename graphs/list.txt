@@ -23,3 +23,5 @@ Instancing_grid
 Ripple
 Wire_ripple
 Wireframe
+Car_paint
+Carbon_fiber
