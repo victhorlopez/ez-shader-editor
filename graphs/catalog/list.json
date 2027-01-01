@@ -40,5 +40,8 @@
     { "name": "Vignette", "kind": "postprocess", "category": "Post-process", "tags": ["film", "grain", "old", "border"] },
     { "name": "Pixelate", "kind": "postprocess", "category": "Post-process", "tags": ["retro", "blocks", "8-bit"] },
     { "name": "Chromatic_aberration", "kind": "postprocess", "category": "Post-process", "tags": ["lens", "colors", "border"] },
-    { "name": "Outline", "kind": "postprocess", "category": "Post-process", "tags": ["edges", "comic", "toon", "depth"] }
+    { "name": "Outline", "kind": "postprocess", "category": "Post-process", "tags": ["edges", "comic", "toon", "depth"] },
+    { "name": "Glow", "kind": "postprocess", "category": "Post-process", "tags": ["bloom", "light", "shine", "tone mapping"] },
+    { "name": "Tilt_shift", "kind": "postprocess", "category": "Post-process", "tags": ["blur", "miniature", "lens"] },
+    { "name": "Cinematic", "kind": "postprocess", "category": "Post-process", "tags": ["depth of field", "ambient occlusion", "bloom", "film", "tone mapping"] }
 ]

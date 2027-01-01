@@ -44,7 +44,8 @@ const GUIDE = [
 const POSTPROCESS_GUIDE = [
     'The graph that is open is a post-process: it changes the image of the whole scene, and it ends in the node Output, that here only has a color. It has no mesh, so there are no normals, positions or materials.',
     'Almost all of them start with SceneColor, that gives the image. Change its UVs to move, repeat or blur it, use TextureCoords for the position in the screen, and SceneDistance for fog and outlines.',
-    'The colors are linear and the light can be more than 1. The tone mapping comes after it.',
+    'The colors are linear and the light can be more than 1. The tone mapping of the scene comes after it, unless the graph has the node ToneMapping.',
+    'The effects that need several steps are already nodes: AmbientOcclusion, DepthOfField, Bloom, ToneMapping and Antialiasing, and Blur. Do not make them with other nodes. Connect them in that order, one after the other, and everything else before the first or after the last, and then the graph can be taken to other engines too.',
     ...GUIDE.slice(1, 2), ...GUIDE.slice(-2),
 ];
 

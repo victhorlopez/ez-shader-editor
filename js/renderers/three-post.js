@@ -3,8 +3,16 @@
 import { EZShaderLib } from 'ez-node-shaderlib';
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
+import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 
 const target = EZShaderLib.targets['three-nodes'];
+const addons = { ao, bloom, denoise, dof, fxaa, gaussianBlur, smaa }; // the effects that the target can write
 
 export class PostProcess {
     #renderer;
@@ -40,15 +48,20 @@ export class PostProcess {
         let color = scene_pass;
         for (const shader of shaders) {
             if (effects.length) images.push(color = TSL.convertToTexture(color));
-            color = target.createEffect(shader, THREE, TSL, this.#getTextures(shader), scene_pass, this.#camera, color);
+            color = target.createEffect(shader, THREE, TSL, this.#getTextures(shader), scene_pass, this.#camera, color, addons);
             effects.push(color);
         }
-        return { pipeline: new THREE.RenderPipeline(this.#renderer, color), effects, images };
+        const pipeline = new THREE.RenderPipeline(this.#renderer, color);
+        if (shaders.some(({ maps_tones }) => maps_tones)) { // then the one of the scene is not used
+            pipeline.outputColorTransform = false;
+            pipeline.outputNode = TSL.renderOutput(color, THREE.NoToneMapping, this.#renderer.outputColorSpace);
+        }
+        return { pipeline, effects, images };
     }
 
     #dispose(chain) {
         chain?.pipeline.dispose();
-        for (const image of chain?.images || []) image.dispose();
+        for (const node of [...(chain?.effects || []), ...(chain?.images || [])]) node.dispose();
     }
 
     // Returns null, or what is wrong, and then the scene is seen without any. With the same code only the numbers change

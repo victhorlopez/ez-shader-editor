@@ -59,6 +59,13 @@ const threeFiles = {
     'examples/jsm/loaders/HDRLoader.js': 'js/external/three/loaders/HDRLoader.js',
     'examples/jsm/loaders/OBJLoader.js': 'js/external/three/loaders/OBJLoader.js',
     'examples/jsm/tsl/WebGLNodesHandler.js': 'js/external/three/tsl/WebGLNodesHandler.js',
+    'examples/jsm/tsl/display/BloomNode.js': 'js/external/three/tsl/display/BloomNode.js',
+    'examples/jsm/tsl/display/DenoiseNode.js': 'js/external/three/tsl/display/DenoiseNode.js',
+    'examples/jsm/tsl/display/DepthOfFieldNode.js': 'js/external/three/tsl/display/DepthOfFieldNode.js',
+    'examples/jsm/tsl/display/FXAANode.js': 'js/external/three/tsl/display/FXAANode.js',
+    'examples/jsm/tsl/display/GTAONode.js': 'js/external/three/tsl/display/GTAONode.js',
+    'examples/jsm/tsl/display/GaussianBlurNode.js': 'js/external/three/tsl/display/GaussianBlurNode.js',
+    'examples/jsm/tsl/display/SMAANode.js': 'js/external/three/tsl/display/SMAANode.js',
     'examples/jsm/utils/BufferGeometryUtils.js': 'js/external/three/utils/BufferGeometryUtils.js',
     'examples/jsm/utils/SkeletonUtils.js': 'js/external/three/utils/SkeletonUtils.js',
 };

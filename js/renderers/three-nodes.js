@@ -250,14 +250,19 @@ class ThreeNodesRenderer extends ThreePreview {
         const samples = effects.some(({ shader }) => shader.reads_depth) ? ', { samples: 0 }' : '';
         const loaded = effects.map(({ file, urls_name }) => (file.load ? `{ textures: await ${file.load}(${urls_name}), ` : '{ '));
         const urls = effects.filter(({ file }) => file.load).map(({ urls_name }) => urls_name);
+        const maps_tones = effects.some(({ shader }) => shader.maps_tones);
         return `// The post-processes of the scene, in the order that they are drawn: each one changes the image that the one before it gives.
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { pass${maps_tones ? ', renderOutput' : ''} } from 'three/tsl';
 ${effects.map(({ file, path }) => `import { ${[file.create, file.load].filter(Boolean).join(', ')} } from './${path}';\n`).join('')}${urls.length ? `import { ${urls.join(', ')} } from './textures.js';\n` : ''}
 export async function createPipeline(renderer, scene, camera) {
     const scenePass = pass(scene, camera${samples});
+    const effects = [];
     let color = scenePass;
-${effects.map(({ file }, i) => `    color = ${file.create}(scenePass, camera, ${loaded[i]}color });\n`).join('')}    return Object.assign(new THREE.RenderPipeline(renderer, color), { scenePass });
+${effects.map(({ file }, i) => `    effects.push(color = ${file.create}(scenePass, camera, ${loaded[i]}color }));\n`).join('')}    const pipeline = new THREE.RenderPipeline(renderer, color);
+${maps_tones ? `    pipeline.outputColorTransform = false; // an effect has its own tone mapping, and the one of the renderer would be added to it
+    pipeline.outputNode = renderOutput(color, THREE.NoToneMapping, renderer.outputColorSpace);
+` : ''}    return Object.assign(pipeline, { scenePass, effects });
 }
 `;
     }

@@ -66,11 +66,12 @@ ${has_textures ? `    const textures = use(loading ??= ${file.load}(${urls_name}
     const pipeline = useMemo(() => ${file.pipeline}(gl, scene, camera, { textures }), [gl, scene, camera, textures]);` : `    const pipeline = useMemo(() => ${file.pipeline}(gl, scene, camera), [gl, scene, camera]);`}
     useEffect(() => () => {
         pipeline.scenePass.dispose();
+        pipeline.effect.dispose();
         pipeline.dispose();
     }, [pipeline]);
     useEffect(() => {
         for (const [name, value] of Object.entries(uniforms || {})) {
-            const uniform = pipeline.outputNode.uniforms?.[name];
+            const uniform = pipeline.effect.uniforms?.[name];
             if (!uniform) console.warn(\`The post-process does not have the uniform \${name}\`);
             else if (Array.isArray(value) && uniform.value?.fromArray) uniform.value.fromArray(value);
             else uniform.value = value;
@@ -125,6 +126,7 @@ function PostProcess() {
         let current = null;
         const dispose = () => {
             current?.scenePass.dispose();
+            current?.effects.forEach((effect) => effect.dispose());
             current?.dispose();
         };
         createPipeline(gl, scene, camera).then((created) => {

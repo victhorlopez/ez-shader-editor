@@ -3,7 +3,7 @@ import { test, expect, waitForHistory, waitForPreviews } from './editor.mjs';
 
 test.beforeEach(({ renderer }) => test.skip(renderer !== 'three-nodes', 'only the node materials can draw them'));
 
-const EFFECTS = ['Vignette', 'Pixelate', 'Chromatic_aberration', 'Outline'];
+const EFFECTS = ['Vignette', 'Pixelate', 'Chromatic_aberration', 'Outline', 'Glow', 'Tilt_shift', 'Cinematic'];
 const content = (page) => page.evaluate(() => JSON.parse(JSON.stringify(vik.app.getContent())));
 const names = (page) => page.evaluate(() => vik.app.postprocess.map(({ name, is_on }) => `${name} ${is_on}`));
 
@@ -83,6 +83,7 @@ test('each example changes the image, and can be turned off', async ({ editor, p
     await look(page, 'material');
     for (const name of EFFECTS) {
         await editor.page.evaluate((name) => vik.app.openGraph(`${name.toLowerCase()}.json`), name);
+        if (name === 'Glow') await page.evaluate(() => vik.app.chooseSubject('Lee')); // it has a material that moves
         await editor.expectCompiled();
         await look(page, name);
         expect(await compare(page, 'material', name), name).toBeGreaterThan(0.2);
@@ -255,6 +256,200 @@ test('every node of its palette works', async ({ editor, page }) => {
             return [`${type}: ${error.message}`];
         }
     }), types)).toEqual([]);
+});
+
+// SceneColor, and after it some nodes, one after the other: [type, properties, slot of the output that is used]
+async function connectChain(page, chain, compiles = true) {
+    await page.evaluate(async ([chain, compiles]) => {
+        const { graph } = vik.app;
+        const output = graph.getOutputNode();
+        for (const node of [...graph._nodes]) if (node !== output) graph.remove(node);
+        window.chain = [];
+        let last = null, last_slot = 0;
+        for (const [type, properties, slot = 0] of [['postprocess/SceneColor'], ...chain]) {
+            const node = LiteGraph.createNode(type);
+            Object.assign(node.properties, properties);
+            graph.add(node);
+            last?.connect(last_slot, node, 0);
+            window.chain.push(last = node);
+            last_slot = slot;
+        }
+        last.connect(last_slot, output, 0);
+        if (!compiles) return;
+        vik.app.compile(true, true);
+        await vik.app.settle();
+    }, [chain, compiles]);
+}
+
+test('each effect of three.js changes the image', async ({ editor, page }) => {
+    await editor.open('cinematic.json');
+    await connectChain(page, []);
+    await look(page, 'scene');
+    for (const [name, properties, slot] of [
+        ['Blur', { size: 3 }], ['Blur', { size: 20 }], ['Bloom', { threshold: 0.3 }], ['Bloom', { threshold: 0.3 }, 1], ['AmbientOcclusion', { strength: 3 }], ['AmbientOcclusion', {}, 1],
+        ['DepthOfField', { distance: 1, range: 0.5 }], ['ToneMapping', { mode: 'ACES Filmic' }], ['ToneMapping', { mode: 'AgX' }], ['ToneMapping', { mode: 'Reinhard' }],
+        ['ToneMapping', { mode: 'Neutral', exposure: 2 }], ['ToneMapping', { mode: 'None', exposure: 2 }], ['Antialiasing', { mode: 'FXAA' }], ['Antialiasing', { mode: 'SMAA' }],
+    ]) {
+        await connectChain(page, [[`postprocess/${name}`, properties, slot]]);
+        await editor.expectCompiled();
+        await look(page, 'effect');
+        expect(await compare(page, 'scene', 'effect'), `${name} ${JSON.stringify(properties)} ${slot || 0}`).toBeGreaterThan(0.1);
+    }
+    // and without any strength it is the same
+    for (const [name, properties] of [['Bloom', { strength: 0 }], ['ToneMapping', { mode: 'None' }]]) {
+        await connectChain(page, [[`postprocess/${name}`, properties]]);
+        await look(page, 'effect');
+        expect(await compare(page, 'scene', 'effect'), name).toBeLessThan(0.1);
+    }
+});
+
+test('an effect reads what is connected to it, also other effects', async ({ editor, page }) => {
+    await editor.open('cinematic.json');
+    await connectChain(page, []);
+    // everything has the color of the middle, so a blur can't change it
+    const readMiddle = () => page.evaluate(async () => {
+        const middle = LiteGraph.createNode('constants/ConstVec2');
+        Object.assign(middle.properties, { v1: 0.5, v2: 0.5 });
+        vik.app.graph.add(middle);
+        middle.connect(0, chain[0], 0);
+        vik.app.compile(true, true);
+        await vik.app.settle();
+    });
+    await readMiddle();
+    await look(page, 'one color');
+    await connectChain(page, [['postprocess/Blur', { size: 4 }], ['postprocess/Blur', { size: 4 }]]);
+    await look(page, 'two blurs');
+    await readMiddle();
+    await look(page, 'blurred color');
+    expect(await compare(page, 'one color', 'blurred color')).toBeLessThan(0.5);
+    await connectChain(page, [['postprocess/Blur', { size: 4 }]]);
+    await look(page, 'one blur');
+    expect(await compare(page, 'one blur', 'two blurs')).toBeGreaterThan(0.3);
+});
+
+test('the tone mapping of the graph is the only one', async ({ editor, page }) => {
+    await editor.open('cinematic.json');
+    const setScene = (mode) => page.evaluate((mode) => { vik.app.graph.scene_properties.tone_mapping = mode; }, mode);
+    await connectChain(page, [['postprocess/ToneMapping', { mode: 'AgX' }]]);
+    await look(page, 'node');
+    await setScene('ACES Filmic');
+    await look(page, 'node, and the scene has another');
+    expect(await compare(page, 'node', 'node, and the scene has another')).toBeLessThan(0.05);
+    await connectChain(page, []);
+    await setScene('AgX');
+    await look(page, 'scene');
+    expect(await compare(page, 'node', 'scene'), 'it is the same as the one of the scene').toBeLessThan(0.3);
+});
+
+test('the numbers of an effect change without making it again', async ({ editor, page }) => {
+    await editor.open('cinematic.json');
+    await connectChain(page, [['postprocess/Bloom', { strength: 0.2, threshold: 0.3 }]]);
+    const [same, other] = await page.evaluate(() => {
+        const target = vik.app.graph.shader_target;
+        const write = (strength) => {
+            chain[1].properties.strength = strength;
+            return target.createLive(vik.app.graph.generateShader(target));
+        };
+        const [a, b] = [write(0.2), write(2)];
+        return [a.material_code === b.material_code, a.values.join() !== b.values.join()];
+    });
+    expect([same, other]).toEqual([true, true]);
+    await look(page, 'before');
+    await page.evaluate(() => vik.app.compile(true, true));
+    await look(page, 'after');
+    expect(await compare(page, 'before', 'after')).toBeGreaterThan(1);
+});
+
+test('the values of a file can not make it slow', async ({ editor, page }) => {
+    await editor.open('cinematic.json');
+    await connectChain(page, [['postprocess/Blur', { size: 1e9 }], ['postprocess/Antialiasing', { mode: 'alert(1)' }]]);
+    await editor.expectCompiled();
+    const { material_code } = await page.evaluate(() => vik.app.graph.shader_output);
+    expect(Number(/screenBlur\(.*, ([\d.]+), [\d.]+\);/.exec(material_code)[1])).toBeLessThan(20);
+    expect(material_code).not.toContain('alert');
+});
+
+test('the images of an effect are freed with it', async ({ editor, page }) => {
+    await editor.open('cinematic.json');
+    await page.evaluate(async () => {
+        vik.app.graph.show_previews = false;
+        const { RenderPipeline } = await import('three/webgpu');
+        const { render } = RenderPipeline.prototype;
+        RenderPipeline.prototype.render = function () {
+            window.renderer = this.renderer;
+            return render.call(this);
+        };
+    });
+    const all = ['AmbientOcclusion', 'DepthOfField', 'Bloom', 'Blur', 'ToneMapping', 'Antialiasing'].map((name) => [`postprocess/${name}`, { mode: name === 'Antialiasing' ? 'SMAA' : 'AgX' }]);
+    const count = async (chain) => {
+        await connectChain(page, chain);
+        await look(page, 'now');
+        return page.evaluate(() => renderer.info.memory.textures);
+    };
+    await count(all);
+    const before = [await count([]), await count(all)];
+    expect(before[1]).toBeGreaterThan(before[0] + 10);
+    for (let i = 0; i < 2; ++i) expect([await count([]), await count(all)]).toEqual(before);
+});
+
+test('it says what other engines can not have', async ({ editor, page }) => {
+    await editor.open('cinematic.json');
+    const check = async (...chain) => {
+        await connectChain(page, chain.map((item) => [item].flat()).map(([type, slot]) => [type.includes('/') ? type : `postprocess/${type}`, {}, slot]), false);
+        return page.evaluate(() => vik.app.graph.getPortabilityWarnings().map(({ node, reason }) => `${node.title}: ${reason}`));
+    };
+    const [grey, invert] = ['color/Desaturate', 'math/OneMinus'];
+    expect(await check()).toEqual([]);
+    expect(await check(grey, 'Blur')).toEqual([]);
+    expect(await check(grey, 'AmbientOcclusion', 'DepthOfField', 'Bloom', 'ToneMapping', 'Antialiasing', invert)).toEqual([]);
+    expect(await check('Bloom', 'tools/Reroute', 'ToneMapping')).toEqual([]);
+    expect(await check('ToneMapping', 'Bloom')).toEqual(['Bloom: it has to be before ToneMapping']);
+    expect(await check('Bloom', 'Bloom')).toEqual(['Bloom: there can be only one Bloom']);
+    expect(await check('DepthOfField', grey, 'ToneMapping')).toEqual(['ToneMapping: there can not be other nodes between DepthOfField and ToneMapping']);
+    expect(await check('Bloom', 'Blur', 'ToneMapping')).toEqual(['ToneMapping: there can not be other nodes between Bloom and ToneMapping']);
+    expect(await check(['Bloom', 1])).toEqual(['Bloom: only its color can be used, not "glow"']);
+    // the image before it, mixed after it
+    await check('Bloom', 'math/Mix');
+    await page.evaluate(() => chain[0].connect(0, chain[2], 1));
+    expect(await page.evaluate(() => vik.app.graph.getPortabilityWarnings().map(({ node, reason }) => `${node.title}: ${reason}`))).toEqual(['SceneColor: the image before Bloom can not be read after it']);
+
+    await connectChain(page, [['postprocess/ToneMapping'], ['postprocess/Bloom']]);
+    await page.evaluate(() => vik.app.select(chain[2]));
+    await expect(page.locator('#portability')).toContainText('only three.js can have it in this place. For engines like Unity or Unreal, it has to be before ToneMapping');
+    await page.evaluate(() => vik.app.select(chain[1]));
+    await expect(page.locator('#portability')).toHaveCount(0);
+    await editor.expectCompiled(); // it is not an error here
+});
+
+test('the settings of an effect are in the file, the link and Undo', async ({ editor, page }) => {
+    await editor.open('cinematic.json');
+    await waitForHistory(page);
+    const read = () => page.evaluate(() => vik.app.graph.findNodesByType('postprocess/ToneMapping').map(({ properties }) => [properties.mode, properties.exposure]));
+    expect(await read()).toEqual([['ACES Filmic', 1.2]]);
+    await page.evaluate(() => {
+        const node = vik.app.graph.findNodesByType('postprocess/ToneMapping')[0];
+        Object.assign(node.properties, { mode: 'AgX', exposure: 2 });
+        vik.app.compile(true, true);
+    });
+    await waitForHistory(page);
+    const { url } = await page.evaluate(() => vik.app.createLink());
+    await page.evaluate(() => vik.app.history.undo());
+    expect(await read()).toEqual([['ACES Filmic', 1.2]]);
+    await page.evaluate((url) => vik.app.openLink(url), url);
+    expect(await read()).toEqual([['AgX', 2]]);
+    await editor.expectCompiled();
+});
+
+test('an effect that a target does not have is an error with its name', async ({ editor, page }) => {
+    await editor.open('glow.json');
+    expect(await page.evaluate(() => {
+        const target = { ...vik.app.graph.shader_target, label: 'Another engine', screen_effects: ['tone', 'antialiasing'] };
+        try {
+            return vik.app.graph.generateShader(target);
+        } catch (error) {
+            return error.message;
+        }
+    })).toBe('Bloom does not work in Another engine');
 });
 
 test('an agent gets the nodes of a post-process', async ({ editor, page }) => {

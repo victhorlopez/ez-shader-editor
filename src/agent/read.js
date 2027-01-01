@@ -60,5 +60,6 @@ export function getWarnings(editor) {
             }
         }
     }
+    for (const { node, reason } of graph.getPortabilityWarnings()) warnings.push(`"${getNodeName(node)}" only works in this place with three.js. For other engines, ${reason}`);
     return warnings;
 }

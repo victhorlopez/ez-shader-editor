@@ -506,7 +506,8 @@ function addTint(page) {
 const others = (main) => ({
     'index.html': Buffer.from(`<!DOCTYPE html><style>body { margin: 0 } canvas { display: block }</style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
-"three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js", "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js" } }</script>
+"three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js", "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js",
+"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/" } }</script>
 <body><script type="module" src="./main.js"></script></body>`),
     'main.js': Buffer.from(`import * as THREE from 'three/webgpu';
 import { pass, vec4 } from 'three/tsl';
@@ -561,6 +562,57 @@ test('the file works in the scene of someone else, alone or with other effects',
     expect(await compare(page, [alone, inverted])).toBeGreaterThan(50);
 });
 
+test('the effects of three.js are imported, and their tone mapping is the only one', async ({ editor, page, context, renderer }) => {
+    onlyNodes(renderer);
+    test.slow(); // it opens four pages
+    await editor.open('cinematic.json');
+    const exported = await exportFile(page, { format: 'postprocess' });
+    const text = exported.data.toString();
+    for (const name of ['BloomNode', 'DenoiseNode', 'DepthOfFieldNode', 'FXAANode', 'GTAONode']) expect(text).toMatch(new RegExp(`^import \\{ \\w+ \\} from 'three/addons/tsl/display/${name}\\.js';$`, 'm'));
+    expect(text).not.toContain('SMAANode');
+    const draw = (main) => run(context, { ...others(main), 'postprocess.js': exported.data }, { width: 300, height: 300 });
+    const withPipeline = (before) => draw(`const create = (renderer, scene, camera) => {
+        ${before}
+        const pipeline = file.createPostProcessPipeline(renderer, scene, camera);
+        return () => pipeline.render();
+    };`);
+    const [plain, alone, mapped, own] = [
+        await draw('const create = (renderer, scene, camera) => () => renderer.render(scene, camera);'),
+        await withPipeline(''),
+        await withPipeline('renderer.toneMapping = THREE.AgXToneMapping;'),
+        await draw(`const create = (renderer, scene, camera) => {
+            const make = () => {
+                const scenePass = pass(scene, camera, { samples: 0 });
+                const effect = file.createPostProcess(scenePass, camera);
+                return { scenePass, effect, pipeline: new THREE.RenderPipeline(renderer, effect) };
+            };
+            const first = make(); // what it frees can be made again
+            first.pipeline.render();
+            for (const item of [first.scenePass, first.effect, first.pipeline]) item.dispose();
+            const { pipeline } = make();
+            return () => pipeline.render();
+        };`),
+    ];
+    expect(await compare(page, [plain, alone])).toBeGreaterThan(5);
+    expect(await compare(page, [alone, mapped])).toBeLessThan(0.1);
+    expect(await compare(page, [alone, own])).toBeLessThan(0.1);
+});
+
+for (const format of ['scene', 'react', 'react_postprocess']) {
+    test(`the effects of three.js are in the ${format}`, async ({ editor, page, context, renderer }) => {
+        onlyNodes(renderer);
+        const is_list = format !== 'react_postprocess';
+        await editor.open(is_list ? 'lee.json' : 'cinematic.json');
+        if (is_list) await page.evaluate(async () => { for (const name of ['Cinematic', 'Tilt_shift']) await vik.app.addEffect(name); });
+        await page.evaluate(() => { vik.app.graph.scene_properties.tone_mapping = 'AgX'; }); // the graph has another one
+        await editor.expectCompiled();
+        const both = await takeBoth(page);
+        const { name, data } = await exportFile(page, { ...all, format, ...(format === 'scene' ? { single: true } : { vite: true }), postprocess: true });
+        const files = name.endsWith('.html') ? { 'index.html': data } : unzip(data);
+        await expectEffect(page, both, await run(context, format === 'scene' ? files : await buildProject(files, 'react'), both.size, { image: both.image, ...preview }));
+    });
+}
+
 for (const single of [false, true]) {
     test(`a post-process has its images and its values, ${single ? 'in one file' : 'in files'}`, async ({ editor, page, context, renderer }) => {
         onlyNodes(renderer);
@@ -574,7 +626,7 @@ for (const single of [false, true]) {
             const create = async (renderer, scene, camera) => {
                 const textures = await file.loadPostProcessTextures(postProcess_urls);
                 const pipeline = file.createPostProcessPipeline(renderer, scene, camera, { textures });
-                const { uniforms } = pipeline.outputNode;
+                const { uniforms } = pipeline.effect;
                 if (Object.keys(uniforms).length !== 1) throw new Error('it has other values');
                 Object.values(uniforms)[0].value = ${amount};
                 return () => pipeline.render();

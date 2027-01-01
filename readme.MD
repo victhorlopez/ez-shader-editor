@@ -47,6 +47,8 @@ Post-processes
 A post-process changes the image of the whole scene, like an outline or a vignette. It is another graph, with its own file, so the same one works over any material. New makes an empty one, and Load has some examples.
 
  * Its output is ScreenOutput. SceneColor and SceneDistance read the image and how far each pixel is, also in other places with their UVs, and ScreenSize helps to move by pixels. The nodes that need a mesh, like its normals, are not in its palette.
+ * Blur, Bloom, AmbientOcclusion, DepthOfField, ToneMapping and Antialiasing are the effects that come with three.js. Each one can read what other nodes give.
+ * ToneMapping chooses what happens before and after it: light before, and the colors of the screen after. With it the tone mapping of the scene is not used, so only one post-process of a list should have it.
  * Properties chooses which material is seen under it.
  * A material has a list of them in Properties, and they are drawn in that order. They are copies, inside of the file of the material: the arrows in a circle get the last version of an example. The material itself, and what it exports, is the same with or without them.
 
@@ -59,11 +61,17 @@ They only work with node materials. What Export gives for a post-process:
        const pipeline = createPostProcessPipeline(renderer, scene, camera);
        renderer.setAnimationLoop(() => pipeline.render()); // and not renderer.render(scene, camera)
 
-   If you already have a `RenderPipeline`, `createPostProcess(scenePass, camera, { color })` gives its node, where `color` is the image that it changes, like another effect. If the graph reads the distance, the pass needs `{ samples: 0 }`: the file says it.
+   If you already have a `RenderPipeline`, `createPostProcess(scenePass, camera, { color })` gives its node, where `color` is the image that it changes, like another effect. If the graph reads the distance, the pass needs `{ samples: 0 }`: the file says it. With ToneMapping the renderer must not have its own, and that pipeline needs `renderer.toneMapping = THREE.NoToneMapping`.
+
+   The effects of three.js are imported from `three/addons`, so the page needs it next to `three/webgpu` and `three/tsl`. With npm it is already in `three`.
  * **React component** is `<GraphPostProcess />`, anywhere inside of the `<Canvas>`.
  * **Scene** is the whole preview, with the material that is under it.
 
 A material alone never has its list of post-processes. Its scene and its `npm project` can have them, with the choice `Post-process`. A `.glb` can't.
+
+In three.js the effects can be anywhere in the graph. In engines like Unity, Unreal or Godot they are settings of a volume, and always in the same order: AmbientOcclusion, DepthOfField, Bloom, ToneMapping and Antialiasing. The other nodes, and Blur, can only go before all of them or after all of them. There is no export for those engines yet, but Node Details says it when an effect is in a place that they do not have.
+
+To add an effect, register its node with `registerEffectNode`: it only has the name of the effect and its settings. Each target says in `screen_effects` which ones it has and writes them in `screenEffect`. If it does not have one, the graph has an error with the name of the node.
 
 What kinds of graphs there are, and which nodes each one accepts, is in `src/litegraph/graph_kinds.js` of ez-node-shaderlib. `js/renderers/three-post.js` draws them.
 
