@@ -94,6 +94,32 @@ export class Previews {
         item.is_made = true;
     }
 
+    /**
+     * The value of some outputs now: [{node, slot}], also of the nodes that are not seen or do not have a preview. Returns
+     * {image, shape} for each one, or null if it has no value. redraw() draws the preview again, because this uses its canvas.
+     */
+    async capture(requests, redraw) {
+        const renderer = this.#renderer;
+        const results = [];
+        if (!renderer) return requests.map(() => null);
+        for (const shader of this.graph.generateOutputPreviews(this.graph.shader_target, requests)) {
+            results.push(null);
+            if (!shader) continue;
+            const live = createLive(this.graph.shader_target, shader);
+            await this.textures.wait(shader.samplers.map(({ name }) => name));
+            const material = await renderer.createPreview(live);
+            if (renderer !== this.#renderer) return requests.map(() => null); // another one was chosen in the meantime
+            if (!material) continue;
+            const item = {};
+            const source = renderer.drawPreview(material, live, SIDE);
+            if (source) this.#copy(item, source);
+            redraw();
+            renderer.disposePreview(material);
+            if (item.image) results[results.length - 1] = { image: item.image, shape: shader.shape };
+        }
+        return results;
+    }
+
     // Called on each frame, before the preview is drawn: the images use its canvas. Returns if there is something new to see.
     draw(graph_canvas) {
         if (!this.#renderer) return false;
