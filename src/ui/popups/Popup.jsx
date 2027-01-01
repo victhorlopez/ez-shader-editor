@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { followMouse } from '../followMouse.js';
+import { followMouse, onPress } from '../followMouse.js';
 
 const SPEED = 300; // milliseconds
 const buttons = 'url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAQCAMAAABncAyDAAAABGdBTUEAAK/INwWK6QAAABl0RVh0U29mdHdhcmUAQWRvYmUgSW1hZ2VSZWFkeXHJZTwAAAAGUExURf///xAQEB6RcjsAAAABdFJOUwBA5thmAAAASUlEQVR42mJgGADAiATI0wDTh0s/QhyugRGJIkIDRCluB2JqYMDvISwaGPAGADU0oDkJRyji9jQhDRjBiqGB5IgjMWlQGQAEGADlpwCj7hljygAAAABJRU5ErkJggg==)';
@@ -12,9 +12,9 @@ function place(width, height) {
 }
 
 function TitleButton({ title, position, onClick }) {
-    return <div className="float-right mr-[3px] h-[18px] w-[18px] cursor-pointer overflow-hidden rounded-[3px] border border-transparent bg-no-repeat text-transparent
+    return <div className="title-button relative float-right mr-[3px] h-[18px] w-[18px] cursor-pointer rounded-[3px] border border-transparent bg-no-repeat indent-[100px] text-transparent
         hover:border-[#6677a2] hover:bg-[#6677a2]" style={{ backgroundImage: buttons, backgroundPosition: position }}
-        onMouseDown={(event) => event.stopPropagation()} onClick={onClick}>{title}</div>;
+        title={title} {...onPress((event) => event.stopPropagation())} onClick={onClick}>{title}</div>;
 }
 
 /**
@@ -62,11 +62,11 @@ export function Popup({ title, width, height, modal, can_maximize, footer, onClo
     return <>
         <div className="fixed inset-0 z-1199 bg-black transition-opacity" style={{ opacity: phase === 'open' ? 0.4 : 0, transitionDuration: `${SPEED}ms` }}
             onMouseDown={modal ? undefined : close} />
-        <div id="w2ui-popup" ref={popup} role="dialog" aria-label={title} className="fixed z-1600 overflow-hidden rounded-[6px] border border-[#252c39] bg-panel font-tab shadow-[0px_0px_25px_#000]"
+        <div id="w2ui-popup" ref={popup} role="dialog" aria-label={title} data-big={height >= 500 || undefined} className="fixed z-1600 overflow-hidden rounded-[6px] border border-[#252c39] bg-panel font-tab shadow-[0px_0px_25px_#000]"
             style={{ ...area, opacity: phase === 'open' ? 1 : 0, transform: { opening: 'scale(0.8)', closing: 'scale(0.9)' }[phase],
                 transitionProperty: transition, transitionDuration: `${SPEED}ms`, transitionTimingFunction: 'ease' }}>
             <div className="absolute inset-x-0 top-0 z-300 h-[32px] cursor-move overflow-hidden rounded-t-[6px] border-b border-[#252c39] bg-linear-to-b from-button to-panel p-[6px]
-                text-center text-[15px] text-ellipsis text-text select-none" onMouseDown={move}>
+                touch-none text-center text-[15px] text-ellipsis text-text select-none" {...onPress(move)}>
                 {!modal && <TitleButton title="Close" position="-32px 0px" onClick={close} />}
                 {can_maximize && <TitleButton title="Max" position="-16px 0px" onClick={toggleMaximized} />}
                 {title}
@@ -74,7 +74,7 @@ export function Popup({ title, width, height, modal, can_maximize, footer, onClo
             <div className="absolute h-full w-full overflow-auto rounded-b-[6px] bg-panel px-[7px] pb-[7px] text-[13px] leading-[130%] text-light">
                 {typeof children === 'function' ? children(close) : children}
             </div>
-            {footer && <div className="absolute inset-x-0 bottom-0 z-200 h-[42px] overflow-hidden rounded-b-[6px] border-t border-[#38425a] bg-button p-[8px] text-center text-text">{footer(close)}</div>}
+            {footer && <div className="popup-footer absolute inset-x-0 bottom-0 z-200 h-[42px] overflow-hidden rounded-b-[6px] border-t border-[#38425a] bg-button p-[8px] text-center text-text">{footer(close)}</div>}
         </div>
     </>;
 }

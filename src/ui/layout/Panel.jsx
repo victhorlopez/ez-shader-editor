@@ -1,14 +1,15 @@
 // A panel with tabs. Without an area it is hidden, but what it has inside is not lost.
 //
-//   tabs  [{id, title, onClose}], the ones with onClose have an x
+//   area  {x, y, width, height}, and z if it goes over other ones
+//   tabs  [{id, title, onClose}], the ones with onClose have an x. Without them there is no place for the tabs
 export function Panel({ area, tabs, active, onSelect, className = '', onDrop, children }) {
-    const style = area ? { left: area.x, top: area.y, width: area.width, height: area.height } : { display: 'none' };
+    const style = area ? { left: area.x, top: area.y, width: area.width, height: area.height, zIndex: area.z } : { display: 'none' };
     return <div className="absolute z-120 flex flex-col" style={style} onDragOver={onDrop && ((event) => event.preventDefault())} onDrop={onDrop}>
-        <div className="shrink-0 cursor-default overflow-hidden pt-[4px] pr-[5px] font-tab text-[11px] leading-none">
+        {tabs && <div className="shrink-0 cursor-default overflow-hidden pt-[4px] pr-[5px] font-tab text-[11px] leading-none">
             <div className="flex border-b border-line px-[7px]">
                 {tabs.map((tab) => <Tab key={tab.id} {...tab} active={tab.id === active} is_narrow={tabs.length > 2} onSelect={() => onSelect?.(tab.id)} />)}
             </div>
-        </div>
+        </div>}
         <div className={`relative min-h-0 flex-1 overflow-hidden rounded-[4px] bg-panel text-light ${className}`}>{children}</div>
     </div>;
 }

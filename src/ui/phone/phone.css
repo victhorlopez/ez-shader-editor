@@ -1,0 +1,316 @@
+/*
+ * What is different in a phone, when <html> has the class `phone`, see usePhone.js. It is not in a layer, to win over the
+ * classes of the components. Anything that is touched needs about 44 pixels, and with less than 16 in a field iOS scales the page.
+ */
+.phone body {
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.phone canvas#graph {
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+.phone :is(#layout, #w2ui-popup, .litegraph) :is(input:not([type=checkbox], [type=radio]), select, textarea) {
+    font-size: 16px;
+}
+
+/* ---- The bars */
+
+.phone #phone_bar {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 122;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 48px;
+    padding: 0 8px;
+    background: var(--color-panel);
+}
+
+.phone .phone-button {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: var(--color-light);
+    font-size: 20px;
+}
+.phone .phone-button:disabled {
+    opacity: 0.35;
+}
+
+.phone #phone_tabs {
+    position: absolute;
+    z-index: 122;
+    display: flex;
+    background: var(--color-panel);
+}
+.phone #phone_tabs.is-turned {
+    flex-direction: column;
+}
+.phone #phone_tabs button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    padding: 4px 2px;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: 11px var(--font-bar);
+}
+.phone #phone_tabs button[aria-pressed=true] {
+    color: var(--color-accent);
+}
+.phone #phone_tabs i {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 18px;
+}
+.phone #phone_tabs span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- The menus, with the buttons of the big screens in a grid */
+
+.phone .phone-menu {
+    position: absolute;
+    z-index: 123;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    background: var(--color-panel);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+}
+
+.phone #phone_bar .phone-menu {
+    top: 48px;
+    right: 6px;
+    width: min(330px, calc(100vw - 12px));
+    max-height: calc(100vh - 56px);
+    overflow: auto;
+}
+.phone .phone-menu > div:has(#top-buttons) {
+    position: static;
+    height: auto;
+}
+.phone #top-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    margin: 0;
+}
+.phone #top-buttons > div {
+    width: auto;
+    height: 58px;
+    padding-top: 6px;
+    border: 0;
+    font-size: 13px;
+}
+.phone #top-buttons > div:has(#renderer_select) {
+    flex-direction: column;
+    justify-content: flex-start;
+    padding-top: 10px;
+}
+.phone #top-buttons > div:has(#renderer_select)::after {
+    content: 'Export as';
+}
+.phone #top-buttons i {
+    margin-bottom: 4px;
+    font-size: 18px;
+}
+
+.phone .mesh-menu {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+}
+.phone .mesh-menu > .phone-button {
+    border-radius: 6px;
+    background: rgba(34, 34, 34, 0.7);
+}
+.phone .mesh-menu .phone-menu {
+    top: 48px;
+    right: 0;
+}
+.phone .mesh-menu #mesh-changer {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(6, 44px);
+}
+.phone #mesh-changer > div {
+    float: none;
+    margin: 0;
+}
+.phone #mesh-changer a {
+    display: grid;
+    height: 40px;
+    place-items: center;
+    font-size: 20px;
+}
+
+/* ---- The panels */
+
+.phone .splitter {
+    display: grid;
+    place-items: center;
+}
+.phone .splitter::after {
+    content: '';
+    width: 44px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--color-line);
+}
+.phone .splitter.cursor-ew-resize::after {
+    width: 5px;
+    height: 44px;
+}
+
+.phone #sheet_header {
+    position: absolute;
+    z-index: 121;
+    display: flex;
+    align-items: center;
+    border-top: 1px solid var(--color-line);
+    border-radius: 10px 10px 0 0;
+    background: var(--color-panel);
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.4);
+}
+.phone .sheet-title {
+    flex: 1;
+    padding: 0 14px;
+    color: var(--color-light);
+    font: bold 14px/40px var(--font-bar);
+    user-select: none;
+}
+.phone .sheet-title i {
+    margin-left: 10px;
+    color: var(--color-text);
+    font-size: 12px;
+}
+
+/* The ones that are in the bar */
+.phone #graph_tools :is(#undo, #redo) {
+    display: none;
+}
+.phone #graph_tools {
+    top: 8px;
+    right: 8px;
+}
+.phone #graph_tools button {
+    width: 40px;
+    height: 40px;
+    font-size: 17px;
+}
+.phone #find {
+    height: 40px;
+}
+
+.phone #Properties {
+    height: 100%;
+    overflow: auto;
+}
+
+.phone ul:not([data-closed]) > li:is(.cr, .title) {
+    height: 44px;
+    font-size: 14px;
+    line-height: 44px;
+}
+.phone ul[data-closed] > li.title {
+    height: 44px;
+    font-size: 14px;
+    line-height: 44px;
+}
+.phone ul[data-closed] li:not(.title) {
+    height: 0;
+}
+.phone li.title {
+    background-position-y: 19px !important;
+}
+.phone li.cr :is(input[type=text], select, button) {
+    height: 34px;
+    margin-top: 5px;
+}
+.phone li.cr input[type=checkbox] {
+    width: 22px;
+    height: 22px;
+    margin-top: 11px;
+}
+.phone li.cr .slider {
+    width: 58%;
+    height: 34px;
+    margin: 5px 0 0;
+}
+.phone li.cr .slider + input {
+    width: 38%;
+}
+
+/* The colors, over the sheet and twice as big */
+.phone .selector {
+    position: fixed;
+    bottom: 66px;
+    left: 50%;
+    z-index: 124;
+    margin: 0;
+    transform: translateX(-50%) scale(2);
+    transform-origin: bottom;
+    line-height: normal;
+}
+
+/* ---- The popups */
+
+.phone #w2ui-popup {
+    max-width: 100vw;
+}
+.phone #w2ui-popup[data-big] {
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 0;
+}
+.phone .title-button {
+    margin-right: 10px;
+    transform: scale(1.6);
+}
+.phone .title-button[title=Max] {
+    display: none;
+}
+/* a finger needs more than what is seen */
+.phone .title-button::after {
+    content: '';
+    position: absolute;
+    inset: -8px -12px;
+}
+.phone .popup-footer {
+    overflow-x: auto;
+    white-space: nowrap;
+}
+.phone #export {
+    flex-direction: column;
+}
+.phone #export > :first-child {
+    width: 100%;
+    max-height: 45%;
+    border-right: 0;
+    border-bottom: 1px solid #252c39;
+}
+.phone #export label {
+    font-size: 14px;
+}
+.phone #graph_link button, .phone #graph_filters button {
+    min-height: 34px;
+    padding-inline: 12px;
+}
+.phone #graph_filters > div:last-child {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+}
+.phone #graph_filters > div:last-child button {
+    flex-shrink: 0;
+}
