@@ -3,6 +3,7 @@ import { loadGraph, loadList, paths } from './assets.js';
 import { known, readChoice, saveChoice } from './preferences.js';
 import { describeNode } from './properties.js';
 import { renderers } from './renderers.js';
+import { Previews } from './previews.js';
 import { Textures } from './textures.js';
 
 const node_target = EZShaderLib.targets['three-nodes'];
@@ -68,7 +69,13 @@ export class Editor {
         this.graph.onUpdateExecutionOrder = () => this.compile(false, true);
         this.graph.onNodeRemoved = (node) => this.#forget(node);
 
-        this.textures = new Textures(() => this.draw());
+        this.textures = new Textures(() => {
+            this.previews.update();
+            this.draw();
+        });
+        this.previews = new Previews(this.graph, this.textures);
+        this.previews.enabled = readChoice('previews', { on: 1, off: 1 }) !== 'off';
+        this.graph.onPreviewToggled = () => this.previews.update();
         LiteGraph.shader_textures = this.textures;
 
         const editor = this;
@@ -126,7 +133,9 @@ export class Editor {
 
         const render = () => {
             requestAnimationFrame(render);
-            this.#renderer?.render(this.view);
+            if (!this.#renderer) return;
+            if (this.previews.draw(this.#graph_canvas)) this.#graph_canvas.setDirty(true);
+            this.#renderer.render(this.view);
         };
         render();
 
@@ -142,6 +151,7 @@ export class Editor {
         element.append(canvas);
         const graph_canvas = this.#graph_canvas = new ShaderGraphCanvas(canvas, this.graph);
         graph_canvas.background_image = 'img/grid.png';
+        graph_canvas.getPreviewImage = (node) => this.previews.getImage(node);
         this.resizeGraph(...getSize(element));
 
         // double click on the background to search a node, without the ones that are not in the palette
@@ -206,6 +216,7 @@ export class Editor {
                 renderer.dispose();
                 return;
             }
+            this.previews.setRenderer(null);
             this.#renderer?.dispose();
             this.#renderer = renderer;
             this.#renderer_id = id;
@@ -213,6 +224,7 @@ export class Editor {
             this.resizePreview(...getSize(this.#preview)); // it can be another one since it was asked
             if (this.#dropped_mesh) renderer.addMesh('drop_mesh', this.#dropped_mesh);
             this.textures.setRenderer(renderer);
+            this.previews.setRenderer(renderer);
             this.graph.shader_target = EZShaderLib.targets[renderers[id].target];
             this.#updateMaterial();
             this.compile(true, true);
@@ -274,6 +286,7 @@ export class Editor {
                 console.error(this.material_error);
             }
             if (shader) this.code = describeCode(shader, this.graph.shader_target.label);
+            this.previews.update();
             if (draw) this.draw();
         }
         this.#notify();
@@ -288,6 +301,23 @@ export class Editor {
         shader.globals.light_dir = { name: 'u_light_dir', value, getValue() { return [this.value.light_dir_x, this.value.light_dir_y, this.value.light_dir_z]; } };
         shader.globals.light_color = { name: 'u_light_color', is_color: true, value, getValue() { return LiteGraph.hexToColor(this.value.color, true); } };
         shader.globals.alpha_threshold = { name: 'u_alpha_threshold', value, getValue() { return this.value.alpha_threshold; } };
+    }
+
+    // If the nodes have an image with their value. Each node can also hide its own.
+    get show_previews() {
+        return this.previews.enabled;
+    }
+
+    // not all the renderers can draw them
+    get has_previews() {
+        return !!this.#renderer?.drawPreview;
+    }
+
+    togglePreviews() {
+        this.previews.setEnabled(!this.previews.enabled);
+        saveChoice('previews', this.previews.enabled ? 'on' : 'off');
+        this.draw();
+        this.#notify();
     }
 
     setLiveUpdate(value) {
@@ -440,6 +470,7 @@ export class Editor {
     setEnvironment(file) {
         this.scene_properties.environment_name = LiteGraph.removeExtension(file);
         this.textures.setEnvironment(this.scene_properties.environment_name, paths.cubemap + file);
+        this.previews.update();
         this.#notify();
     }
 

@@ -19,6 +19,13 @@
  *   render(view)                    view is {mesh, flags, camera, show_grid, show_skybox}. camera is where it starts, or null
  *   dispose()
  *
+ * These are optional, for the images inside the nodes. Without them there are none:
+ *
+ *   createPreview(shader)                   the material for a shader of graph.generatePreviews, or null if it has errors
+ *   drawPreview(material, shader, side)     draws it in the canvas of the preview, before render. Returns where it is, as
+ *                                           {canvas, x, y, side} in pixels of the canvas, or null if there is no place
+ *   disposePreview(material)
+ *
  * All of them have the meshes sphere, box, plane, floor, torus, lee, suzanne, grass and pool. The camera is moved with the mouse.
  */
 

@@ -85,14 +85,31 @@ class ThreeNodesRenderer extends ThreePreview {
         this.scene.environment = this.getTexture('cube_default', true, true) || null;
     }
 
+    createMaterial(shader) {
+        const textures = {};
+        for (const { uniform, name, cube, color } of shader.samplers) textures[uniform] = this.getTexture(name, cube, color);
+        return target.createMaterial(shader, THREE, TSL, textures);
+    }
+
+    createPreview(shader) {
+        try {
+            return this.createMaterial(shader);
+        } catch {
+            return null; // the graph has the same error
+        }
+    }
+
+    drawPreview(material, shader, side) {
+        this.updateGlobals(material, shader);
+        return super.drawPreview(material, shader, side);
+    }
+
     setMaterial(shader) {
         let material = null;
         let error = 'There is no shader';
         if (shader) {
             try {
-                const textures = {};
-                for (const { uniform, name, cube, color } of shader.samplers) textures[uniform] = this.getTexture(name, cube, color);
-                material = target.createMaterial(shader, THREE, TSL, textures);
+                material = this.createMaterial(shader);
             } catch (err) {
                 error = err.message || String(err);
             }
@@ -105,10 +122,8 @@ class ThreeNodesRenderer extends ThreePreview {
         return material ? null : error;
     }
 
-    updateUniforms() {
-        if (!this.shader) return;
-        const { globals } = this.shader;
-        const uniforms = this.main.material.uniforms || {};
+    updateGlobals(material, { globals }) {
+        const uniforms = material.uniforms || {};
         for (const global of Object.values(globals)) {
             const uniform = uniforms[global.name];
             if (!uniform) continue;
@@ -116,6 +131,12 @@ class ThreeNodesRenderer extends ThreePreview {
             if (Array.isArray(value)) uniform.value.fromArray(global.is_color ? EZShaderLib.toLinear(value) : value);
             else uniform.value = value;
         }
+    }
+
+    updateUniforms() {
+        if (!this.shader) return;
+        const { globals } = this.shader;
+        this.updateGlobals(this.main.material, this.shader);
         const [x, y, z] = EZShaderLib.getGlobalValue(globals.light_dir);
         this.light.position.set(x, y, z).add(this.main.position);
         this.light.color.setRGB(...EZShaderLib.getGlobalValue(globals.light_color).slice(0, 3), THREE.SRGBColorSpace);

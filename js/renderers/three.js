@@ -147,15 +147,28 @@ class ThreeRenderer extends ThreePreview {
         return null;
     }
 
+    createPreview(shader) {
+        const material = this.compile(shader);
+        this.shader_error = null;
+        return material;
+    }
+
+    drawPreview(material, shader, side) {
+        this.setUniforms(material, shader, 0);
+        return super.drawPreview(material, shader, side);
+    }
+
     updateUniforms(dt) {
-        const { uniforms } = this.main.material;
-        if (!this.shader) return;
+        if (this.shader) this.setUniforms(this.main.material, this.shader, dt);
+    }
+
+    setUniforms({ uniforms }, shader, dt) {
         if (uniforms.u_time) uniforms.u_time.value = this.time;
         if (uniforms.u_frame_time) uniforms.u_frame_time.value = dt;
-        for (const global of Object.values(this.shader.globals)) {
+        for (const global of Object.values(shader.globals)) {
             if (uniforms[global.name]) uniforms[global.name].value = EZShaderLib.getGlobalValue(global);
         }
-        for (const { uniform, name, cube } of this.shader.samplers) uniforms[uniform].value = this.getTexture(name, cube);
+        for (const { uniform, name, cube } of shader.samplers) uniforms[uniform].value = this.getTexture(name, cube);
     }
 
     render(view) {

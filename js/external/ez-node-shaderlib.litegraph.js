@@ -140,7 +140,7 @@ ShaderNode.prototype.onSerialize = function(o)
         o.outputs = LiteGraph.cloneObject(o.outputs);
     // typed arrays are not saved as arrays
     o.pos = [o.pos[0], o.pos[1]];
-    o.size = [o.size[0], o.size[1]];
+    o.size = [o.size[0], o.size[1] - (this.preview_height || 0)];
 
     o.shader_piece = this.shader_piece;
     o.T_out_types = this.T_out_types;
@@ -1370,6 +1370,8 @@ ShaderGraphCanvas.prototype.draw = function()
         this.graph._nodes.forEach(function(node){
             if(node.updateInputs)
                 node.updateInputs();
+            if(node.updatePreviewSize)
+                node.updatePreviewSize();
         });
     return LGraphCanvas.prototype.draw.apply(this, arguments);
 };
@@ -1377,6 +1379,8 @@ ShaderGraphCanvas.prototype.draw = function()
 ShaderGraphCanvas.prototype.drawNode = function(node, ctx)
 {
     this.drawNodeSlots(node, ctx);
+    if(node.drawPreview)
+        node.drawPreview(ctx, this);
     if(!node.isInputUsed || node.flags.collapsed)
         return;
     ctx.save();
@@ -1540,10 +1544,245 @@ ShaderGraphCanvas.prototype.getNodeMenuOptions = function(node)
         else if(option && option.content == "Title" && node.is_shader_node)
             option.callback = ShaderGraphCanvas.onMenuNodeTitle;
     });
+    if(node.hasPreview && node.hasPreview() && this.graph.show_previews)
+        options.unshift({content: node.flags.hide_preview ? "Show preview" : "Hide preview", callback: function(){ node.togglePreview(); }}, null);
     return options.filter(function(option, i, options){
         // nor the separator after them
         return !(option ? hidden[option.content] : options[i-1] && hidden[options[i-1].content]);
     });
+};
+
+})();
+
+/**
+ * Images of the value of each node, drawn inside of it. This file has the code of the shaders and the space in the nodes. The
+ * page makes the images: it has to set graph.show_previews, and canvas.getPreviewImage(node) has to return the image, or null.
+ *
+ * All the nodes have one by default. node.flags.hide_preview, that is saved with the graph, says that a node does not want it.
+ */
+(function(){
+
+// They have the same value everywhere, show it already, or it depends on the rest of the scene
+var WITHOUT_PREVIEW = {};
+["core/Output", "constants/Color", "constants/Number", "constants/FrameTime", "constants/Time", "constants/InstanceID",
+    "constants/ConstVec2", "constants/ConstVec3", "constants/ConstVec4", "coordinates/InstanceGrid", "coordinates/SceneDepth",
+    "coordinates/Depth", "texture/TextureSample", "texture/TextureSampleCube", "materials/Material", "materials/MaterialMix",
+    "materials/Convert", "materials/MeshNormal"].forEach(function(type){ WITHOUT_PREVIEW[type] = true; });
+
+var SPACE = 130; // that the image adds to the height of the node
+var MARGIN = 6;
+var ICON = 12;
+
+var NEEDS_MESH = /\b(v_pos|v_local_pos|v_local_normal|view_dir|half_dir|normal|pixel_normal_ws|reflected_vector|TBN|depth)\b/;
+var NEEDS_TIME = /\b(u_time|u_frame_time)\b/;
+
+//*********************************************************************************
+// Nodes
+//*********************************************************************************
+
+// if the node can have a preview
+ShaderNode.prototype.hasPreview = function()
+{
+    return !WITHOUT_PREVIEW[this.type];
+};
+
+ShaderNode.prototype.isPreviewVisible = function()
+{
+    return !!this.graph && !!this.graph.show_previews && this.hasPreview() && !this.flags.hide_preview;
+};
+
+ShaderNode.prototype.togglePreview = function()
+{
+    if(this.flags.hide_preview)
+        delete this.flags.hide_preview;
+    else
+        this.flags.hide_preview = true;
+    this.updatePreviewSize();
+    this.setDirtyCanvas(true, true);
+    if(this.graph && this.graph.onPreviewToggled)
+        this.graph.onPreviewToggled(this);
+};
+
+// preview_height is the part of the height that is for the image. It is not saved, so the files do not depend on it.
+ShaderNode.prototype.updatePreviewSize = function()
+{
+    var height = this.isPreviewVisible() ? SPACE : 0;
+    var previous = this.preview_height || 0;
+    if(height == previous)
+        return;
+    this.preview_height = height;
+    this.size[1] += height - previous;
+    if(height) // older graphs have nodes that are smaller than their slots
+        this.size[1] = Math.max(this.size[1], this.computeSize()[1]);
+};
+
+ShaderNode.prototype.computeSize = function()
+{
+    var size = LGraphNode.prototype.computeSize.apply(this, arguments);
+    size[1] += this.preview_height || 0;
+    return size;
+};
+
+ShaderNode.prototype.configure = function(info)
+{
+    this.preview_height = 0; // the saved size does not have it
+    LGraphNode.prototype.configure.call(this, info);
+};
+
+// The place of the image, [x, y, side]. It is a square under the slots, that grows with the node.
+ShaderNode.prototype.getPreviewArea = function()
+{
+    var top = this.computeSize()[1] - this.preview_height;
+    var side = Math.min(this.size[0] - 2 * MARGIN, this.size[1] - top - MARGIN);
+    return [(this.size[0] - side) / 2, this.size[1] - side - MARGIN, side];
+};
+
+// The icon is at the right of the title
+ShaderNode.prototype.onMouseDown = function(e, pos)
+{
+    var is_icon = this.graph && this.graph.show_previews && this.hasPreview() && !this.flags.collapsed
+        && pos[1] < 0 && pos[0] > this.size[0] - ICON - 2 * MARGIN;
+    if(!is_icon)
+        return false;
+    this.togglePreview();
+    return true; // the node is not dragged
+};
+
+ShaderNode.prototype.drawPreview = function(ctx, canvas)
+{
+    if(!this.graph || !this.graph.show_previews || !this.hasPreview() || this.flags.collapsed)
+        return;
+    ctx.save();
+    ctx.globalAlpha = canvas.editor_alpha;
+    ctx.shadowColor = "transparent";
+    if(canvas.ds.scale >= 0.6){ // an eye, closed without the preview
+        var x = this.size[0] - MARGIN - ICON / 2, y = -LiteGraph.NODE_TITLE_HEIGHT / 2;
+        ctx.fillStyle = this.color || this.constructor.color || LiteGraph.NODE_DEFAULT_COLOR; // over a long title
+        ctx.fillRect(x - ICON / 2 - 3, y - ICON / 2, ICON + 4, ICON);
+        ctx.strokeStyle = ctx.fillStyle = this.color ? "#333" : this.preview_height ? "#DDD" : "#888";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x - ICON / 2, y);
+        ctx.quadraticCurveTo(x, y + ICON * 0.6, x + ICON / 2, y);
+        if(this.preview_height)
+            ctx.quadraticCurveTo(x, y - ICON * 0.6, x - ICON / 2, y);
+        ctx.stroke();
+        if(this.preview_height){
+            ctx.beginPath();
+            ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+    if(this.preview_height){
+        var area = this.getPreviewArea();
+        ctx.fillStyle = "#222";
+        ctx.fillRect(area[0], area[1], area[2], area[2]);
+        var image = canvas.getPreviewImage && canvas.getPreviewImage(this);
+        if(image)
+            ctx.drawImage(image, area[0], area[1], area[2], area[2]);
+    }
+    ctx.restore();
+};
+
+//*********************************************************************************
+// Shaders
+//*********************************************************************************
+
+// the output that is shown: the first one that is used
+function getPreviewSlot(node)
+{
+    var outputs = node.outputs || [];
+    for(var i = 0; i < outputs.length; ++i)
+        if(outputs[i].links && outputs[i].links.length)
+            return i;
+    return 0;
+}
+
+function getText(code)
+{
+    var body = code.fragment.getBody();
+    return Object.keys(body).map(function(id){ return body[id].str; }).concat(code.getOutputVar()).join("\n");
+}
+
+function generatePreview(graph, node, colors)
+{
+    var slot = getPreviewSlot(node);
+    var path = node.node_path && node.node_path[slot];
+    if(!path)
+        return null;
+    CodePiece.ORDER_MODIFIER = 0;
+    Object.keys(path).map(function(id){ return path[id]; })
+        .sort(function(a, b){ return a.order - b.order; })
+        .forEach(function(other){ other.processInputCode(CodePiece.FRAGMENT); });
+    var code = node.codes[slot];
+    if(!code || !code.getOutputVar())
+        return null;
+
+    var output = node.outputs[slot];
+    var type = LiteGraph.getOtputTypeFromMap(output.use_t ? node.T_out_types : output.types) || "float";
+    var text = getText(code);
+    code = code.clone();
+    code.output_var = EZShaderLib.convertType(code.getOutputVar(), type, "vec3");
+
+    var shader = EZShaderLib.target.createPreview(code);
+    shader.globals = graph.globals;
+    shader.instances = 1;
+    shader.shape = NEEDS_MESH.test(text) ? "sphere" : "plane";
+    shader.is_animated = NEEDS_TIME.test(text);
+
+    // an image is a color or data as in the material, or if it is not there, as what this node gives
+    var tools = Object.create(LGraphShader.prototype);
+    tools.graph = graph;
+    shader.samplers = tools.getSamplers(shader.uniforms || EZShaderLib.getUniforms(shader));
+    var found = {};
+    if(type == "vec3" || type == "vec4")
+        (node.inputs || []).forEach(function(input, i){ tools.findColorTextures(node, i, found, {}); });
+    shader.samplers.forEach(function(sampler){
+        var uniform = sampler.uniform;
+        sampler.color = colors.hasOwnProperty(uniform) ? colors[uniform] : tools.isColorTexture(uniform, !!found[uniform]);
+    });
+    return shader;
+}
+
+/**
+ * Writes a shader for the preview of each node, that only shows its value, without light. Numbers are grey, and a vec2 is red and green.
+ * Call it after the one of the material: it uses what that says about the images.
+ * @method generatePreviews
+ * @param {Object} target one of EZShaderLib.targets
+ * @return {Object} by id of the node, the same as generateShader, with `shape`, "plane" or "sphere", and `is_animated`. The nodes
+ *                  that do not have a value are not there
+ */
+ShaderGraph.prototype.generatePreviews = function(target)
+{
+    var nodes = this.getShaderNodes().filter(function(node){ return node.isPreviewVisible(); });
+    var shaders = {};
+    if(!nodes.length)
+        return shaders;
+    var colors = {};
+    (this.shader_output && this.shader_output.samplers || []).forEach(function(sampler){ colors[sampler.uniform] = !!sampler.color; });
+    var graph = this;
+    try {
+        graph = this.expandMaterials(target) || this; // the nodes of this graph have the same id there
+    } catch(error) { // a material is missing, and the shader of the graph already says it
+        return shaders;
+    }
+    graph.updateVarNames();
+    // there is no scene behind the image, so the depth is the one of the vertex shader, that can't read it either
+    var preview_target = Object.create(target);
+    preview_target.sceneDepth = function(name){ return target.sceneDepth(name, true); };
+    EZShaderLib.withTarget(preview_target, function(){
+        nodes.forEach(function(node){
+            var copy = graph.getNodeById(node.id);
+            try {
+                var shader = copy && generatePreview(graph, copy, colors);
+                if(shader)
+                    shaders[node.id] = shader;
+            } catch(error) { // it is not finished, or it has something that the target refuses
+                return;
+            }
+        });
+    });
+    return shaders;
 };
 
 })();
@@ -4598,7 +4837,7 @@ LGraphGradient.prototype.onDrawBackground = function(ctx)
 {
     if(this.flags.collapsed)
         return;
-    var y = this.size[1] - 12, width = this.size[0] - 20;
+    var y = this.size[1] - (this.preview_height || 0) - 12, width = this.size[0] - 20;
     var gradient = ctx.createLinearGradient(10, 0, 10 + width, 0);
     var stops = this.getStops();
     var first = Math.min(0, stops[0].position);
@@ -4613,7 +4852,7 @@ LGraphGradient.prototype.onDrawBackground = function(ctx)
 LGraphGradient.prototype.computeSize = function()
 {
     var size = LGraphNode.prototype.computeSize.apply(this, arguments);
-    size[1] += 14; // for the image of the colors
+    size[1] += 14 + (this.preview_height || 0); // for the image of the colors, and the preview
     return size;
 }
 

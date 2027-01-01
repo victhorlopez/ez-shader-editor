@@ -1,6 +1,6 @@
 import { useEditor } from '../useEditor.js';
 
-const item = `float-left box-border w-[112px] cursor-pointer border border-t-0 border-[#111] border-l-button bg-linear-to-b text-center font-bar text-[16px] font-bold leading-[normal]`;
+const item = `float-left box-border w-[104px] cursor-pointer border border-t-0 border-[#111] border-l-button bg-linear-to-b text-center font-bar text-[16px] font-bold leading-[normal]`;
 const idle = 'from-back to-panel text-text hover:from-[#3a3a3a] hover:to-[#4f4f4f] hover:text-bright';
 const pressed = 'from-[#3a3a3a] to-[#4f4f4f] text-bright';
 
@@ -35,12 +35,13 @@ export function TopBar({ is_full_screen, onFullScreen, onLoad, onClear, onAbout 
             <Button id="load_graph" icon="fa-upload" onClick={onLoad}>Load</Button>
             <Button id="download_code" icon="fa-download" onClick={(event) => setFile(event, editor.saveGraph())}>Download</Button>
             <Button id="export_code" icon="fa-file-code-o" onClick={(event) => setFile(event, editor.exportShader())}>Export</Button>
-            <Select id="renderer_select" icon="fa-cubes" title="Export as" className="w-[106px] text-[12px]"
+            <Select id="renderer_select" icon="fa-cubes" title="Export as" className="w-[98px] text-[12px]"
                 value={editor.renderer_id} options={editor.getRenderers()} onChange={(id) => editor.chooseRenderer(id)} />
-            {materials && <Select id="material_select" icon="fa-adjust" title="Material" className="w-[100px] text-[14px]"
+            {materials && <Select id="material_select" icon="fa-adjust" title="Material" className="w-[96px] text-[14px]"
                 value={editor.material_id} options={materials} onChange={(id) => editor.chooseMaterial(id)} />}
             <Button id="live_update" icon={`fa-refresh ${live_update ? 'fa-spin' : ''}`} active={live_update} onClick={() => editor.setLiveUpdate(!live_update)}>Live Update</Button>
             <Button id="apply" icon="fa-check-circle" onClick={() => editor.compile(true)}>Apply</Button>
+            {editor.has_previews && <Button id="node_previews" icon={editor.show_previews ? 'fa-eye' : 'fa-eye-slash'} active={editor.show_previews} onClick={() => editor.togglePreviews()}>Previews</Button>}
             <Button id="clean_graph" icon="fa-trash-o" onClick={onClear}>Clean Up</Button>
             <Button id="change_layout" icon="fa-desktop" onClick={onFullScreen}>{is_full_screen ? 'Edit Graph' : 'Full Screen'}</Button>
             <Button id="about" icon="fa-info" onClick={onAbout}>About</Button>

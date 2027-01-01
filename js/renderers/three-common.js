@@ -112,6 +112,15 @@ export class ThreePreview {
         this.pool.visible = false;
         this.scene.add(this.pool);
 
+        // the images of the nodes: a square, or a sphere for what depends on the mesh, in the place of the mesh of the preview
+        this.node_scene = new THREE.Scene();
+        this.node_mesh = new THREE.Mesh(this.geometries.sphere, plain_material);
+        this.node_mesh.position.copy(this.main.position);
+        this.node_scene.add(this.node_mesh);
+        this.node_cameras = { plane: new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.1, 10), sphere: new THREE.PerspectiveCamera(30, 1, 0.1, 10) };
+        for (const camera of Object.values(this.node_cameras)) camera.position.set(0, 0.5, 2);
+        this.node_plane = new THREE.PlaneGeometry(1, 1);
+
         this.time = 0;
         this.last_frame = performance.now();
     }
@@ -166,6 +175,28 @@ export class ThreePreview {
         this.last_frame = now;
         this.time += dt;
         return dt;
+    }
+
+    // Draws the value of a node in the middle of the canvas, where it is at the same place for any renderer. The preview is drawn
+    // over it in the same frame, so it is never seen.
+    drawPreview(material, shader, side) {
+        const size = this.renderer.getSize(new THREE.Vector2());
+        side = Math.floor(Math.min(side, size.x, size.y));
+        if (side < 16) return null;
+        const ratio = this.renderer.getPixelRatio();
+        const x = Math.floor((size.x - side) / 2), y = Math.floor((size.y - side) / 2);
+        this.node_mesh.geometry = shader.shape === 'plane' ? this.node_plane : this.geometries.sphere;
+        this.node_mesh.material = material;
+        this.renderer.setViewport(x, y, side, side);
+        this.renderer.render(this.node_scene, this.node_cameras[shader.shape]);
+        this.renderer.setViewport(0, 0, size.x, size.y);
+        // one pixel less at each side: where it starts is rounded
+        return { canvas: this.canvas, x: Math.floor(x * ratio) + 1, y: Math.floor(y * ratio) + 1, side: Math.floor(side * ratio) - 2 };
+    }
+
+    disposePreview(material) {
+        if (this.node_mesh.material === material) this.node_mesh.material = this.plain_material;
+        material.dispose();
     }
 
     updateView(view, target) {

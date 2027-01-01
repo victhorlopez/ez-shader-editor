@@ -3,8 +3,9 @@
  * each renderer can make its own textures from them.
  */
 export class Textures {
-    entries = {}; // name: {cube, source}, source is null while it is loading
+    entries = {}; // name: {id, cube, source}, source is null while it is loading
     renderer = null;
+    last_id = 0;
     environment = null;
 
     // onLoad is called when there is a new image to draw in the graph
@@ -13,7 +14,7 @@ export class Textures {
     }
 
     add(name, is_cube) {
-        const entry = this.entries[name] = { cube: !!is_cube, source: null };
+        const entry = this.entries[name] = { id: ++this.last_id, cube: !!is_cube, source: null };
         this.update(name);
         return entry;
     }
@@ -60,6 +61,12 @@ export class Textures {
     getImage(name) {
         const entry = this.entries[name === 'cube_default' ? this.environment : name];
         return entry && !entry.cube && entry.source instanceof Image ? entry.source : null;
+    }
+
+    // changes when there is another image with the same name
+    getState(name) {
+        name = name === 'cube_default' ? this.environment : name;
+        return [name, this.entries[name]?.source ? this.entries[name].id : 0];
     }
 
     setEnvironment(name, url) {

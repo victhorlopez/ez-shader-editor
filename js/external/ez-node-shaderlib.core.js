@@ -426,6 +426,15 @@ ShaderConstructor.createShader = function (properties , albedo,normal,emission,s
     return shader;
 }
 
+// Only the value of `code`, a vec3, without light. For the previews of the nodes.
+ShaderConstructor.createPreview = function (code) {
+    var none = EZShaderLib.EMPTY_CODE;
+    return {
+        vertex_code: this.createVertexCode({}, code, none, none, none, none, none, none, none, none),
+        fragment_code: this.createFragmentCode({}, code, none, none, none, none, none, none, none, none, true)
+    };
+}
+
 ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emission,specular,gloss,alpha,alphaclip, refraction, offset) {
 
     var t = EZShaderLib.target;
@@ -521,7 +530,7 @@ ShaderConstructor.createVertexCode = function (properties ,albedo,normal,emissio
     return r;
 }
 
-ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emission,specular,gloss,alpha,alphaclip, refraction, offset) {
+ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emission,specular,gloss,alpha,alphaclip, refraction, offset, is_unlit) {
 
     var t = EZShaderLib.target;
 
@@ -544,7 +553,7 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
 //    for (var line in gloss.fragment.includes) { includes[line] = 1; }
 //    for (var line in alpha.fragment.includes) { includes[line] = 1; }
 //    for (var line in offset.fragment.includes) { includes[line] = 1; }
-    if(albedo.fragment !== EZShaderLib.EMPTY_CODE.fragment)
+    if(albedo.fragment !== EZShaderLib.EMPTY_CODE.fragment && !is_unlit)
         albedo.fragment.addHeaderLine("uniform samplerCube u_cube_default_texture;\n");
 
 
@@ -620,6 +629,9 @@ ShaderConstructor.createFragmentCode = function (properties, albedo,normal,emiss
     for(var i in sorted_map){
         r += "      "+sorted_map[i][1].str;
     }
+
+    if(is_unlit)
+        return r + "      "+t.output+" = vec4("+albedo.getOutputVar()+", 1.0);\n}";
 
     if(has_alphaclip) {
         r += "       if ("+alphaclip.getOutputVar()+" < u_alpha_threshold)\n" +
@@ -1839,6 +1851,7 @@ EZShaderLib.glsl_helpers = {
  *   getInputDefault(name, material)   value of an input of Output that is not connected, when a material that has it is mixed
  *                                  with one that does not. The same number for the three channels of a color
  *   exportFile(shader, flags)      returns {name, content}, what is given to the user
+ *   createPreview(code)            a shader that only shows a ShaderCode, a vec3, without light
  *
  *   label                          name shown to people
  *   has_branches                   if `branch` writes the codes. If not, they have to be written before
@@ -1931,6 +1944,8 @@ EZShaderLib.glsl = {
     sceneDepth: function(name) { return this.declare("float", name, "1000.0"); },
 
     helper: function(name) { return EZShaderLib.glsl_helpers[name]; },
+
+    createPreview: function(code) { return ShaderConstructor.createPreview(code); },
 
     reflectedVector: function()
     {
@@ -2476,6 +2491,8 @@ EZShaderLib.targets["three-nodes"] = {
     {
         return "vec4(" + EZShaderLib.toLinear(rgba).map(function(value){ return value.toFixed(5); }).join(",") + ")";
     },
+
+    createPreview: function(code) { return this.createShader("basic", {albedo: code}); },
 
     /**
      * Writes a function body that makes the material

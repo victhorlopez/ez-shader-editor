@@ -75,6 +75,9 @@ Renderers and targets
 Each option of "Export as" is a renderer, that draws the preview, with its target, that is how its code is written. [ez-render](https://github.com/victhorlopez/ez-render) is hidden, but `?renderer=ez` in the address still opens it.
 `?backend=webgl` draws the node materials without WebGPU.
 
+Each node shows an image of its value: a square, or a sphere if it depends on the mesh or the camera. The eye in its title hides it, and that is saved with the graph. The Previews button hides all of them.
+`src/editor/previews.js` decides which ones are made again, and the renderer draws them in the canvas of the preview. ez-render does not have them.
+
 To add a renderer, write a file in `js/renderers` and add it to `src/editor/renderers.js`, that explains what it has to do.
 Only the files in `js/renderers` can use an engine: the rest of the editor does not know which one is running.
 To add a target, write a file in `src/targets` of ez-node-shaderlib. `glsl.js` explains what it needs.
