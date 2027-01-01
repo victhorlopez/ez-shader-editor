@@ -136,7 +136,7 @@ test('a slider moves with a finger, and not when it scrolls', async ({ editor, p
     const fingers = await open(editor, page);
     await page.locator('#tab_Properties').tap();
     const slider = row(page, '#Properties', 'light_dir_x').locator('.slider');
-    const value = () => page.evaluate(() => vik.app.scene_properties.light_dir_x);
+    const value = () => page.evaluate(() => vik.app.document.scene_properties.light_dir_x);
     const { x, y, width, height } = await slider.boundingBox();
     const at = (part) => ({ x: x + width * part, y: y + height / 2 });
     await fingers.drag([at(0.5)], [at(0.9)]);
@@ -220,7 +220,7 @@ test('a graph and a mesh are opened from files', async ({ editor, page }) => {
     await page.locator('#phone_mesh').tap();
     const mesh = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nvn 0 0 1\nf 1/1/1 2/2/1 3/3/1\n';
     await choose(page.locator('#open_mesh'), { name: 'mine.obj', mimeType: 'text/plain', buffer: Buffer.from(mesh) });
-    await expect.poll(() => page.evaluate(() => vik.app.view.mesh)).toBe('drop_mesh');
+    await expect.poll(() => page.evaluate(() => vik.app.preview.view.mesh)).toBe('drop_mesh');
     await choose(page.locator('#open_mesh'), { name: 'mine.fbx', mimeType: 'text/plain', buffer: Buffer.from('') });
     await expect(page.getByText('Only .glb and .obj')).toBeVisible();
 });

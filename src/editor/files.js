@@ -54,6 +54,11 @@ export class Files {
         });
     }
 
+    // A new graph, one of `kinds`
+    clear(kind = 'material') {
+        return this.openGraph(kind === 'postprocess' ? 'empty_postprocess.json' : 'empty_graph.json');
+    }
+
     // A link of createLink, or only its snippet. Returns if it could be opened
     async openLink(text) {
         const request = ++this.request;

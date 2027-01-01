@@ -79,7 +79,7 @@ function compare(page, images) {
 // The preview alone, without the grid
 async function takePreview(page) {
     const result = await page.evaluate(async () => {
-        vik.app.view.show_grid = false;
+        vik.app.preview.view.show_grid = false;
         await vik.app.settle();
         for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame); // until it is drawn without the grid
         const canvas = document.getElementById('preview_canvas');
@@ -102,7 +102,7 @@ function stopTime(page) {
             }
             testGraph.remove(time);
         }
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
     });
 }
 
@@ -128,7 +128,7 @@ for (const graph of ['lee.json', 'reflection.json', 'instancing_grid.json', 'mos
 async function setLight(page) {
     await page.evaluate(async () => {
         vik.app.setEnvironment('studio.jpg');
-        Object.assign(vik.app.scene_properties, { environment_intensity: 1.6, environment_rotation: 70, tone_mapping: 'AgX' });
+        Object.assign(vik.app.document.scene_properties, { environment_intensity: 1.6, environment_rotation: 70, tone_mapping: 'AgX' });
         await vik.app.settle();
     });
     await page.waitForTimeout(500); // the materials are compiled again with it
@@ -358,11 +358,11 @@ test.describe('the .glb', () => {
             await stopTime(page);
             await page.evaluate((mesh) => {
                 testGraph.material = 'standard';
-                if (mesh) vik.app.setMesh(mesh);
-                Object.assign(vik.app.view, { show_skybox: false, show_environment: false, show_grid: false });
-                vik.app.scene_properties.light_dir_x = vik.app.scene_properties.light_dir_y = vik.app.scene_properties.light_dir_z = 1;
-                vik.app.scene_properties.color = '#ffffff';
-                vik.app.compile(true, true);
+                if (mesh) vik.app.preview.setMesh(mesh);
+                Object.assign(vik.app.preview.view, { show_skybox: false, show_environment: false, show_grid: false });
+                vik.app.document.scene_properties.light_dir_x = vik.app.document.scene_properties.light_dir_y = vik.app.document.scene_properties.light_dir_z = 1;
+                vik.app.document.scene_properties.color = '#ffffff';
+                vik.app.compiler.compile(true, true);
             }, mesh);
             await editor.expectCompiled();
             const preview = await takePreview(page);
@@ -408,9 +408,9 @@ const onlyNodes = (renderer) => test.skip(renderer !== 'three-nodes', 'only the 
 // The preview with the post-processes, and without them
 async function takeBoth(page) {
     const image = await takePreview(page);
-    await page.evaluate(() => vik.app.togglePostProcess());
+    await page.evaluate(() => vik.app.preview.toggle('show_postprocess'));
     const without = await takePreview(page);
-    await page.evaluate(() => vik.app.togglePostProcess());
+    await page.evaluate(() => vik.app.preview.toggle('show_postprocess'));
     return { ...image, without: without.image };
 }
 
@@ -450,8 +450,8 @@ for (const format of ['scene', 'react']) {
         onlyNodes(renderer);
         await editor.open('lee.json');
         await page.evaluate(async () => {
-            for (const name of ['Outline', 'Vignette', 'Pixelate', 'Pixelate']) await vik.app.addEffect(name);
-            vik.app.toggleEffect(vik.app.postprocess[1]);
+            for (const name of ['Outline', 'Vignette', 'Pixelate', 'Pixelate']) await vik.app.effects.add(name);
+            vik.app.effects.toggle(vik.app.effects.list[1]);
         });
         await editor.expectCompiled();
         const both = await takeBoth(page);
@@ -471,7 +471,7 @@ test('a material alone does not have its post-processes', async ({ editor, page,
     onlyNodes(renderer);
     await editor.open('lava.json');
     const before = (await exportFile(page)).data.toString();
-    await page.evaluate(() => vik.app.addEffect('Outline'));
+    await page.evaluate(() => vik.app.effects.add('Outline'));
     expect((await exportFile(page)).data.toString()).toBe(before);
     await page.locator('#export_code').click();
     await expect(page.locator('#export_postprocess')).toHaveCount(0);
@@ -497,7 +497,7 @@ function addTint(page) {
         image.connect(1, mix, 1);
         number.connect(0, mix, 2);
         mix.connect(0, graph.getOutputNode(), 0);
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
         await vik.app.settle();
     });
 }

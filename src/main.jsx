@@ -19,7 +19,7 @@ function start(kept) {
     };
 
     // For the tests and the console of the browser, nothing here uses it
-    window.vik = { app: editor, agent, ui: { updateLeftPanel: (node) => editor.select(node) }, lib: { EZShaderLib, LGraphMaterial, ShaderGraph }, stop, start };
+    window.vik = { app: editor, agent, ui: { updateLeftPanel: (node) => editor.inspector.select(node) }, lib: { EZShaderLib, LGraphMaterial, ShaderGraph }, stop, start };
 
     root.render(<App editor={editor} agent={agent} />);
     connect(agent);

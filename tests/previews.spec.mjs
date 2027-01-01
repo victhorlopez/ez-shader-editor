@@ -16,7 +16,7 @@ function build(page, nodes, links) {
             testGraph.add(made[name]);
         }
         for (const [from, slot, to, input] of links) made[from].connect(slot, made[to], input);
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
         return Object.fromEntries(Object.entries(made).map(([name, node]) => [name, node.id]));
     }, [nodes, links]);
 }
@@ -47,7 +47,7 @@ test('a mix shows its color, without being connected to Output', async ({ editor
     await page.evaluate((ids) => {
         testGraph.getNodeById(ids.mix).properties.alpha = 0;
         testGraph.getNodeById(ids.double).properties.B = 1;
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
     }, ids);
     await expectColor(page, ids.mix, [255, 0, 0]);
     await expectColor(page, ids.double, [255, 0, 0]);
@@ -87,7 +87,7 @@ test('each node can hide its preview, and it is saved', async ({ editor, page })
 
     const opened = await page.evaluate((id) => {
         testGraph.configure(JSON.parse(JSON.stringify(testGraph.serialize())));
-        vik.app.draw();
+        vik.app.graph_view.draw();
         return !!testGraph.getNodeById(id).flags.hide_preview;
     }, ids.mix);
     expect(opened).toBe(true);
@@ -124,7 +124,7 @@ test('only what depends on the time is drawn again', async ({ editor, page }) =>
 
 // SceneDepth and a Mul, so the value fits in a color
 async function buildDepth(page, mode, factor) {
-    await page.evaluate(() => { vik.app.view.mesh = 'pool'; });
+    await page.evaluate(() => { vik.app.preview.view.mesh = 'pool'; });
     return build(page, { depth: ['coordinates/SceneDepth', { mode }], mul: ['math/Mul', { B: factor }] }, [['depth', 0, 'mul', 0]]);
 }
 
@@ -137,7 +137,7 @@ test('SceneDepth shows the depth of the scene, seen by its camera', async ({ edi
         await page.evaluate(() => testGraph.clear());
         const { depth, mul } = await buildDepth(page, mode, factor);
         const read = async () => toLinear((await getColor(page, mul))?.[0] ?? 0) / factor;
-        const move = (k) => page.evaluate((k) => { vik.app.view.camera = [0, 0.5 + 1.5 * k, 2.6 * k]; }, k);
+        const move = (k) => page.evaluate((k) => { vik.app.preview.view.camera = [0, 0.5 + 1.5 * k, 2.6 * k]; }, k);
         await expect.poll(() => getColor(page, depth)).not.toBe(null);
         // the point that is seen is the same, from 3 and from 6. What is between the surface and the sand does not change
         for (const [k, expected] of [[1, near], [2, far]]) {
@@ -187,7 +187,7 @@ test('the modes of SceneDepth compile in both shaders, and the older graphs have
             depth.properties.mode = mode;
             depth.connect(0, output, output.inputs.findIndex((input) => input.name === 'emission'));
             depth.connect(0, output, output.inputs.findIndex((input) => input.name === 'vertex offset'));
-            vik.app.compile(true, true);
+            vik.app.compiler.compile(true, true);
         }, mode);
         await editor.expectCompiled();
     }
@@ -215,7 +215,7 @@ test('the preview of every palette node compiles', async ({ editor, page }) => {
                 }
             });
         });
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
         for (let i = 0; i < 200 && nodes.some((node) => !vik.app.previews.getImage(node)); ++i) await new Promise((resolve) => setTimeout(resolve, 50));
         return nodes.filter((node) => !vik.app.previews.getImage(node)).map((node) => node.type);
     });
@@ -227,7 +227,7 @@ for (const file of fs.readdirSync('graphs').filter((name) => name.endsWith('.jso
         test.skip(!canDraw(renderer, file), 'only the node materials can draw it');
         await editor.open(file);
         const overlaps = await page.evaluate(() => {
-            vik.app.draw();
+            vik.app.graph_view.draw();
             const boxes = vik.app.graph._nodes.map(({ id, pos, size }) => ({ id, left: pos[0], top: pos[1] - 30, right: pos[0] + size[0], bottom: pos[1] + size[1] }));
             return boxes.flatMap((a, i) => boxes.slice(i + 1)
                 .filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map((b) => `${a.id} ${b.id}`));
@@ -242,7 +242,7 @@ test('nodes with the same code have their own image', async ({ editor, page, ren
     const names = ['one', 'two', 'three', 'four'];
     const nodes = Object.fromEntries(names.flatMap((name, i) => [[name, ['constants/Number', { value: i / 4 }]], [`${name}_copy`, ['math/Max', { B: 0 }]]]));
     const ids = await build(page, nodes, names.map((name) => [name, 0, `${name}_copy`, 0]));
-    await page.evaluate(() => vik.app.zoomToFit());
+    await page.evaluate(() => vik.app.graph_view.zoomToFit());
     for (const [i, name] of names.entries()) {
         const value = renderer === 'three' ? 255 * i / 4 : [0, 137, 188, 225][i];
         await expectColor(page, ids[`${name}_copy`], [value, value, value]);

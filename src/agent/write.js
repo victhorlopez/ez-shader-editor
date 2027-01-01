@@ -87,7 +87,7 @@ function setProperties(editor, node, properties, materials) {
         } else if (node.getTextureUniform && name === 'name') {
             setImage(editor, node, value, label);
         } else {
-            editor.setNodeProperty(node, row, readValue(row, value, label));
+            editor.inspector.setNodeProperty(node, row, readValue(row, value, label));
         }
     }
 }

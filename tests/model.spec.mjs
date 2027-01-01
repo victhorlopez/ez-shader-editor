@@ -99,18 +99,18 @@ test('a model is chosen, seen, and changed by another one', async ({ editor, pag
     await page.locator('#drop_mesh').scrollIntoViewIfNeeded();
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#drop_mesh').click()]);
     await chooser.setFiles({ name: 'mine.GLB', mimeType: '', buffer: createGlb({ nodes: [{ mesh: 0 }], meshes: [square] }) });
-    await expect.poll(() => page.evaluate(() => vik.app.shows_model)).toBe(true);
+    await expect.poll(() => page.evaluate(() => vik.app.preview.shows_model)).toBe(true);
     await editor.expectCompiled();
     await page.locator('#box').click();
-    expect(await page.evaluate(() => vik.app.shows_model)).toBe(false);
+    expect(await page.evaluate(() => vik.app.preview.shows_model)).toBe(false);
     await page.locator('#drop_mesh').click(); // it is there, so nothing is asked
-    expect(await page.evaluate(() => vik.app.shows_model)).toBe(true);
+    expect(await page.evaluate(() => vik.app.preview.shows_model)).toBe(true);
 
     // a broken one does not remove it
     await chooseModel(page, 'bad.glb', Buffer.from('nothing'));
     await expect(page.getByText('bad.glb could not be used')).toBeVisible();
     await page.getByRole('button', { name: 'Ok' }).click();
-    expect(await page.evaluate(() => vik.app.shows_model)).toBe(true);
+    expect(await page.evaluate(() => vik.app.preview.shows_model)).toBe(true);
     await chooseModel(page, 'mine.fbx', Buffer.from('nothing'));
     await expect(page.getByText('Only .glb and .obj')).toBeVisible();
     await page.getByRole('button', { name: 'Ok' }).click();
@@ -122,8 +122,8 @@ test('a model is chosen, seen, and changed by another one', async ({ editor, pag
     await editor.expectCompiled();
 
     // and it is there with the other renderer
-    await page.evaluate((id) => vik.app.setRenderer(id), editor.renderer === 'three' ? 'three-nodes' : 'three');
-    expect(await page.evaluate(() => vik.app.shows_model)).toBe(true);
+    await page.evaluate((id) => vik.app.preview.setRenderer(id), editor.renderer === 'three' ? 'three-nodes' : 'three');
+    expect(await page.evaluate(() => vik.app.preview.shows_model)).toBe(true);
     expect(editor.errors).toEqual([]);
 });
 
@@ -137,7 +137,7 @@ for (const [name, file, buffer] of [['.glb', 'mine.glb', createGlb({ nodes: [{ m
         expect(saved.model.type).toBe(name.slice(1));
         expect(Buffer.from(saved.model.data, 'base64').equals(buffer)).toBe(true);
         // only there
-        expect(await page.evaluate(() => 'model' in vik.app.getContent())).toBe(false);
+        expect(await page.evaluate(() => 'model' in vik.app.document.getContent())).toBe(false);
 
         // without it
         await page.locator('#download_code').click();
@@ -153,9 +153,9 @@ for (const [name, file, buffer] of [['.glb', 'mine.glb', createGlb({ nodes: [{ m
         }, content);
         await editor.open('empty_graph.json');
         await drop({ ...saved, model: undefined });
-        await expect.poll(() => page.evaluate(() => vik.app.view.mesh)).toBe('lee');
+        await expect.poll(() => page.evaluate(() => vik.app.preview.view.mesh)).toBe('lee');
         await drop(saved);
-        await expect.poll(() => page.evaluate(() => vik.app.shows_model)).toBe(true);
+        await expect.poll(() => page.evaluate(() => vik.app.preview.shows_model)).toBe(true);
         expect(await page.evaluate(() => vik.app.history.can_undo)).toBe(true);
 
         // one that is wrong is not used, and the graph is opened

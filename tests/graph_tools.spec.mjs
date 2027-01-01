@@ -13,7 +13,7 @@ const code = (page) => page.evaluate(() => {
 function divideLinks(page, times = 1) {
     return page.evaluate((times) => {
         const canvas = testGraph.list_of_graphcanvas[0];
-        vik.app.live_update = false; // it is compiled once, at the end
+        vik.app.compiler.live_update = false; // it is compiled once, at the end
         for (const id of Object.keys(testGraph.links)) {
             let link = testGraph.links[id];
             for (let i = 0; i < times; ++i) {
@@ -22,8 +22,8 @@ function divideLinks(page, times = 1) {
                 link = testGraph.links[node.outputs[0].links[0]];
             }
         }
-        vik.app.live_update = true;
-        vik.app.compile(true, true);
+        vik.app.compiler.live_update = true;
+        vik.app.compiler.compile(true, true);
         return testGraph.findNodesByType('tools/Reroute').length;
     }, times);
 }
@@ -33,7 +33,7 @@ for (const [part, files] of inParts(listed, 5)) {
         test.setTimeout(90000);
         await editor.open('empty_graph.json');
         for (const graph of files.filter((file) => canDraw(renderer, file))) {
-            await page.evaluate((graph) => vik.app.openGraph(graph), graph);
+            await page.evaluate((graph) => vik.app.files.openGraph(graph), graph);
             const before = await code(page);
             const links = await page.evaluate(() => testGraph._nodes.flatMap(({ inputs }) => inputs || []).filter(({ link }) => link != null && testGraph.links[link]).length);
             const red = () => page.evaluate(() => Object.values(testGraph.links).filter(({ color }) => color).length);
@@ -50,8 +50,8 @@ test('reroutes in a row are saved, and can be inside of a material', async ({ ed
     const before = await code(page);
     await divideLinks(page, 2);
     expect(await code(page)).toBe(before);
-    const saved = await page.evaluate(() => JSON.parse(JSON.stringify(vik.app.getContent())));
-    await page.evaluate((saved) => vik.app.setContent(saved), saved);
+    const saved = await page.evaluate(() => JSON.parse(JSON.stringify(vik.app.document.getContent())));
+    await page.evaluate((saved) => vik.app.document.setContent(saved), saved);
     expect(await code(page)).toBe(before);
     await editor.expectCompiled();
 
@@ -64,7 +64,7 @@ test('reroutes in a row are saved, and can be inside of a material', async ({ ed
         testGraph.add(node);
         node.setMaterial(testGraph.addMaterial('rock', data));
         node.connect(0, output, output.findInputSlot('material'));
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
     }, data);
     await asMaterial(saved);
     const channels = await page.evaluate(() => testGraph.findNodesByType('materials/Material')[0].outputs.map(({ name, type }) => `${name}:${type}`));
@@ -111,12 +111,12 @@ test('a Reroute has the type of its origin', async ({ editor, page }) => {
         steps.push(link(second, output, 0));
         steps.push(second.outputs[0].type);
         steps.push(link(second, first)); // a loop
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
         testGraph.list_of_graphcanvas[0].draw(true, true);
         return steps;
     });
     expect(result.slice(0, 9)).toEqual([true, true, false, true, 'float', false, true, true, 'vec4']);
-    expect(await page.evaluate(() => vik.app.material_error)).toBe(null);
+    expect(await page.evaluate(() => vik.app.compiler.material_error)).toBe(null);
 });
 
 test('the menu of a link adds a Reroute', async ({ editor, page }) => {
@@ -175,7 +175,7 @@ for (const [part, files] of inParts(listed, 4)) {
             return { overlaps, backwards, groups, out };
         });
         for (const graph of files.filter((file) => canDraw(renderer, file))) {
-            await page.evaluate((graph) => vik.app.openGraph(graph), graph);
+            await page.evaluate((graph) => vik.app.files.openGraph(graph), graph);
             const before = await read();
             const shader = await code(page);
             await page.evaluate(() => vik.app.arrange());
@@ -213,10 +213,10 @@ test('a graph is reorganized and centered when it is opened', async ({ editor, p
 
     // one saved with all its nodes in the same place, seen from far away
     const steps = await page.evaluate(() => {
-        const content = JSON.parse(JSON.stringify(vik.app.getContent()));
+        const content = JSON.parse(JSON.stringify(vik.app.document.getContent()));
         for (const node of content.nodes) node.pos = [5000, 5000];
         content.groups = [];
-        vik.app.setContent(content);
+        vik.app.document.setContent(content);
         return vik.app.history.can_undo;
     });
     expect(steps).toBe(true); // opening it
@@ -263,7 +263,7 @@ test('Ctrl+F finds the nodes by their title and type', async ({ editor, page }) 
     const input = page.locator('#find input');
     await expect(input).toBeFocused();
     await page.keyboard.type('math/');
-    const total = await page.evaluate(() => vik.app.findNodes('math/').length);
+    const total = await page.evaluate(() => vik.app.graph_view.findNodes('math/').length);
     expect(total).toBeGreaterThan(1);
     await expect(page.locator('#find_count')).toHaveText(`1/${total}`);
     const selected = () => page.evaluate(() => Object.keys(testGraph.list_of_graphcanvas[0].selected_nodes).join());

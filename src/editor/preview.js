@@ -3,6 +3,7 @@ import { getHdr, paths } from './assets.js';
 import { readValues } from './format.js';
 import { LiteGraph } from './libraries.js';
 import { getModelSize, packModel, readModelFile } from './model.js';
+import { saveChoice } from './preferences.js';
 import { renderers } from './renderers.js';
 import { default_flags, default_mesh, getEnvironment, model_mesh } from './scene.js';
 import { getSize } from './size.js';
@@ -123,6 +124,32 @@ export class Preview {
         }
     }
 
+    chooseRenderer(id) {
+        saveChoice('export', id);
+        return this.setRenderer(id);
+    }
+
+    // The ones for the menu: without the hidden ones, unless the address asks for one
+    getRenderers() {
+        const asked = new URLSearchParams(document.location.search).get('renderer');
+        return Object.entries(renderers).filter(([id, { hidden }]) => !hidden || id === asked).map(([id, { label }]) => ({ id, label }));
+    }
+
+    // if the light and the environment can be turned off: the raw shaders have their own light
+    get has_lighting() {
+        return !!this.renderer?.has_lighting;
+    }
+
+    // if it can also draw the images inside of the nodes
+    get has_node_previews() {
+        return !!this.renderer?.drawPreview;
+    }
+
+    // if it can be captured from another place
+    get can_look_around() {
+        return !!this.renderer?.lookFrom;
+    }
+
     // ---- What is saved with a graph
 
     getContent() {
@@ -155,14 +182,10 @@ export class Preview {
         this.view.mesh = name;
     }
 
-    // `name` is show_grid or show_skybox
-    toggleBackground(name) {
-        this.view[name] = this.#background[name] = !this.view[name];
-    }
-
-    // `name` is one of the others, that are not saved
+    // `name` is one of the show_... of the view
     toggle(name) {
         this.view[name] = !this.view[name];
+        if (name in this.#background) this.#background[name] = this.view[name];
         this.#options.onChange();
     }
 

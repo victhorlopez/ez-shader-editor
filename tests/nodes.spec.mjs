@@ -35,9 +35,9 @@ async function tryNode({ type, slot = 0, sources = {}, rejectedFirst = false }) 
     }
     if (!used) return 'the output connects to nothing';
 
-    vik.app.compile(true, true);
-    await vik.app.ready;
-    if (vik.app.material_error !== null) return `the shader does not compile: ${vik.app.material_error}`;
+    vik.app.compiler.compile(true, true);
+    await vik.app.compiler.ready;
+    if (vik.app.compiler.material_error !== null) return `the shader does not compile: ${vik.app.compiler.material_error}`;
     // node materials are built when they are drawn
     if (testGraph.shader_output.material_code) await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     return null;
@@ -147,9 +147,9 @@ test('a texture without image can feed any node', async ({ editor, page }) => {
             texture.connect(1, node, 0);
             node.connect(0, output, 0);
             if (output.inputs[0].link == null) node.connect(0, output, 5);
-            vik.app.compile(true, true);
-            await vik.app.ready;
-            if (vik.app.material_error !== null) failures.push(type);
+            vik.app.compiler.compile(true, true);
+            await vik.app.compiler.ready;
+            if (vik.app.compiler.material_error !== null) failures.push(type);
         }
         return failures;
     });
@@ -195,9 +195,9 @@ for (const type of ['math/Clamp', 'math/SmoothStep', 'math/Mix', 'math/If', 'mat
                     const output = create('core/Output');
                     const node = create(type);
                     const check = async (step) => {
-                        vik.app.compile(true, true);
-                        await vik.app.ready;
-                        if (vik.app.material_error !== null) failures.push(`${name}, ${source}, ${step}`);
+                        vik.app.compiler.compile(true, true);
+                        await vik.app.compiler.ready;
+                        if (vik.app.compiler.material_error !== null) failures.push(`${name}, ${source}, ${step}`);
                     };
                     node.connect(0, output, slot);
                     await check('nothing connected');
@@ -323,7 +323,7 @@ test('HeightToNormal has a slope for each pixel, with any height', async ({ edit
             }
             bump.connect(0, output, 1);
             if (output.inputs[1].link == null || bump.inputs[0].link == null) throw new Error(`${height} is not connected`);
-            vik.app.compile(true, true);
+            vik.app.compiler.compile(true, true);
         }, height);
         const { fragment } = await editor.expectCompiled();
         if (height === 'depth') expect(fragment).toMatch(/dFdx\(scene_depth_\d+\)/);
@@ -345,7 +345,7 @@ test('the vertex offset can use the position and the direction of the camera', a
             node.connect(0, split, 0);
             split.connect(1, output, 8);
             if (output.inputs[8].link == null) throw new Error(`${type} is not connected`);
-            vik.app.compile(true, true);
+            vik.app.compiler.compile(true, true);
         }, type);
         const { vertex } = await editor.expectCompiled();
         expect(vertex, type).toMatch(new RegExp(`${variable} = [^]*(pos \\+=|positionNode =)[^;]*${variable}\\.y`));
@@ -370,7 +370,7 @@ function connectChain({ chain, input, properties = {} }) {
         node.connect(slot, next, position);
         if (next.inputs[position].link == null) throw new Error(`${type} is not connected`);
     });
-    vik.app.compile(true, true);
+    vik.app.compiler.compile(true, true);
 }
 
 test('the vertex offset is along the normal with a float, and in any direction with a vec3', async ({ editor, page }) => {
@@ -446,7 +446,7 @@ test('the gradient has the colors of its stops', async ({ editor, page }) => {
                 const node = testGraph.findNodesByType('procedural/Gradient')[0];
                 node.properties.stops = stops;
                 node.updateStops();
-                vik.app.compile(true, true);
+                vik.app.compiler.compile(true, true);
                 return Object.keys(node.options).filter((name) => name.startsWith('color_') && !node.options[name].hidden).length;
             }, stops);
             expect(shown).toBe(stops);
@@ -469,7 +469,7 @@ test('the colors over the limit compile with vec3 and vec4, in both shaders', as
 test('the noises of older graphs are smooth, and they can have another type', async ({ editor, page }) => {
     await editor.open('wood.json');
     const before = (await editor.expectCompiled()).fragment;
-    await page.evaluate(() => vik.app.select(testGraph.findNodesByType('procedural/Noise')[0]));
+    await page.evaluate(() => vik.app.inspector.select(testGraph.findNodesByType('procedural/Noise')[0]));
     await editor.property('Type').locator('select').selectOption('Ridged');
     expect(before).not.toContain('ridgedNoise');
     await expect.poll(async () => (await editor.expectCompiled()).fragment).toContain('ridgedNoise');
@@ -481,7 +481,7 @@ test('Shape only shows the properties of its shape', async ({ editor, page }) =>
     await page.evaluate(() => {
         const node = LiteGraph.createNode('procedural/Shape');
         testGraph.add(node);
-        vik.app.select(node);
+        vik.app.inspector.select(node);
     });
     await expect(editor.property('sides')).toHaveCount(0);
     await editor.property('shape').locator('select').selectOption('Polygon');

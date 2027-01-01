@@ -71,8 +71,8 @@ test.describe('in the previews', () => {
                 });
                 return node.id;
             });
-            vik.app.compile(true, true);
-            vik.app.zoomToFit();
+            vik.app.compiler.compile(true, true);
+            vik.app.graph_view.zoomToFit();
             return ids;
         }, values);
         for (const [i, [name, , , , result]] of values.entries()) {
@@ -98,8 +98,8 @@ test.describe('in the previews', () => {
             front.connect(0, copy, 0);
             const normal = add('coordinates/PixelNormalWS', 600), blend = add('math/NormalBlend', 800);
             normal.connect(0, blend, 0); // the other ones are also the normal of the mesh, so nothing changes
-            vik.app.compile(true, true);
-            vik.app.zoomToFit();
+            vik.app.compiler.compile(true, true);
+            vik.app.graph_view.zoomToFit();
             return { screen: screen.id, front: copy.id, normal: normal.id, blend: blend.id };
         });
         const expectColor = (id, x, y, getExpected) => expect.poll(async () => {
@@ -132,7 +132,7 @@ test.describe('in the previews', () => {
             uv.connect(0, texture, 0);
             texture.connect(1, copy, 0);
             triplanar.connect(1, other, 0);
-            vik.app.compile(true, true);
+            vik.app.compiler.compile(true, true);
             vik.app.showNode?.(other);
             return [copy.id, other.id];
         });
@@ -176,10 +176,10 @@ for (const [part, nodes] of inParts(new_nodes, 6)) {
                             from.connect(output_slot, output, use === 'vertex' ? 8 : 5);
                         }
                     }
-                    vik.app.compile(true, true);
-                    await vik.app.ready;
+                    vik.app.compiler.compile(true, true);
+                    await vik.app.compiler.ready;
                     if (testGraph.shader_output.material_code) await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))); // it is built when it is drawn
-                    return vik.app.material_error;
+                    return vik.app.compiler.material_error;
                 }, { type, slot, properties, use });
                 expect(error, `${type} ${JSON.stringify(properties || {})}, ${use}`).toBe(null);
                 await editor.expectCompiled();

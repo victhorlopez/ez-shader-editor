@@ -66,9 +66,9 @@ export function useDesktop(width, height) {
     };
 }
 
-export function DesktopFrame({ layout, actions }) {
+export function DesktopFrame({ layout }) {
     return <>
-        <TopBar is_full_screen={layout.is_full_screen} onFullScreen={layout.toggleFullScreen} {...actions} />
+        <TopBar />
         {layout.strips.map((strip) => <Strip key={strip.side} {...strip} />)}
         {layout.splitters.map((splitter) => <Splitter key={splitter.id} {...splitter} />)}
     </>;

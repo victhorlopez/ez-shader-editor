@@ -1,3 +1,6 @@
+import { Fragment } from 'react';
+import { top_bar } from '../commands.js';
+import { useCommands } from '../useCommands.js';
 import { useEditor } from '../useEditor.js';
 
 const box = `float-left box-border cursor-pointer border border-t-0 border-[#111] border-l-button bg-linear-to-b text-center font-bar text-[16px] font-bold leading-[normal]`;
@@ -23,42 +26,15 @@ function Options({ id, title, value, options, onChange }) {
     </div>;
 }
 
-// The link saves the file. It is written when it is clicked
-function setFile(event, file) {
-    if (!file) return event.preventDefault();
-    event.currentTarget.download = file.name;
-    event.currentTarget.href = file.url;
-}
-
-// The link is for search engines, and to open the page in another tab. A normal click opens the window
-function openHere(event, onOpen) {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
-    onOpen();
-}
-
-export function TopBar({ is_full_screen, onFullScreen, onLoad, onDownload, onExport, onShare, onAgent, has_agent, onNew, onAbout }) {
+// All the commands of the whole editor, and next to Export what it is for
+export function TopBar() {
     const editor = useEditor();
-    const { live_update } = editor;
     return <div className="absolute inset-x-0 top-0 h-[44px] overflow-hidden rounded-[4px] bg-panel text-light">
         <div id="top-buttons" className="ml-[10px]">
-            <Button id="load_graph" icon="fa-upload" onClick={onLoad}>Load</Button>
-            <Button id="download_code" icon="fa-download" onClick={(event) => {
-                if (!editor.shows_model) return setFile(event, editor.saveGraph());
-                event.preventDefault();
-                onDownload();
-            }}>Download</Button>
-            <Button id="export_code" icon="fa-file-code-o" onClick={onExport}>Export</Button>
-            <Options id="renderer_select" title="Export as" value={editor.renderer_id} options={editor.getRenderers()} onChange={(id) => editor.chooseRenderer(id)} />
-            <Button id="share" icon="fa-link" onClick={onShare}>Share</Button>
-            <Button id="use_agent" icon="fa-magic" active={has_agent} title="Make a material with ChatGPT, Claude or another agent" onClick={onAgent}>AI Agent</Button>
-            <Button id="live_update" icon={`fa-refresh ${live_update ? 'fa-spin' : ''}`} active={live_update} onClick={() => editor.setLiveUpdate(!live_update)}>Live Update</Button>
-            <Button id="apply" icon="fa-check-circle" onClick={() => editor.compile(true)}>Apply</Button>
-            {editor.has_previews && <Button id="node_previews" icon={editor.show_previews ? 'fa-eye' : 'fa-eye-slash'} active={editor.show_previews} onClick={() => editor.togglePreviews()}>Previews</Button>}
-            <Button id="clean_graph" icon="fa-file-o" title="Start a new graph" onClick={onNew}>New</Button>
-            <Button id="change_layout" icon="fa-desktop" onClick={onFullScreen}>{is_full_screen ? 'Edit Graph' : 'Full Screen'}</Button>
-            <Button id="about" icon="fa-info" href="about.html" onClick={(event) => openHere(event, onAbout)}>About</Button>
-            <Button id="contact" icon="fa-linkedin-square" href="https://www.linkedin.com/in/victhorlopez/">Contact</Button>
+            {useCommands(top_bar).map(({ id, label, title, icon, href, is_on, run }) => <Fragment key={id}>
+                <Button id={id} icon={icon} active={is_on} title={title} href={href} onClick={run}>{label}</Button>
+                {id === 'export_code' && <Options id="renderer_select" title="Export as" value={editor.preview.renderer_id} options={editor.preview.getRenderers()} onChange={(id) => editor.preview.chooseRenderer(id)} />}
+            </Fragment>)}
         </div>
     </div>;
 }

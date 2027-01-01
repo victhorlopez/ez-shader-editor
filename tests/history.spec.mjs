@@ -8,7 +8,7 @@ const undo = '#undo', redo = '#redo';
 // The graph without what is only calculated
 function content(page) {
     return page.evaluate(() => {
-        const { nodes, links, groups, scene_properties, node_flags, material } = JSON.parse(JSON.stringify(vik.app.getContent()));
+        const { nodes, links, groups, scene_properties, node_flags, material } = JSON.parse(JSON.stringify(vik.app.document.getContent()));
         return {
             nodes: nodes.map(({ id, type, pos, title, properties }) => ({ id, type, pos, title, properties })).sort((a, b) => a.id - b.id),
             links: links.map((link) => link.slice(1, 5).join()).sort(), groups, scene_properties, node_flags, material,
@@ -29,7 +29,7 @@ async function openWithColor(editor) {
 
 const tryContent = (page, data) => page.evaluate((data) => {
     try {
-        vik.app.setContent(data);
+        vik.app.document.setContent(data);
         return null;
     } catch (error) {
         return error.message;
@@ -93,7 +93,7 @@ test('a property that is written or dragged is one step', async ({ editor, page 
         node.pos = [50, 50];
         testGraph.add(node);
         testGraph.list_of_graphcanvas[0].selectNodes([node]);
-        vik.app.select(node);
+        vik.app.inspector.select(node);
     });
     await settle(page);
     const value = () => page.evaluate(() => testGraph.findNodesByType('constants/Number')[0].properties.value);
@@ -122,9 +122,9 @@ test('a property that is written or dragged is one step', async ({ editor, page 
 test('the light, the flags and the material can be undone', async ({ editor, page, renderer }) => {
     await editor.open('empty_graph.json');
     await settle(page);
-    await page.evaluate(() => vik.app.setSetting(vik.app.scene_properties, 'color', '#ff0000'));
+    await page.evaluate(() => vik.app.inspector.setSetting(vik.app.document.scene_properties, 'color', '#ff0000'));
     await settle(page);
-    await page.evaluate(() => vik.app.setSetting(vik.app.view.flags, 'two_sided', true));
+    await page.evaluate(() => vik.app.inspector.setSetting(vik.app.preview.view.flags, 'two_sided', true));
     await settle(page);
     if (renderer === 'three-nodes') {
         await page.locator('#material_select').selectOption('toon');
@@ -133,9 +133,9 @@ test('the light, the flags and the material can be undone', async ({ editor, pag
         await expect(page.locator('#material_select')).toHaveValue('standard');
     }
     await page.locator(undo).click();
-    expect(await page.evaluate(() => [vik.app.view.flags.two_sided, vik.app.scene_properties.color])).toEqual([false, '#ff0000']);
+    expect(await page.evaluate(() => [vik.app.preview.view.flags.two_sided, vik.app.document.scene_properties.color])).toEqual([false, '#ff0000']);
     await page.locator(undo).click();
-    expect(await page.evaluate(() => vik.app.scene_properties.color)).toBe('#ffffff');
+    expect(await page.evaluate(() => vik.app.document.scene_properties.color)).toBe('#ffffff');
     await expect(page.locator(undo)).toBeDisabled();
 });
 
@@ -156,17 +156,17 @@ for (const [part, files] of inParts(graphs, 6)) {
         test.setTimeout(90000);
         await editor.open('empty_graph.json');
         for (const graph of files.filter((file) => canDraw(renderer, file))) {
-            await page.evaluate((graph) => vik.app.openGraph(graph), graph);
+            await page.evaluate((graph) => vik.app.files.openGraph(graph), graph);
             const steps = () => page.evaluate(() => vik.app.history.getVersion());
             const before = await steps();
             await page.evaluate(() => {
                 testGraph.list_of_graphcanvas[0].draw(true, true);
-                vik.app.select(testGraph._nodes[0]);
+                vik.app.inspector.select(testGraph._nodes[0]);
                 testGraph.list_of_graphcanvas[0].bringToFront(testGraph._nodes[0]);
-                vik.app.compile(true, true);
+                vik.app.compiler.compile(true, true);
             });
             await page.evaluate(async () => {
-                await vik.app.ready;
+                await vik.app.compiler.ready;
                 for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame);
                 vik.app.history.finish(); // looks now, without waiting for its timer
             });
@@ -179,7 +179,7 @@ for (const [part, files] of inParts(graphs, 6)) {
 test('undo is the one of the field while it is being written', async ({ editor, page }) => {
     await openWithColor(editor);
     await editor.select('constants/Color');
-    await page.evaluate(() => vik.app.select(testGraph.findNodesByType('core/Output')[0]));
+    await page.evaluate(() => vik.app.inspector.select(testGraph.findNodesByType('core/Output')[0]));
     const input = editor.property('based_on').locator('input');
     await input.click();
     await page.keyboard.type('hello');
@@ -192,15 +192,15 @@ test('undo is the one of the field while it is being written', async ({ editor, 
 
 test('the saved graphs have their format', async ({ editor, page }) => {
     await editor.open('lava_rock.json');
-    expect(await page.evaluate(() => vik.app.getContent().format)).toBe(1);
-    expect(await page.evaluate(() => JSON.parse(decodeURIComponent(vik.app.saveGraph().url.split(',')[1])).format)).toBe(1);
+    expect(await page.evaluate(() => vik.app.document.getContent().format)).toBe(1);
+    expect(await page.evaluate(() => JSON.parse(decodeURIComponent(vik.app.files.saveGraph().url.split(',')[1])).format)).toBe(1);
 });
 
 test('a graph that can not be read is refused, and the other one stays', async ({ editor, page }) => {
     await editor.open('lava_rock.json');
     await settle(page);
     const before = await content(page);
-    const saved = await page.evaluate(() => vik.app.getContent());
+    const saved = await page.evaluate(() => vik.app.document.getContent());
     const unknown = { ...saved, nodes: [...saved.nodes, { ...saved.nodes[0], id: 999, type: 'future/Node' }] };
     const inside = structuredClone(saved);
     Object.values(inside.materials)[0].graph.nodes[0].type = 'future/Inside';
@@ -217,7 +217,7 @@ test('a graph that can not be read is refused, and the other one stays', async (
 
 test('a graph without format is opened, and it can not replace what the graph does', async ({ editor, page }) => {
     await editor.open('lava.json');
-    const data = await page.evaluate(() => ({ ...vik.app.getContent(), format: undefined, serialize: 1, runStep: 'no', onUpdateExecutionOrder: 3 }));
+    const data = await page.evaluate(() => ({ ...vik.app.document.getContent(), format: undefined, serialize: 1, runStep: 'no', onUpdateExecutionOrder: 3 }));
     expect(await tryContent(page, data)).toBe(null);
     await editor.expectCompiled();
 });
@@ -232,7 +232,7 @@ test('an old graph with nodes that were removed is opened, also after saving it'
         links: [[1, 2, 0, 1, 0]],
     })).toBe(null);
     const count = await page.evaluate(() => testGraph._nodes.length);
-    const saved = await page.evaluate(() => JSON.parse(JSON.stringify(vik.app.getContent())));
+    const saved = await page.evaluate(() => JSON.parse(JSON.stringify(vik.app.document.getContent())));
     expect(saved.missing_nodes).toContain('operations/Mix');
     expect(await tryContent(page, saved)).toBe(null);
     expect(await page.evaluate(() => testGraph._nodes.length)).toBe(count);
@@ -241,9 +241,9 @@ test('an old graph with nodes that were removed is opened, also after saving it'
 
 test('a dropped graph has its light', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    const file = await page.evaluate(() => JSON.stringify({ ...vik.app.getContent(), scene_properties: { color: '#00ff00', light_dir_x: 'no' } }));
+    const file = await page.evaluate(() => JSON.stringify({ ...vik.app.document.getContent(), scene_properties: { color: '#00ff00', light_dir_x: 'no' } }));
     await page.evaluate((file) => testGraph.list_of_graphcanvas[0].onDropFile(file, 'green.json'), file);
-    await expect.poll(() => page.evaluate(() => [vik.app.scene_properties.color, vik.app.scene_properties.light_dir_x])).toEqual(['#00ff00', 1]);
+    await expect.poll(() => page.evaluate(() => [vik.app.document.scene_properties.color, vik.app.document.scene_properties.light_dir_x])).toEqual(['#00ff00', 1]);
 });
 
 // ---- Browser
@@ -279,12 +279,12 @@ test('the error of the material is over the preview until it is fixed', async ({
     await page.evaluate(() => {
         window.materials = testGraph.materials;
         testGraph.materials = {};
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
     });
     await expect(page.locator('#material_error')).toContainText('does not have the material');
     await page.evaluate(() => {
         testGraph.materials = window.materials;
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
     });
     await expect(page.locator('#material_error')).toHaveCount(0);
     expect(editor.errors.every((error) => error.includes('does not have the material'))).toBe(true);

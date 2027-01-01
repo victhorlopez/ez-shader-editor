@@ -16,7 +16,7 @@ test('changing the renderer keeps the graph and the view', async ({ editor, page
     await editor.open('reflection.json');
     const nodes = await editor.nodeTypes();
     const before = await editor.expectCompiled();
-    const view = await page.evaluate(() => JSON.stringify(vik.app.view));
+    const view = await page.evaluate(() => JSON.stringify(vik.app.preview.view));
     for (const next of [others[renderer], renderer]) {
         const canvas = await page.locator('#preview_canvas').elementHandle();
         await page.locator('#renderer_select').selectOption(next);
@@ -26,7 +26,7 @@ test('changing the renderer keeps the graph and the view', async ({ editor, page
         if (next === renderer) expect(shader).toEqual(before);
         else expect(shader.fragment).not.toBe(before.fragment);
         expect(await editor.nodeTypes()).toEqual(nodes);
-        expect(await page.evaluate(() => JSON.stringify(vik.app.view))).toBe(view);
+        expect(await page.evaluate(() => JSON.stringify(vik.app.preview.view))).toBe(view);
     }
 });
 
@@ -136,7 +136,7 @@ test('the patterns are the same in every target', async ({ editor, page, rendere
             await page.evaluate(({ type, slot, scale, properties }) => {
                 testGraph.clear();
                 testGraph.material = 'basic';
-                vik.app.view.mesh = 'plane';
+                vik.app.preview.view.mesh = 'plane';
                 const add = (type, properties) => {
                     const node = LiteGraph.createNode(type);
                     Object.assign(node.properties, properties);
@@ -155,7 +155,7 @@ test('the patterns are the same in every target', async ({ editor, page, rendere
                     add('constants/Color', { color: '#000000' }).connect(0, output, 0);
                     add('constants/Number', { value: 0 }).connect(0, output, 3);
                 }
-                vik.app.compile(true, true);
+                vik.app.compiler.compile(true, true);
             }, item);
             await editor.expectCompiled();
             const [red] = await editor.previewColor();
@@ -172,7 +172,7 @@ test('the patterns are the same in every target', async ({ editor, page, rendere
 test('HeightToNormal leans away from what is higher', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await page.evaluate(() => {
-        vik.app.view.mesh = 'plane';
+        vik.app.preview.view.mesh = 'plane';
         const add = (type) => {
             const node = LiteGraph.createNode(type);
             testGraph.add(node);
@@ -186,10 +186,10 @@ test('HeightToNormal leans away from what is higher', async ({ editor, page }) =
         split.connect(0, bump, 0); // higher to the right
         bump.connect(0, output, 1);
         none.connect(0, output, 3);
-        vik.app.compile(true, true);
+        vik.app.compiler.compile(true, true);
     });
     const lit_from = async (x) => {
-        await page.evaluate((x) => Object.assign(vik.app.scene_properties, { light_dir_x: x, light_dir_y: 0, light_dir_z: 0 }), x);
+        await page.evaluate((x) => Object.assign(vik.app.document.scene_properties, { light_dir_x: x, light_dir_y: 0, light_dir_z: 0 }), x);
         await editor.expectCompiled();
         return (await editor.previewColor())[0];
     };

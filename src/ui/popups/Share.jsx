@@ -5,7 +5,7 @@ import { Popup } from './Popup.jsx';
  *
  *   link     what createLink of the editor returns
  *   is_left  if it has to be copied by hand
- *   onCopy   called with the link when the person wants it
+ *   onCopy   called with the link when the person wants it, not needed with is_left
  */
 export function Share({ link, is_left, onCopy, onClosed }) {
     const { url, missing, has_mesh } = link;
