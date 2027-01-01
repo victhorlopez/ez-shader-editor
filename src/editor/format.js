@@ -8,15 +8,16 @@ import { LiteGraph } from './libraries.js';
  * It only goes up when an editor from before would read the graph wrong, and then `upgrades` needs the function that changes
  * the previous format. Another node, or a property that can be missing, does not change it.
  */
-export const FORMAT = 1;
+export const FORMAT = 2;
 
 // By the format that they read. They change the graph, that is called once for it and once for each of its materials.
 const upgrades = {
     0: () => {}, // it only did not have the number
+    1: () => {}, // it did not have the graph of the post-process with the one of the material, see readDocument in postprocess.js
 };
 
 const fields = ['last_node_id', 'last_link_id', 'nodes', 'links', 'groups', 'config', 'extra', 'version', 'material', 'materials',
-    'mesh', 'camera', 'kind', 'postprocess', 'subject', 'show_grid', 'show_skybox', 'node_flags', 'scene_properties'];
+    'mesh', 'camera', 'kind', 'post_process', 'postprocess', 'subject', 'show_grid', 'show_skybox', 'node_flags', 'scene_properties'];
 
 function isObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -40,6 +41,7 @@ export function readContent(data) {
         if (graph.postprocess !== undefined && !Array.isArray(graph.postprocess)) throw new Error('Its post-processes are not valid');
         for (const effect of graph.postprocess || []) read(effect?.graph);
         if (graph.subject) read(graph.subject.graph);
+        if (graph.post_process !== undefined) read(graph.post_process);
     };
     read(data);
     // The graphs from before the format can have nodes that were removed long ago. They are opened without them, and when they are

@@ -1,14 +1,14 @@
-import { EZShaderLib, LGraphCubemap, LGraphMaterial, LGraphTexture, LiteGraph, ShaderGraph } from './libraries.js';
+import { EZShaderLib, LGraphCubemap, LGraphMaterial, LGraphTexture, LiteGraph } from './libraries.js';
 import { loadList, paths } from './assets.js';
 import { Compiler } from './compiler.js';
 import { GraphDocument } from './document.js';
-import { Effects } from './effects.js';
 import { Files } from './files.js';
 import { GraphView } from './graph-view.js';
+import { Graphs } from './graphs.js';
 import { History } from './history.js';
 import { Inspector } from './inspector.js';
 import { Materials } from './materials.js';
-import { getKind, hasPostProcess } from './postprocess.js';
+import { hasPostProcess } from './postprocess.js';
 import { known, readChoice, saveChoice } from './preferences.js';
 import { Preview } from './preview.js';
 import { Previews } from './previews.js';
@@ -17,7 +17,7 @@ import { hasLink } from './share.js';
 import { Textures } from './textures.js';
 
 /**
- * The graph, its shader and the preview. It does not know who is using it: whoever shows it calls its methods, and is told
+ * The graphs of the material and of its post-process, their shaders and the preview. It does not know who is using it: whoever shows it calls its methods, and is told
  * with subscribe() that something changed. on() is for what needs an answer from the person:
  *
  *   error  a message to show
@@ -29,10 +29,10 @@ import { Textures } from './textures.js';
  * editor: they are given what they need, and say when something changed. Here they are connected, and there is only what needs
  * several of them. Something new goes in the part that it is of, or in another one.
  *
+ *   graphs      graphs.js      the two graphs, and which one is seen
  *   graph_view  graph-view.js  the canvas of the graph, what is selected and what is seen of it
  *   inspector   inspector.js   the properties that are shown
  *   materials   materials.js   the graphs of the Material nodes
- *   effects     effects.js     the post-processes over the material, or the material under one
  *   compiler    compiler.js    the shader, and if it is right
  *   preview     preview.js     the renderer, the mesh and the environment
  *   previews    previews.js    the images inside of the nodes
@@ -52,7 +52,7 @@ export class Editor {
 
     // `kept` is what dispose(true) gives
     constructor(kept = null) {
-        const graph = this.graph = new ShaderGraph();
+        const graphs = this.graphs = new Graphs();
         const { signal } = this.#end;
         const onChange = () => this.#notify();
         const onError = (message) => this.#handlers.error?.(message);
@@ -64,10 +64,10 @@ export class Editor {
             this.graph_view.draw();
         });
         LiteGraph.shader_textures = this.textures;
-        this.previews = new Previews(graph, this.textures, getSceneProperties);
+        this.previews = new Previews(graphs, this.textures, getSceneProperties);
         this.previews.enabled = readChoice('previews', { on: 1, off: 1 }) !== 'off';
 
-        this.graph_view = new GraphView(graph, {
+        this.graph_view = new GraphView(graphs, {
             getPreviewImage: (node) => this.previews.getImage(node),
             onSelect: (node) => this.inspector.select(node),
             onSelection: (nodes) => {
@@ -78,41 +78,33 @@ export class Editor {
             onDropFile: (name, text) => this.files.open(name, () => JSON.parse(text)),
             signal,
         });
-        this.inspector = new Inspector(graph, {
+        this.inspector = new Inspector(graphs, {
             onChange,
-            compile: () => this.compiler.compile(false, true),
+            compile: (graph) => this.compiler.compile(false, true, graph),
             draw: () => this.graph_view.draw(),
         });
-        this.materials = new Materials(graph, {
+        this.materials = new Materials({
             onChange: (node) => {
-                this.inspector.select(node);
+                if (node.graph === this.graph) this.inspector.select(node);
                 this.graph_view.draw();
             },
             onFile: (node) => this.#handlers.file?.({ node }),
-            onError,
-        });
-        this.effects = new Effects({
-            getRequest: () => this.files.request,
-            compile: () => this.compiler.compile(true, true),
-            onSubject: (content) => this.document.showLike(content),
             onError,
         });
         this.preview = new Preview(this.textures, this.previews, {
             kept,
             getSceneProperties,
             onRenderer: (id) => {
-                graph.shader_target = EZShaderLib.targets[renderers[id].target];
+                for (const graph of graphs.all) graph.shader_target = EZShaderLib.targets[renderers[id].target];
                 this.compiler.checkMaterial();
                 this.compiler.compile(true, true);
             },
             onChange,
             onError,
         });
-        this.compiler = new Compiler(graph, {
+        this.compiler = new Compiler(graphs, {
             getRenderer: () => this.preview.renderer,
             getSceneProperties,
-            getEffects: () => this.#getActiveEffects(),
-            getSubject: () => this.effects.subject,
             onShader: (draw) => {
                 this.previews.update();
                 if (draw) this.graph_view.draw();
@@ -121,24 +113,31 @@ export class Editor {
         });
         this.history = new History({
             getContent: () => this.document.getContent(),
-            restore: (content, is_same) => this.document.restore(content, is_same),
+            restore: (...step) => this.document.restore(...step),
             onEdit: () => this.files.autosave(),
         });
-        this.document = new GraphDocument(graph, {
+        this.document = new GraphDocument(graphs, {
             view: this.graph_view,
             preview: this.preview,
-            effects: this.effects,
             inspector: this.inspector,
             compiler: this.compiler,
             history: this.history,
             getImages,
+            show: (name) => this.showGraph(name),
         });
         this.files = new Files(this.document, this.preview, { getImages, onChange, onError, signal });
 
-        graph.onUpdateExecutionOrder = () => this.compiler.compile(false, true);
-        graph.onNodeRemoved = (node) => this.inspector.forget(node);
-        graph.onPreviewToggled = () => this.previews.update();
+        for (const graph of graphs.all) {
+            graph.onUpdateExecutionOrder = () => this.compiler.compile(false, true, graph);
+            graph.onNodeRemoved = (node) => this.inspector.forget(node);
+            graph.onPreviewToggled = () => this.previews.update();
+        }
         this.#listenNodes();
+    }
+
+    // The one that is seen
+    get graph() {
+        return this.graphs.active;
     }
 
     // What the nodes ask for
@@ -151,7 +150,7 @@ export class Editor {
             chooseGraph: (node) => this.pickGraph(node),
             update: (node) => this.materials.update(node),
             turnIntoNodes: (node) => {
-                this.graph.turnIntoNodes(node);
+                node.graph.turnIntoNodes(node);
                 this.inspector.reset();
                 if (!this.compiler.live_update) this.graph_view.draw();
             },
@@ -205,14 +204,14 @@ export class Editor {
             this.images = { ...this.images, [kind]: names.filter(Boolean) };
             this.#notify();
         }, console.error)));
-        // the nodes say it when their code changes
+        // the nodes say it when their code changes, and not which one: only the graph that is seen can change without saying it in another way
         window.addEventListener('contentChange', () => {
-            if (this.compiler.live_update) this.compiler.compile();
+            if (this.compiler.live_update) this.compiler.compile(false, false, this.graph);
             else this.graph_view.draw();
             this.history.look();
         }, { signal });
         // litegraph gives the node that was moved or resized
-        this.graph.onAfterChange = (graph, node) => node && this.history.onResize();
+        for (const graph of this.graphs.all) graph.onAfterChange = (graph, node) => node && this.history.onResize();
         this.files.readSaved();
 
         const render = () => {
@@ -258,13 +257,25 @@ export class Editor {
     }
 
     showNode(node) {
+        this.showGraph(this.graphs.getName(node.graph));
         this.graph_view.showNode(node);
         this.inspector.select(node);
     }
 
+    // One of `kinds` in postprocess.js. The inspector goes to what was selected there
+    showGraph(name) {
+        const graph = this.graphs[name];
+        if (graph === this.graph) return;
+        this.graphs.active = graph;
+        this.graph_view.showActive();
+        this.inspector.select(Object.values(this.graph_view.canvas?.selected_nodes || {}).at(-1));
+        this.previews.update();
+        this.#notify();
+    }
+
     // Places all the nodes again
-    arrange() {
-        this.graph_view.arrange();
+    arrange(graph) {
+        this.graph_view.arrange(graph);
         this.history.look();
     }
 
@@ -281,15 +292,10 @@ export class Editor {
         return hasPostProcess(this.graph.shader_target) && !!this.preview.renderer?.setPostProcess;
     }
 
-    // The post-processes that are drawn over the material
-    #getActiveEffects() {
-        return this.has_postprocess ? this.effects.list.filter(({ is_on }) => is_on) : [];
-    }
-
     // ---- Export
 
     getExportFormats() {
-        return this.files.getExportFormats({ kind: this.document.kind, effects: this.#getActiveEffects() });
+        return this.files.getExportFormats({ has_effect: this.compiler.has_effect });
     }
 
     // {name, url}, or null if there is no shader

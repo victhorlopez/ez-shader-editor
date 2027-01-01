@@ -7,14 +7,15 @@ const DELAY = 100; // milliseconds, so what changes together is one step
  * something is being written it waits, so a drag is only one step.
  *
  *   getContent()             the graph, as it is saved
- *   restore(content, same)   shows one of those. `same` is false if it comes from before opening another graph
+ *   restore(content, same, changed)   shows one of those. `same` is false if it comes from before opening another graph, and `changed` has
+ *                            the names of the graphs that are not the same: material, postprocess
  *   onEdit()                 the graph was changed, and not by opening one
  */
 export class History {
     #options;
     #undo = [];
     #redo = [];
-    #current = null; // {json, key, sizes, document}
+    #current = null; // {json, key, keys, sizes, document}. `keys` has the one of each graph
     #document = 0; // changes each time that a graph is opened
     #timer = null;
     #is_pressed = false;
@@ -109,7 +110,9 @@ export class History {
         const step = from.pop();
         if (!step) return;
         to.push(this.#current);
-        this.#options.restore(JSON.parse(step.json), step.document === this.#current.document);
+        const { document, keys } = this.#current;
+        const changed = Object.keys(keys).filter((name) => keys[name] !== step.keys[name]);
+        this.#options.restore(JSON.parse(step.json), step.document === document, changed);
         this.#document = step.document;
         this.#current = this.#read();
         this.#options.onEdit();
@@ -147,17 +150,22 @@ export class History {
 }
 
 // What the person can change. The rest of what is saved is calculated, or it is only the order in which the nodes are drawn
-function describe({ nodes, links, groups, material, materials, node_flags, scene_properties, kind, postprocess, subject }) {
-    const sorted = nodes.toSorted((a, b) => a.id - b.id);
+function describe({ node_flags, scene_properties, post_process, ...material }) {
+    const keys = { material: getKey(material), postprocess: getKey(post_process) };
     return {
-        key: JSON.stringify([
-            sorted.map(({ id, type, pos, title, flags, properties }) => [id, type, pos, title, flags, properties]),
-            links.map(([, ...ends]) => ends.slice(0, 4)).toSorted((a, b) => a[2] - b[2] || a[3] - b[3]),
-            groups, material, materials, node_flags, scene_properties, kind, postprocess, subject,
-        ]),
-        sizes: JSON.stringify(sorted.map(({ size }) => size)),
+        keys,
+        key: JSON.stringify([keys, node_flags, scene_properties]),
+        sizes: JSON.stringify([material, post_process].map(({ nodes }) => sort(nodes).map(({ size }) => size))),
     };
 }
+
+const sort = (nodes) => nodes.toSorted((a, b) => a.id - b.id);
+
+const getKey = ({ nodes, links, groups, material, materials }) => JSON.stringify([
+    sort(nodes).map(({ id, type, pos, title, flags, properties }) => [id, type, pos, title, flags, properties]),
+    links.map(([, ...ends]) => ends.slice(0, 4)).toSorted((a, b) => a[2] - b[2] || a[3] - b[3]),
+    groups, material, materials,
+]);
 
 // If the keys go to a field with text
 export function isInField() {

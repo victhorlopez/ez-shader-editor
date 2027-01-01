@@ -164,7 +164,7 @@ class Editor {
         await this.page.evaluate(async ([is_empty, has_images]) => {
             await (has_images ? vik.app.settle() : vik.app.compiler.ready);
             for (let i = 0; i < 2; ++i) await new Promise(requestAnimationFrame); // it is seen
-            window.testGraph = vik.app.graph;
+            Object.defineProperty(window, 'testGraph', { configurable: true, get: () => vik.app.graph }); // the one that is seen
             window.test_names ||= new Set([...Object.keys(window), 'test_names', 'test_kept']);
             // The tests that build a graph by hand use places of the page, and it opens centered
             if (!is_empty) return;

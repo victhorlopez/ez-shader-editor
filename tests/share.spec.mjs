@@ -26,10 +26,10 @@ for (const [part, files] of inParts(listed, 4)) {
         for (const file of files.filter((file) => canDraw(renderer, file))) {
             const result = await page.evaluate(async (file) => {
                 const { app } = vik;
-                const getCode = () => {
-                    const shader = testGraph.generateShader(testGraph.shader_target);
+                const getCode = () => app.graphs.all.filter(({ kind, shader_target }) => kind === 'material' || shader_target.createPostProcess).map((graph) => {
+                    const shader = graph.generateShader(graph.shader_target);
                     return shader.material_code || shader.vertex_code + shader.fragment_code;
-                };
+                }).join('\n');
                 await app.files.openGraph(file);
                 const before = { code: getCode(), mesh: app.preview.view.mesh, scene: JSON.stringify(app.document.scene_properties), flags: JSON.stringify(app.preview.view.flags) };
                 const link = await app.files.createLink();
@@ -54,7 +54,7 @@ test('Share copies the link, and it opens the graph in another page', async ({ e
     await expect(page.locator('#link_copied')).toBeVisible();
     const url = await page.evaluate(() => navigator.clipboard.readText());
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/#graph=[\w-]+$/);
-    expect(unpack(url).format).toBe(1);
+    expect(unpack(url).format).toBe(2);
 
     const query = `?renderer=${renderer}${backend ? `&backend=${backend}` : ''}`;
     const other = await context.newPage();

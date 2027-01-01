@@ -44,16 +44,15 @@ With `refraction`, what is behind the object is added to the albedo, like in the
 
 Post-processes
 -----
-A post-process changes the image of the whole scene, like an outline or a vignette. It is another graph, with its own file, so the same one works over any material. New makes an empty one, and Load has some examples.
+A post-process changes the image of the whole scene, like an outline or a vignette. Each document has two graphs, in the tabs Graph and Post-FX Graph: the material, and the post-process that is drawn over it. A new one only has the scene connected to ScreenOutput, that changes nothing, and then it is not drawn. New can start only this graph again, and the post-processes of Load replace it: the material stays.
 
  * Its output is ScreenOutput. SceneColor and SceneDistance read the image and how far each pixel is, also in other places with their UVs, and ScreenSize helps to move by pixels. The nodes that need a mesh, like its normals, are not in its palette.
  * Blur, Bloom, AmbientOcclusion, DepthOfField, ToneMapping and Antialiasing are the effects that come with three.js. Each one can read what other nodes give.
- * ToneMapping chooses what happens before and after it: light before, and the colors of the screen after. With it the tone mapping of the scene is not used, so only one post-process of a list should have it.
- * Properties chooses which material is seen under it.
- * A material has a list of them in Properties, and they are drawn in that order. They are copies, inside of the file of the material: the arrows in a circle get the last version of an example. The material itself, and what it exports, is the same with or without them.
+ * ToneMapping chooses what happens before and after it: light before, and the colors of the screen after. With it the tone mapping of the scene is not used, so it should be only once.
 
-They only work with node materials. What Export gives for a post-process:
+They only work with node materials. What Export gives when the post-process changes something:
 
+ * **Material** is `material.three.js`, and with the choice `Post-process` also `postprocess.js`.
  * **Post-process** is only `postprocess.js`, for your own scene. It does not need the materials of the editor. It needs `WebGPURenderer`.
 
        import { createPostProcessPipeline } from './postprocess.js';
@@ -64,16 +63,16 @@ They only work with node materials. What Export gives for a post-process:
    If you already have a `RenderPipeline`, `createPostProcess(scenePass, camera, { color })` gives its node, where `color` is the image that it changes, like another effect. If the graph reads the distance, the pass needs `{ samples: 0 }`: the file says it. With ToneMapping the renderer must not have its own, and that pipeline needs `renderer.toneMapping = THREE.NoToneMapping`.
 
    The effects of three.js are imported from `three/addons`, so the page needs it next to `three/webgpu` and `three/tsl`. With npm it is already in `three`.
- * **React component** is `<GraphPostProcess />`, anywhere inside of the `<Canvas>`.
- * **Scene** is the whole preview, with the material that is under it.
+ * **React post-process** is `<GraphPostProcess />`, anywhere inside of the `<Canvas>`.
+ * **Scene**, and the `npm project` of a React component, are the whole preview with both.
 
-A material alone never has its list of post-processes. Its scene and its `npm project` can have them, with the choice `Post-process`. A `.glb` can't.
+The choice `Post-process` leaves it out. A `.glb` can't have it. The choice `Graph` adds the file of the editor, that has both graphs.
 
 In three.js the effects can be anywhere in the graph. In engines like Unity, Unreal or Godot they are settings of a volume, and always in the same order: AmbientOcclusion, DepthOfField, Bloom, ToneMapping and Antialiasing. The other nodes, and Blur, can only go before all of them or after all of them. There is no export for those engines yet, but Node Details says it when an effect is in a place that they do not have.
 
 To add an effect, register its node with `registerEffectNode`: it only has the name of the effect and its settings. Each target says in `screen_effects` which ones it has and writes them in `screenEffect`. If it does not have one, the graph has an error with the name of the node.
 
-What kinds of graphs there are, and which nodes each one accepts, is in `src/litegraph/graph_kinds.js` of ez-node-shaderlib. `js/renderers/three-post.js` draws them.
+What kinds of graphs there are, and which nodes each one accepts, is in `src/litegraph/graph_kinds.js` of ez-node-shaderlib. `js/renderers/three-post.js` draws them. In the editor there are always two `ShaderGraph` and only one canvas, that shows the active one: see `src/editor/graphs.js`.
 
 Making materials with an agent
 -----
@@ -173,6 +172,7 @@ The last graph that was changed is also kept in the browser. In the next visit a
 Each saved graph has its `format`, a whole number that is in `src/editor/format.js`:
 
  * It only goes up when the editors from before would read the graph wrong, and then the same file needs the function that changes the previous format. A new node does not change it.
+ * With the format 2 the post-process is in `post_process`, and the rest of the file is the material. A file of `kind` postprocess has only a post-process, like the examples. The ones from before could have a list of them: the first one that is on is used, and the editor says which ones are not.
  * A graph with a newer format, or with nodes that this editor does not have, is not opened, and the message says why.
  * The graphs without it are 0, and they are always opened. `version` is the one of litegraph, it is not used.
 

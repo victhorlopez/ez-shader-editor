@@ -82,8 +82,8 @@ function setProperties(editor, node, properties, materials) {
         if (row.type === 'graph') {
             const material = materials.get(value);
             if (!material) throw new ToolError(`${label} has to be the name of one of the examples, see list_assets`);
-            node.setMaterial(editor.graph.addMaterial(material.name, material.data, material.source));
-            editor.graph.updateExecutionOrder();
+            node.setMaterial(node.graph.addMaterial(material.name, material.data, material.source));
+            node.graph.updateExecutionOrder();
         } else if (node.getTextureUniform && name === 'name') {
             setImage(editor, node, value, label);
         } else {
@@ -137,8 +137,7 @@ const ACTIONS = ['add', 'set', 'connect', 'disconnect', 'remove', 'rename', 'gro
  * All the changes, inside of Editor.edit. The order in which they are written is not important: first the nodes are removed, then
  * the new ones are added, then the properties, the links, the groups, and the new names. Returns if the nodes have to be placed again.
  */
-export function applyChanges(editor, changes, materials) {
-    const { graph } = editor;
+export function applyChanges(editor, graph, changes, materials) {
     const each = (names, callback) => changes.forEach((change, i) => {
         if (names.includes(change?.do)) run(i, () => callback(change, i));
     });

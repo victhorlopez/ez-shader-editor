@@ -8,6 +8,7 @@ import { clearLink, createLink, pack, unpack } from './share.js';
 
 export class Files {
     missing_images = []; // names of the ones that were not in the link of the graph
+    left_out = []; // names of the post-processes that a file from before had, and now there is only one
     saved_content = null; // the graph of the last visit, until the person says what to do with it
     request = 0; // changes when another graph is asked
     #document;
@@ -45,16 +46,16 @@ export class Files {
         return this.open(file.name, async () => JSON.parse(await file.text()));
     }
 
-    // One of the files of the editor
+    // One of the files of the editor. The ones with only a post-process go over the material that is open
     async openGraph(file) {
         const request = ++this.request;
         await this.open(file, async () => {
             const data = await loadGraphFile(file);
             return request === this.request ? data : null; // another one was chosen in the meantime
-        });
+        }, { keeps_material: true });
     }
 
-    // A new graph, one of `kinds`
+    // Starts again: everything, or only the post-process
     clear(kind = 'material') {
         return this.openGraph(kind === 'postprocess' ? 'empty_postprocess.json' : 'empty_graph.json');
     }
@@ -76,12 +77,12 @@ export class Files {
     }
 
     // Returns if it was opened. keeps_address is for the graph that is in the address of the page, and keeps_places for the ones
-    // that come back as the person left them
-    async open(name, read, { keeps_address = false, keeps_places = false } = {}) {
+    // that come back as the person left them. keeps_material is explained in setContent
+    async open(name, read, { keeps_address = false, keeps_places = false, keeps_material = false } = {}) {
         try {
             const data = await read();
             if (!data) return false;
-            this.#document.setContent(data, { keeps_places });
+            this.left_out = this.#document.setContent(data, { keeps_places, keeps_material });
             this.missing_images = [];
             if (!keeps_address) clearLink();
             this.#options.onChange();
@@ -92,6 +93,11 @@ export class Files {
             this.#options.onError(`${name} could not be opened: ${error.message || error}`);
             return false;
         }
+    }
+
+    forgetLeftOut() {
+        this.left_out = [];
+        this.#options.onChange();
     }
 
     forgetMissing() {
@@ -162,7 +168,7 @@ export class Files {
         return { name: file.name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(file.content)}` };
     }
 
-    // What can be exported with this renderer, see export/index.js. source is {kind, effects}
+    // What can be exported with this renderer, see export/index.js. source is {has_effect}
     getExportFormats(source) {
         return this.#preview.renderer ? describeFormats(this.#preview.renderer, source) : [];
     }

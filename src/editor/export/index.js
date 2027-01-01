@@ -13,22 +13,19 @@ import { choices, formats } from './formats.js';
 export { choices, formats } from './formats.js';
 export { destinations } from './destinations.js';
 
-// what any format needs for a kind of graph
-const kind_needs = { postprocess: ['writePipeline'] };
-
 const supports = (renderer, { needs = [] }) => needs.every((name) => name in renderer);
 
 /**
  * The formats, as a renderer can make them with a graph
  *
- * @param {Object} source {kind, effects}, see formats.js
+ * @param {Object} source {has_effect}, see formats.js
  * @return {Array} [{id, label, help, is_available, choices: [{id, label, help, values, with}]}]
  */
 export function describeFormats(renderer, source) {
-    return Object.entries(formats).filter(([, { kind = source.kind }]) => kind === source.kind).map(([id, format]) => ({
+    return Object.entries(formats).filter(([, { is_effect }]) => !is_effect || source.has_effect).map(([id, format]) => ({
         ...format,
         id,
-        is_available: supports(renderer, format) && supports(renderer, { needs: kind_needs[source.kind] }),
+        is_available: supports(renderer, format),
         choices: Object.entries(format.choices).filter(([id]) => supports(renderer, choices[id]) && (choices[id].is_possible?.(source) ?? true)).map(([id, rule]) => ({ ...choices[id], ...rule, id })),
     }));
 }
@@ -41,12 +38,12 @@ export function isUsed(format, id, options) {
 }
 
 /**
- * @param {Object} source {kind, shader, file, effects, renderer, textures, view, content}, see formats.js. content is the graph
+ * @param {Object} source {shader, file, effect, renderer, textures, view, content}, see formats.js. content is the document
  * @param {Object} options format, and the values of the choices
  * @return {Promise<Object>} files: [{path, text or blob, images}], and notes: what the person has to know
  */
 export async function createExport(source, { format: id, is_inline, ...chosen }) {
-    const format = describeFormats(source.renderer, source).find((format) => format.id === id);
+    const format = describeFormats(source.renderer, { has_effect: !!source.effect }).find((format) => format.id === id);
     if (!format?.is_available) throw new Error('This kind of material does not have it');
     const options = Object.fromEntries(format.choices.map(({ id, initial }) => [id, isUsed(format, id, chosen) ? chosen[id] ?? initial : false]));
     const assets = new Assets(source, is_inline || options.single);

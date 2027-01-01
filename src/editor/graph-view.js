@@ -1,13 +1,13 @@
-// The canvas of the graph: what is seen of it, what is selected, and what the keyboard, the mouse and the fingers do there.
+// The canvas, that shows one of the graphs: what is seen of it, what is selected, and what the keyboard, the mouse and the fingers do there.
 import { LGraphCanvas, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
-import { getKind } from './postprocess.js';
 import { getSize } from './size.js';
 import { Touch } from './touch.js';
 
 export class GraphView {
     uses_touch = matchMedia('(pointer: coarse)').matches; // or since the first finger
     canvas = null; // the one of litegraph, after start
-    #graph;
+    #graphs;
+    #places = new WeakMap(); // by graph, what was seen of the ones that are not: {scale, offset, selected}
     #options;
     #touch = null; // the fingers
 
@@ -19,9 +19,41 @@ export class GraphView {
      *   onDropFile(name, text)  a .json was dropped
      *   signal                  says when to stop
      */
-    constructor(graph, options) {
-        this.#graph = graph;
+    constructor(graphs, options) {
+        this.#graphs = graphs;
         this.#options = options;
+    }
+
+    get #graph() {
+        return this.#graphs.active;
+    }
+
+    // Shows the graph that is active now. Each one keeps its place and what is selected
+    showActive() {
+        const { canvas } = this;
+        const graph = this.#graph;
+        if (!canvas || canvas.graph === graph) return;
+        const { ds: { scale, offset }, selected_nodes } = canvas;
+        this.#places.set(canvas.graph, { scale, offset: [...offset], selected: Object.keys(selected_nodes) });
+        this.forgetLink();
+        canvas.search_box?.close();
+        canvas.prompt_box?.close();
+        canvas.deselectAllNodes(); // the nodes also know it
+        canvas.setGraph(graph);
+        const place = this.#places.get(graph);
+        if (place) this.#restorePlace(place);
+        else canvas.showArea(graph.getArea());
+        this.draw();
+    }
+
+    #restorePlace({ scale, offset, selected }) {
+        const { ds } = this.canvas;
+        ds.scale = scale;
+        ds.offset[0] = offset[0];
+        ds.offset[1] = offset[1];
+        const nodes = selected.map((id) => this.#graph.getNodeById(id)).filter(Boolean);
+        if (nodes.length) this.canvas.selectNodes(nodes);
+        return nodes.at(-1) || null;
     }
 
     // The element is where the canvas goes
@@ -38,7 +70,7 @@ export class GraphView {
 
         // double click on the background to search a node, without the ones that are not in the palette
         canvas.onSearchBox = (helper, text) => Object.keys(LiteGraph.registered_node_types).filter((type) =>
-            !LiteGraph.registered_node_types[type].skip_list && ShaderGraph.acceptsNode(getKind(this.#graph), type) && type.toLowerCase().includes(text.toLowerCase()));
+            !LiteGraph.registered_node_types[type].skip_list && ShaderGraph.acceptsNode(this.#graph.kind, type) && type.toLowerCase().includes(text.toLowerCase()));
 
         canvas.onNodeSelected = (node) => onSelect(node);
         // also without a click on a node: with a rectangle, or when nothing is selected any more
@@ -143,9 +175,11 @@ export class GraphView {
     }
 
     // Places all the nodes again
-    arrange() {
-        this.#graph.arrange();
-        this.canvas.showArea(this.#graph.getArea());
+    arrange(graph = this.#graph) {
+        graph.arrange();
+        this.#places.delete(graph);
+        if (graph !== this.#graph) return; // all of it is seen the next time
+        this.canvas.showArea(graph.getArea());
         this.draw();
     }
 
@@ -165,16 +199,10 @@ export class GraphView {
 
     // Changes the nodes with a function, and then the same place is seen and the same nodes are selected. Returns the last of them
     keepPlace(change) {
-        const { scale, offset: [x, y] } = this.canvas.ds;
-        const selected = Object.keys(this.canvas.selected_nodes);
+        const { scale, offset } = this.canvas.ds;
+        const place = { scale, offset: [...offset], selected: Object.keys(this.canvas.selected_nodes) };
         change();
-        const { ds } = this.canvas; // it can be another one
-        ds.scale = scale;
-        ds.offset[0] = x;
-        ds.offset[1] = y;
-        const nodes = selected.map((id) => this.#graph.getNodeById(id)).filter(Boolean);
-        if (nodes.length) this.canvas.selectNodes(nodes);
-        return nodes.at(-1) || null;
+        return this.#restorePlace(place);
     }
 
     // The color of the preview of a node, as it is seen, in a place of the page. null if there is none there

@@ -10,7 +10,7 @@ function MaterialRow() {
     const editor = useEditor();
     if (!editor.compiler.material_types) return null;
     return <Row type="choice" name="material">
-        <ChoiceField id="material_select" value={editor.graph.material} choices={editor.compiler.material_types} onChange={(id) => editor.compiler.chooseMaterial(id)} />
+        <ChoiceField id="material_select" value={editor.graphs.material.material} choices={editor.compiler.material_types} onChange={(id) => editor.compiler.chooseMaterial(id)} />
     </Row>;
 }
 
@@ -19,7 +19,7 @@ export function Details() {
     const editor = useEditor();
     const { id, node, rows } = editor.inspector.details;
     return <div className="scroll-thin h-full overflow-auto"><RowList id="Details">
-        {node && node === editor.graph.getOutputNode() && <MaterialRow />}
+        {node && node === editor.graphs.material.getOutputNode() && <MaterialRow />}
         {rows.map((row) => <PropertyRow key={`${id} ${row.name}`} object={node.properties} row={row}
             onChange={(value) => editor.inspector.setNodeProperty(node, row, value)}
             onPickGraph={() => editor.pickGraph(node)}

@@ -111,7 +111,7 @@ const list = [
     {
         id: 'postprocess', title: 'Post-process, only for the preview', icon: 'fa-adjust',
         is_on: ({ editor }) => editor.preview.view.show_postprocess,
-        is_hidden: ({ editor }) => !editor.has_postprocess || (editor.document.kind !== 'postprocess' && !editor.effects.list.length),
+        is_hidden: ({ editor }) => !editor.compiler.has_effect,
         run: ({ editor }) => editor.preview.toggle('show_postprocess'),
     },
     { id: 'drop_mesh', title: 'Your model', icon: 'fa-folder-open', run: (context) => (context.editor.preview.has_model ? context.editor.preview.setMesh(model_mesh) : pickMesh(context)) },

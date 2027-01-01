@@ -7,7 +7,6 @@ const getTitle = (example) => example.replace(/_/g, ' ');
 const readFile = async (file) => readContent(JSON.parse(await file.text()));
 
 export class Materials {
-    #graph;
     #options;
 
     /**
@@ -15,8 +14,7 @@ export class Materials {
      *   onFile(node)      its material came from a file, and the person has to give it again to updateFromFile
      *   onError(message)
      */
-    constructor(graph, options) {
-        this.#graph = graph;
+    constructor(options) {
         this.#options = options;
     }
 
@@ -32,7 +30,7 @@ export class Materials {
     // Reads the original again, for all the nodes that use it
     async update(node) {
         const name = node.properties.material;
-        const source = this.#graph.getMaterial(name)?.source || (await loadExamples()).find((example) => getTitle(example) === name);
+        const source = node.graph?.getMaterial(name)?.source || (await loadExamples()).find((example) => getTitle(example) === name);
         if (source) await this.#try(name, async () => this.#replaceGraph(node, readContent(await loadGraph(source))));
         else this.#options.onFile(node);
     }
@@ -42,15 +40,16 @@ export class Materials {
     }
 
     #setGraph(node, name, data, source) {
-        if (node.graph !== this.#graph) return; // it was removed while loading
-        node.setMaterial(this.#graph.addMaterial(name, data, source));
-        this.#graph.updateExecutionOrder();
+        const { graph } = node;
+        if (!graph) return; // it was removed while loading
+        node.setMaterial(graph.addMaterial(name, data, source));
+        graph.updateExecutionOrder();
         this.#options.onChange(node);
     }
 
     #replaceGraph(node, data) {
-        if (node.graph !== this.#graph) return; // it was removed while loading
-        this.#graph.updateMaterial(node.properties.material, data);
+        if (!node.graph) return; // it was removed while loading
+        node.graph.updateMaterial(node.properties.material, data);
         this.#options.onChange(node);
     }
 

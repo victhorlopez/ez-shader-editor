@@ -195,6 +195,29 @@
     font-size: 12px;
 }
 
+.phone #graph_switch {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: flex;
+}
+.phone #graph_switch button {
+    height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--color-line);
+    background: var(--color-back);
+    color: var(--color-text);
+    font-size: 13px;
+}
+.phone #graph_switch button[aria-pressed=true] {
+    background: var(--color-panel);
+    color: var(--color-accent);
+}
+.phone #graph_switch i {
+    margin-left: 5px;
+    color: #e66;
+}
+
 /* The ones that are in the bar */
 .phone #graph_tools :is(#undo, #redo) {
     display: none;

@@ -52,7 +52,7 @@ test('a material is made in one step', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const before = await getContent(page);
     // in another order, the types of Mix depend on its inputs
-    expect(await run(page, 'edit_graph', { changes: STONE.toReversed() })).toEqual({ done: true, compiles: true, warnings: [] });
+    expect(await run(page, 'edit_graph', { changes: STONE.toReversed() })).toEqual({ done: true, graph: 'material', compiles: true, warnings: [] });
     await editor.expectCompiled();
     const { nodes } = await run(page, 'get_graph');
     expect(nodes.find(({ name }) => name === 'Surface').inputs).toEqual({ A: 'Dark.color', B: 'Bright.color', alpha: 'Mask.Result' });
@@ -70,7 +70,7 @@ test('a node can have the name of its type', async ({ editor, page }) => {
         { do: 'add', name: 'Color', type: 'constants/Color', properties: { color: '#ff8800' } },
         { do: 'connect', from: 'Color', to: 'Output.albedo' },
     ];
-    expect(await run(page, 'edit_graph', { changes })).toEqual({ done: true, compiles: true, warnings: [] });
+    expect(await run(page, 'edit_graph', { changes })).toEqual({ done: true, graph: 'material', compiles: true, warnings: [] });
     expect((await run(page, 'edit_graph', { changes: changes.slice(0, 1) })).error).toContain('already');
     await editor.expectCompiled();
 });

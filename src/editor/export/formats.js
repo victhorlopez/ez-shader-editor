@@ -5,11 +5,10 @@
  *   needs        methods of the renderer, see renderers.js. Without them it can't be chosen
  *   choices      ids of `choices` that it has. {with: id} if it only does something with another one
  *   is_project   if it can run by itself with the choice `vite`
- *   kind         of the graph, see postprocess.js. Without it, it is for both
+ *   is_effect    if it is only the post-process. It is not there while the document has none
  *   create       (source, options, assets) => promise of {files, notes}. The first file is the one to look at, and the ones of
- *                `assets` are added at the end. source is {kind, shader, file, effects, renderer, view}, and file is what exportFile of the
- *                target returns. They are of the material: the one that is open, or the one under a post-process. effects are the
- *                post-processes, [{name, shader, exportFile}]: the ones over the material, or only the one that is open, that also has its file
+ *                `assets` are added at the end. source is {shader, file, effect, renderer, view}, and file is what exportFile of the
+ *                target returns. They are of the material, and effect is the post-process over it, {name, shader, exportFile}, or null
  *
  * options has the values of the choices, and is_inline, if all the files have to be text.
  */
@@ -26,13 +25,12 @@ import { writeTextures } from './writers/textures.js';
  *   initial     its value the first time
  *   needs       like in the formats
  *   excludes    the ones that do nothing with it
- *   is_possible (source) => if it does something with this graph
+ *   is_possible (source) => if it does something with this document: {has_effect}
  */
 export const choices = {
     images: { label: 'Images', help: 'The textures of the graph', initial: true, needs: ['getCubeFaces'] },
     vite: { label: 'npm project', help: 'The whole preview, to run it with Vite: npm install, npm run dev', initial: false },
-    postprocess: { label: 'Post-process', help: 'The ones of the list, over the whole scene', initial: true, needs: ['writePipeline'],
-        is_possible: ({ kind, effects }) => kind === 'material' && effects.length > 0 },
+    postprocess: { label: 'Post-process', help: 'The Post-FX graph, over the whole scene', initial: true, needs: ['writePipeline'], is_possible: ({ has_effect }) => has_effect },
     environment: { label: 'Environment', help: 'The image around it, for the reflections and the background', initial: true },
     controls: { label: 'Mouse controls', help: 'Turn around the mesh and zoom', initial: true },
     size: { label: 'Size of the images', initial: '1024', values: ['512', '1024', '2048', '4096'] },
@@ -61,38 +59,49 @@ async function createReactProject(source, { controls }, assets, { has_environmen
     ];
 }
 
-// The post-processes of a scene. The one that is open is always there, and the ones of a material are a choice
-const getEffects = ({ kind, effects }, { postprocess }) => (kind === 'postprocess' || postprocess ? createEffects(effects) : []);
+// The post-process of a scene, as a list for its pipeline
+const getEffects = ({ effect }, { postprocess }) => (effect && postprocess ? createEffects([effect]) : []);
+
+// The file of the post-process, for other scenes
+function getEffectFile({ effect }) {
+    const file = effect.exportFile();
+    return { shader: effect.shader, file, name: describeEffect({ file }).urls_name };
+}
 
 const material = {
-    kind: 'material',
     label: 'Material',
     help: 'To use it in your own scene',
-    choices: { images: {}, graph: {}, single: {} },
-    async create(source, { images, single }, assets) {
-        const { name, content } = source.file;
-        const textures = images ? (await writeTextures([source], source.renderer, assets, { images })).text : null;
-        if (single && textures) return { files: text(name, link([content, textures])) };
-        return { files: [...text(name, content), ...text('textures.js', textures)] };
+    choices: { images: {}, postprocess: {}, graph: {}, single: {} },
+    async create(source, { images, single, postprocess }, assets) {
+        const { renderer, file, effect } = source;
+        const parts = [{ shader: source.shader, file }, ...(effect && postprocess ? [getEffectFile(source)] : [])];
+        const getTextures = async (parts) => (images ? (await writeTextures(parts, renderer, assets, { images })).text : null);
+        if (!single) return { files: [...parts.flatMap(({ file }) => text(file.name, file.content)), ...text('textures.js', await getTextures(parts))] };
+        // each one is a file that can be used without the other
+        const files = [];
+        for (const part of parts) {
+            const textures = await getTextures([part]);
+            files.push(...text(part.file.name, textures ? link([part.file.content, textures]) : part.file.content));
+        }
+        return { files };
     },
 };
 
 const postprocess = {
     label: 'Post-process',
     help: 'To use it in your own scene, with any material',
-    kind: 'postprocess',
+    is_effect: true,
     choices: { images: {}, graph: {}, single: {} },
-    async create({ effects: [effect], renderer }, { images, single }, assets) {
+    async create(source, { images, single }, assets) {
+        const effect = getEffectFile(source);
         const { name, content } = effect.file;
-        const { urls_name } = describeEffect(effect);
-        const textures = images ? (await writeTextures([{ shader: effect.shader, name: urls_name }], renderer, assets, { images })).text : null;
+        const textures = images ? (await writeTextures([effect], source.renderer, assets, { images })).text : null;
         if (single && textures) return { files: text(name, link([content, textures])) };
         return { files: [...text(name, content), ...text('textures.js', textures)] };
     },
 };
 
 const react_material = {
-    kind: 'material',
     label: 'React component',
     help: 'For React Three Fiber',
     needs: ['writeStage'],
@@ -113,18 +122,18 @@ const react_material = {
 };
 
 const react_postprocess = {
-    label: 'React component',
+    label: 'React post-process',
     help: 'For React Three Fiber, inside of its Canvas',
-    kind: 'postprocess',
+    is_effect: true,
     needs: ['writeStage'],
     choices: { images: {}, vite: {}, environment: { with: 'vite' }, controls: { with: 'vite' }, graph: {}, single: {} },
     is_project: true,
     async create(source, options, assets) {
         const { images, environment, vite, single } = options;
-        const { file, renderer, effects: [effect] } = source;
-        const { urls_name: name } = describeEffect(effect);
+        const { file, renderer } = source;
+        const effect = getEffectFile(source);
         const component = react.writeEffectComponent(effect);
-        const textures = await writeTextures([...(vite ? [source] : []), { shader: effect.shader, name }], renderer, assets, { images, environment });
+        const textures = await writeTextures([...(vite ? [source] : []), effect], renderer, assets, { images, environment });
         if (single) return { files: text('GraphPostProcess.jsx', link([effect.file.content, ...(textures.text ? [textures.text] : []), component])) };
         const files = [...text('GraphPostProcess.jsx', component), ...text(effect.file.name, effect.file.content), ...text('textures.js', textures.text)];
         if (!vite) return { files };
@@ -170,14 +179,13 @@ const scene = {
 };
 
 const glb = {
-    kind: 'material',
     label: '3D model (.glb)',
     help: 'The mesh with the material in images, for Blender, Unity, Godot...',
     needs: ['createGlb'],
     choices: { size: {}, graph: {} },
-    async create({ shader, renderer, view, effects }, { size }) {
+    async create({ shader, renderer, view, effect }, { size }) {
         const { blob, images, notes } = await renderer.createGlb(shader, view, { size: Number(size) });
-        return { files: [{ path: 'model.glb', blob, images }], notes: [...notes, ...(effects.length ? ['The post-processes are not in it: they are of the scene, and not of the model'] : [])] };
+        return { files: [{ path: 'model.glb', blob, images }], notes: [...notes, ...(effect ? ['The post-process is not in it: it is of the scene, and not of the model'] : [])] };
     },
 };
 

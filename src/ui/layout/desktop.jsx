@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useGraphTabs } from '../graphTabs.js';
 import { TopBar } from '../panels/TopBar.jsx';
 import * as layouts from './model.js';
 import { Strip } from './Panel.jsx';
@@ -10,7 +11,7 @@ const titles = { Details: 'Node Details' };
  * The columns of a big screen. This and usePhone return the same, that is all that the App knows about a layout:
  *
  *   panels          the props of each Panel: preview, details, center and side
- *   center_tab      Graph or Code
+ *   center_tab      Graph or Code. Which one of the two graphs is seen is in the editor, see graphTabs.js
  *   side_tab        which one of the panels of `side` is seen
  *   is_graph_seen
  *   is_full_screen  only the preview, without the graph
@@ -22,6 +23,7 @@ const titles = { Details: 'Node Details' };
 export function useDesktop(width, height) {
     const [layout, setLayout] = useState(layouts.initial);
     const [center_tab, setCenterTab] = useState('Graph');
+    const graphs = useGraphTabs();
     const areas = layouts.measure(layout, width, height);
 
     function getPanel(id) {
@@ -41,7 +43,15 @@ export function useDesktop(width, height) {
             preview: getPanel('preview'),
             details: getPanel('details'),
             side: getPanel('side'),
-            center: { area: areas.center, active: center_tab, onSelect: setCenterTab, tabs: [{ id: 'Graph', title: 'Graph' }, { id: 'Code', title: 'Code' }] },
+            center: {
+                area: areas.center,
+                active: center_tab === 'Code' ? 'Code' : graphs.find(({ is_active }) => is_active).id,
+                onSelect: (id) => {
+                    setCenterTab(id === 'Code' ? 'Code' : 'Graph');
+                    graphs.find((graph) => graph.id === id)?.show();
+                },
+                tabs: [...graphs, { id: 'Code', title: 'Code' }],
+            },
         },
         center_tab,
         side_tab: layout.groups.side.active,

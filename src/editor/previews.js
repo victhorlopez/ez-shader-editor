@@ -15,21 +15,30 @@ const MIN_SCALE = 0.1; // of the graph, smaller than this nothing is seen. The w
 
 export class Previews {
     enabled = true;
-    #items = new Map(); // by id of the node. `shader` is the last one, and `material` was made with the code of `material_shader`
+    #graphs;
+    #all_items = new Map(); // of each graph, because their nodes have the same numbers
     #making = 0;
     #renderer = null;
     #update_at = 0; // when the code has to be read again, 0 if nothing changed
     #pace = new Pace(); // of what moves alone, and of what reads the scene when the camera moves
 
-    constructor(graph, textures, getSceneProperties) {
-        this.graph = graph;
+    constructor(graphs, textures, getSceneProperties) {
+        this.#graphs = graphs;
+        for (const graph of graphs.all) this.#all_items.set(graph, new Map());
         this.textures = textures;
         this.getSceneProperties = getSceneProperties;
     }
 
+    // By id of the node, in the graph that is seen. `shader` is the last one, and `material` was made with the code of `material_shader`
+    get #items() {
+        return this.#all_items.get(this.#graphs.active);
+    }
+
     setRenderer(renderer) {
-        for (const item of this.#items.values()) this.#dispose(item);
-        this.#items.clear();
+        for (const items of this.#all_items.values()) {
+            for (const item of items.values()) this.#dispose(item);
+            items.clear();
+        }
         this.#renderer = renderer?.drawPreview ? renderer : null;
         this.#show();
     }
@@ -41,7 +50,7 @@ export class Previews {
     }
 
     #show() {
-        this.graph.show_previews = this.enabled && !!this.#renderer;
+        for (const graph of this.#graphs.all) graph.show_previews = this.enabled && !!this.#renderer;
     }
 
     // Something may have changed
@@ -68,22 +77,24 @@ export class Previews {
     }
 
     #read() {
-        const shaders = this.graph.show_previews ? this.graph.generatePreviews(this.graph.shader_target) : {};
-        for (const [id, item] of this.#items) {
+        const graph = this.#graphs.active;
+        const items = this.#items;
+        const shaders = graph.show_previews ? graph.generatePreviews(graph.shader_target) : {};
+        for (const [id, item] of items) {
             if (shaders[id]) continue;
             this.#dispose(item);
-            this.#items.delete(id);
+            items.delete(id);
         }
-        for (const node of this.graph._nodes) {
+        for (const node of graph._nodes) {
             if (!shaders[node.id]) continue;
-            const shader = createLive(this.graph.shader_target, shaders[node.id]);
+            const shader = createLive(graph.shader_target, shaders[node.id]);
             if (shader.shape === 'material') addSceneGlobals(shader, this.getSceneProperties());
             const images = shader.samplers.map(({ uniform, name, color }) => [uniform, name, color, this.textures.getState(name)]);
             const key = JSON.stringify([shader.shape, shader.material_code || shader.vertex_code + shader.fragment_code, images]);
-            const item = this.#items.get(node.id) || { material: null, image: null };
+            const item = items.get(node.id) || { material: null, image: null };
             Object.assign(item, { key, shader });
             if (item.material_key === key) item.material_shader = shader;
-            this.#items.set(node.id, item);
+            items.set(node.id, item);
         }
     }
 
@@ -96,7 +107,7 @@ export class Previews {
         const material = await renderer.createPreview(shader);
         --this.#making;
         item.making = false;
-        if (renderer !== this.#renderer || ![...this.#items.values()].includes(item)) { // not needed anymore
+        if (renderer !== this.#renderer || ![...this.#all_items.values()].some((items) => [...items.values()].includes(item))) { // not needed anymore
             if (material && !renderer.is_disposed) renderer.disposePreview(material);
             return;
         }
@@ -108,17 +119,18 @@ export class Previews {
     }
 
     /**
-     * The value of some outputs now: [{node, slot}], also of the nodes that are not seen or do not have a preview. Returns
+     * The value of some outputs of a graph now: [{node, slot}], also of the nodes that are not seen or do not have a preview. Returns
      * {image, shape} for each one, or null if it has no value. redraw() draws the preview again, because this uses its canvas.
      */
     async capture(requests, redraw) {
         const renderer = this.#renderer;
         const results = [];
-        if (!renderer) return requests.map(() => null);
-        for (const shader of this.graph.generateOutputPreviews(this.graph.shader_target, requests)) {
+        const graph = requests[0]?.node.graph;
+        if (!renderer || !graph) return requests.map(() => null);
+        for (const shader of graph.generateOutputPreviews(graph.shader_target, requests)) {
             results.push(null);
             if (!shader) continue;
-            const live = createLive(this.graph.shader_target, shader);
+            const live = createLive(graph.shader_target, shader);
             await this.textures.wait(shader.samplers.map(({ name }) => name));
             const material = await renderer.createPreview(live);
             if (renderer !== this.#renderer) return requests.map(() => null); // another one was chosen in the meantime

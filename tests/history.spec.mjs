@@ -192,8 +192,8 @@ test('undo is the one of the field while it is being written', async ({ editor, 
 
 test('the saved graphs have their format', async ({ editor, page }) => {
     await editor.open('lava_rock.json');
-    expect(await page.evaluate(() => vik.app.document.getContent().format)).toBe(1);
-    expect(await page.evaluate(() => JSON.parse(decodeURIComponent(vik.app.files.saveGraph().url.split(',')[1])).format)).toBe(1);
+    expect(await page.evaluate(() => vik.app.document.getContent().format)).toBe(2);
+    expect(await page.evaluate(() => JSON.parse(decodeURIComponent(vik.app.files.saveGraph().url.split(',')[1])).format)).toBe(2);
 });
 
 test('a graph that can not be read is refused, and the other one stays', async ({ editor, page }) => {
@@ -204,7 +204,7 @@ test('a graph that can not be read is refused, and the other one stays', async (
     const unknown = { ...saved, nodes: [...saved.nodes, { ...saved.nodes[0], id: 999, type: 'future/Node' }] };
     const inside = structuredClone(saved);
     Object.values(inside.materials)[0].graph.nodes[0].type = 'future/Inside';
-    expect(await tryContent(page, { ...saved, format: 2 })).toMatch(/newer version/);
+    expect(await tryContent(page, { ...saved, format: 3 })).toMatch(/newer version/);
     expect(await tryContent(page, { ...saved, format: '1' })).toMatch(/not valid/);
     expect(await tryContent(page, unknown)).toMatch(/future\/Node/);
     expect(await tryContent(page, inside)).toMatch(/future\/Inside/);

@@ -449,19 +449,16 @@ test('a post-process without a material under it has the grey one', async ({ edi
 });
 
 for (const format of ['scene', 'react']) {
-    test(`the ${format} of a material can have its post-processes, in order`, async ({ editor, page, context, renderer }) => {
+    test(`the ${format} of a material can have its post-process`, async ({ editor, page, context, renderer }) => {
         onlyNodes(renderer);
         await editor.open('lee.json');
-        await page.evaluate(async () => {
-            for (const name of ['Outline', 'Vignette', 'Pixelate', 'Pixelate']) await vik.app.effects.add(name);
-            vik.app.effects.toggle(vik.app.effects.list[1]);
-        });
+        await page.evaluate(() => vik.app.files.openGraph('outline.json'));
         await editor.expectCompiled();
         const both = await takeBoth(page);
         const files = unzip((await exportFile(page, { ...all, format, vite: format === 'react', postprocess: true })).data);
-        expect(Object.keys(files).filter((name) => name.startsWith('effects/'))).toEqual(['effects/OutlineEffect.js', 'effects/PixelateEffect.js', 'effects/PixelateEffect2.js']);
+        expect(Object.keys(files).filter((name) => name.startsWith('effects/'))).toEqual(['effects/GraphEffect.js']);
         const calls = [...files['pipeline.js'].toString().matchAll(/color = create(\w+)/g)].map(([, name]) => name);
-        expect(calls).toEqual(['OutlineEffect', 'PixelateEffect', 'PixelateEffect2']);
+        expect(calls).toEqual(['GraphEffect']);
         const built = format === 'react' ? await buildProject(files, 'react') : files;
         await expectEffect(page, both, await run(context, built, both.size, { image: both.image, ...preview }));
 
@@ -470,16 +467,29 @@ for (const format of ['scene', 'react']) {
     });
 }
 
-test('a material alone does not have its post-processes', async ({ editor, page, renderer }) => {
+test('a material has the file of its post-process next to it, if it is chosen', async ({ editor, page, renderer }) => {
     onlyNodes(renderer);
     await editor.open('lava.json');
     const before = (await exportFile(page)).data.toString();
-    await page.evaluate(() => vik.app.effects.add('Outline'));
-    expect((await exportFile(page)).data.toString()).toBe(before);
     await page.locator('#export_code').click();
     await expect(page.locator('#export_postprocess')).toHaveCount(0);
+    await expect(page.locator('#export_format_postprocess')).toHaveCount(0);
+    await page.locator('#w2ui-popup').getByRole('button', { name: 'Close', exact: true }).click();
+    await page.evaluate(() => vik.app.files.openGraph('empty_postprocess.json'));
+    await addTint(page);
+    expect((await exportFile(page, { postprocess: false })).data.toString()).toBe(before);
+    const files = unzip((await exportFile(page, { postprocess: true, images: true, graph: true })).data);
+    expect(Object.keys(files).filter((name) => !name.startsWith('textures/'))).toEqual(['material.three.js', 'postprocess.js', 'textures.js', 'graph.json']);
+    expect(files['textures.js'].toString()).toMatch(/export const urls = [^]*export const postProcess_urls = /);
+    expect(JSON.parse(files['graph.json'])).toMatchObject({ format: 2, post_process: { kind: 'postprocess' } });
+    // in one file, each one has its own images
+    const single = unzip((await exportFile(page, { postprocess: true, images: true, single: true })).data);
+    expect(Object.keys(single)).toEqual(['material.three.js', 'postprocess.js']);
+    expect(single['material.three.js'].toString()).not.toContain('postProcess_urls');
+    expect(single['postprocess.js'].toString()).toContain('postProcess_urls');
+    await page.locator('#export_code').click();
     await page.locator('#export_format_glb').check();
-    await expect(page.locator('#export_notes')).toContainText('The post-processes are not in it', { timeout: 15000 });
+    await expect(page.locator('#export_notes')).toContainText('The post-process is not in it', { timeout: 15000 });
 });
 
 // An image, and a number that can be changed from outside
@@ -604,9 +614,7 @@ test('the effects of three.js are imported, and their tone mapping is the only o
 for (const format of ['scene', 'react', 'react_postprocess']) {
     test(`the effects of three.js are in the ${format}`, async ({ editor, page, context, renderer }) => {
         onlyNodes(renderer);
-        const is_list = format !== 'react_postprocess';
-        await editor.open(is_list ? 'lee.json' : 'cinematic.json');
-        if (is_list) await page.evaluate(async () => { for (const name of ['Cinematic', 'Tilt_shift']) await vik.app.effects.add(name); });
+        await editor.open('cinematic.json');
         await page.evaluate(() => { vik.app.graph.scene_properties.tone_mapping = 'AgX'; }); // the graph has another one
         await editor.expectCompiled();
         const both = await takeBoth(page);
@@ -654,17 +662,20 @@ test('the React component of a post-process looks like the preview', async ({ ed
     expect(Object.keys(alone)).toEqual(['GraphPostProcess.jsx', 'postprocess.js']);
 });
 
-test('the popup has what a post-process can be', async ({ editor, page, renderer }) => {
+test('the popup has what both graphs can be', async ({ editor, page, renderer }) => {
     onlyNodes(renderer);
     editor.changes_renderer = true;
     await editor.open('outline.json');
     await page.locator('#export_code').click();
     const formats = page.locator('[name="export_format"]');
-    await expect(formats).toHaveCount(3);
-    await expect(page.locator('#export_format_glb')).toHaveCount(0);
+    await expect(formats).toHaveCount(6);
     await expect(page.locator('#export_files')).toContainText('postprocess.js');
     await page.locator('#export_kind').selectOption('three');
-    await expect(page.locator('#export_error')).toContainText('only works with node materials');
-    await expect(page.locator('#export_download')).toHaveCount(0);
-    editor.errors.length = 0; // the post-process says it too
+    await expect(page.locator('#export_format_postprocess')).toHaveCount(0);
+    await expect(page.locator('#export_files')).toContainText('shader.three.js');
+    await page.locator('#w2ui-popup').getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.locator('#no_postprocess')).toContainText('only works with node materials');
+    await page.getByRole('button', { name: 'Use node materials' }).click();
+    await expect(page.locator('#no_postprocess')).toHaveCount(0);
+    await editor.expectCompiled();
 });

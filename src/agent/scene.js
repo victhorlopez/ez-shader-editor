@@ -30,7 +30,7 @@ export function getScene(editor) {
     const { preview: { view }, document: { scene_properties: scene } } = editor;
     return {
         mesh: view.mesh,
-        material: editor.compiler.material_types ? editor.graph.material : 'raw shader',
+        material: editor.compiler.material_types ? editor.graphs.material.material : 'raw shader',
         light_color: scene.color,
         light_direction: LIGHT.map((name) => scene[name]),
         environment: editor.textures.environment,
@@ -46,7 +46,7 @@ export function applyScene(editor, { mesh, material, light_color, light_directio
     const choose = (value, choices, name) => readValue({ type: 'choice', choices }, value, name);
     if (material !== undefined) {
         if (!editor.compiler.material_types) throw new ToolError('Only node materials have a kind, and the editor is showing a raw shader. The person can change it in "Export as"');
-        editor.graph.material = choose(material, editor.compiler.material_types.map(({ id }) => id), 'material');
+        editor.graphs.material.material = choose(material, editor.compiler.material_types.map(({ id }) => id), 'material');
     }
     if (light_color !== undefined) scene_properties.color = readColor(light_color, 'light_color');
     if (light_direction !== undefined) {

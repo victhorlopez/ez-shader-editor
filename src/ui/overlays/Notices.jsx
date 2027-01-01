@@ -19,6 +19,10 @@ const notices = [
         text: ({ editor }) => `The link does not have some images: ${editor.files.missing_images.join(', ')}`, close: ({ editor }) => editor.files.forgetMissing(),
     },
     {
+        id: 'left_out', is_shown: ({ editor }) => editor.files.left_out.length > 0,
+        text: ({ editor }) => `Now there is only one post-process, so these are not in the graph: ${editor.files.left_out.join(', ')}`, close: ({ editor }) => editor.files.forgetLeftOut(),
+    },
+    {
         id: 'no_uvs', is_shown: ({ editor }) => editor.preview.has_no_uvs,
         text: () => 'Your model has no texture coordinates: use Triplanar for the images', close: ({ editor }) => editor.preview.forgetUvs(),
     },

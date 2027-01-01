@@ -1,62 +1,66 @@
 /**
- * What goes with a graph to be seen: the post-processes over a material, or the material under a post-process. They are copies of
- * other graphs, saved inside of it, so a file or a link can be opened without them. They are not a part of what is exported.
+ * The post-process of a document. Its graph is saved in `post_process`, next to the one of the material, that is the file itself.
  *
- *   {name, source, graph}   source is the name of the example that it comes from, or empty for a file of the person
- *   is_on                   only in the post-processes
+ * There are also files with only a post-process, like the examples: their `kind` is postprocess, and the graph is the file itself. They
+ * can have a `subject`, the material that they are seen over. Before the format 2 these were the only ones, and a material could have a
+ * list of copies of them in `postprocess`. Here all of them become documents with the two graphs.
  */
-import { ShaderGraph } from './libraries.js';
 
 export const kinds = { material: 'material', postprocess: 'post-process' };
 
 export const getKind = ({ kind }) => (kind === 'postprocess' ? 'postprocess' : 'material');
 
-const MAX = 16; // post-processes of a material
-
-// Only what writes the shader: where the camera is, or what this graph has over or under it, is of its own file
-const fields = ['kind', 'nodes', 'links', 'material', 'materials', 'last_node_id', 'last_link_id'];
-
-/**
- * @param {Object} content what readContent returns
- * @param {String} kind the one that it has to be
- */
-export function createCopy(name, source, content, kind) {
-    if (getKind(content) !== kind) throw new Error(kind === 'material' ? 'it is a post-process, and not a material' : 'it is a material, and not a post-process');
-    const type = ShaderGraph.getOutputType(kind);
-    if (!content.nodes.some((node) => node.type === type)) throw new Error('it has no output');
-    const graph = JSON.parse(JSON.stringify(Object.fromEntries(fields.filter((name) => content[name] !== undefined).map((name) => [name, content[name]]))));
-    return { name, source, graph };
-}
-
-// The ones of a file, already checked by readContent
-export const readEffects = (content) => (content.postprocess || []).slice(0, MAX)
-    .map(({ name, source, graph, is_on }) => ({ ...createCopy(String(name || ''), String(source || ''), graph, 'postprocess'), is_on: is_on !== false }));
-
-export const readSubject = ({ subject }) => (subject ? createCopy(String(subject.name || ''), String(subject.source || ''), subject.graph, 'material') : null);
-
-// What is under a post-process without a subject, as the renderer draws it without a shader
-export const plain_subject = { name: 'Material', source: '', graph: { material: 'lambert', nodes: [{ id: 1, type: 'core/Output', pos: [0, 0] }], links: [], last_node_id: 1, last_link_id: 0 } };
-
-// Shaders of the copies. They only change with the target, or with another copy
-export class CopyShaders {
-    #shaders = new WeakMap(); // by copy: {target, shader}
-
-    // Throws an error if the target refuses it. `scene_properties` are the ones of the graph that is open
-    get(copy, target, scene_properties) {
-        const known = this.#shaders.get(copy);
-        if (known?.target === target) return known.shader;
-        const graph = ShaderGraph.createTemporary(structuredClone(copy.graph));
-        graph.shader_target = target;
-        graph.scene_properties = scene_properties;
-        for (const node of graph._nodes) {
-            if (node.properties?.is_global) node.callbackIsGlobal?.();
-            if (node.getTextureUniform) node.onExecute(); // asks for its image
-        }
-        const shader = graph.generateShader(target);
-        this.#shaders.set(copy, { target, shader });
-        return shader;
-    }
-}
-
 // If a target can draw them
 export const hasPostProcess = (target) => !!target?.createPostProcess;
+
+// What is of a graph, and not of the document. `last_node_id` and `last_link_id` are needed to add more nodes
+export const graph_fields = ['kind', 'nodes', 'links', 'groups', 'config', 'extra', 'version', 'material', 'materials', 'last_node_id', 'last_link_id'];
+
+export const pick = (content, names) => Object.fromEntries(names.filter((name) => content[name] !== undefined).map((name) => [name, content[name]]));
+const without = (content, names) => Object.fromEntries(Object.entries(content).filter(([name]) => !names.includes(name)));
+
+// The one of a new document, that changes nothing: the scene, as it is, in the screen
+const empty = {
+    nodes: [
+        { id: 1, type: 'postprocess/SceneColor', title: 'Scene', pos: [300, 200],
+            inputs: [{ name: 'UVs', type: 'vec2', link: null, types: { vec2: 1 } }], outputs: [{ name: 'color', type: 'vec4', links: [1], types: { vec4: 1 } }] },
+        { id: 2, type: 'postprocess/ScreenOutput', pos: [560, 200],
+            inputs: [{ name: 'color', type: 'vec3', link: 1, types: { float: 1, vec3: 1, vec4: 1 } }] },
+    ],
+    links: [[1, 1, 0, 2, 0, 'vec4']],
+    last_node_id: 2,
+    last_link_id: 1,
+};
+
+// What is under a post-process without a material, as the renderer draws it without a shader
+const plain_material = { material: 'lambert', nodes: [{ id: 1, type: 'core/Output', pos: [0, 0] }], links: [], last_node_id: 1, last_link_id: 0 };
+
+// The graph of a post-process, the one of a new document without it
+export const readPostProcess = (graph = empty) => structuredClone({ ...pick(graph, graph_fields), kind: 'postprocess' });
+
+export const hasOnlyPostProcess = (content) => getKind(content) === 'postprocess';
+
+/**
+ * A document with the two graphs, from any file that readContent accepts
+ *
+ * @param {Object} content what readContent returns
+ * @param {Object} current the document that is open, or null. A file with only a post-process goes over its material
+ * @param {Boolean} keeps_material also if the file says over which one it is seen
+ * @return {Object} content, kept: names of the graphs that are still the ones of `current`, and left_out: names of the post-processes
+ *                  of a list that are not in it, because now there is only one
+ */
+export function readDocument(content, current = null, keeps_material = false) {
+    if (hasOnlyPostProcess(content)) {
+        const post_process = readPostProcess(content);
+        if (current && (keeps_material || !content.subject)) return { content: { ...current, post_process }, kept: ['material'], left_out: [] };
+        const around = without(content, [...graph_fields, 'subject', 'postprocess', 'post_process']);
+        return { content: { ...around, ...pick(content.subject?.graph || plain_material, graph_fields), kind: 'material', post_process }, kept: [], left_out: [] };
+    }
+    const list = content.post_process ? [] : content.postprocess || [];
+    const used = list.find(({ is_on }) => is_on !== false);
+    return {
+        content: { ...without(content, ['subject', 'postprocess']), kind: 'material', post_process: readPostProcess(content.post_process || used?.graph) },
+        kept: [],
+        left_out: list.filter((effect) => effect !== used).map(({ name }) => String(name || 'Post-process')),
+    };
+}

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { getShortcuts } from './commands.js';
 import { DesktopFrame, useDesktop } from './layout/desktop.jsx';
 import { Panel } from './layout/Panel.jsx';
+import { GraphSwitch } from './overlays/GraphSwitch.jsx';
 import { GraphTools } from './overlays/GraphTools.jsx';
 import { MaterialError } from './overlays/MaterialError.jsx';
 import { Notices } from './overlays/Notices.jsx';
+import { NoPostProcess } from './overlays/NoPostProcess.jsx';
 import { PixelValue } from './overlays/PixelValue.jsx';
 import { Agent } from './panels/Agent.jsx';
 import { Code } from './panels/Code.jsx';
@@ -98,6 +100,8 @@ function Layout({ editor, agent }) {
             {!phone && <Code hidden={layout.center_tab !== 'Code'} />}
             <div ref={graph} className={`h-full w-full ${layout.center_tab === 'Graph' ? '' : 'hidden'}`} />
             <PixelValue area={graph} />
+            {phone && !find.is_open && <GraphSwitch />}
+            {layout.center_tab === 'Graph' && <NoPostProcess />}
             <GraphTools hidden={layout.center_tab !== 'Graph'} is_finding={find.is_open} onFind={find.setOpen} />
             <Notices />
         </Panel>

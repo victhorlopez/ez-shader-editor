@@ -13,7 +13,8 @@ function Part({ id, language, text }) {
 }
 
 export function Code({ hidden }) {
-    const { code } = useEditor().compiler;
+    const editor = useEditor();
+    const { code } = editor.compiler; // of the last graph that was seen
     return <div id="code" className={`scroll-thin h-[calc(100%+6px)] overflow-auto ${hidden ? 'hidden' : ''}`}>
         {code && <div className="font-row text-[11px] text-text">
             {code.parts.map((part) => <div key={part.id}>
@@ -21,5 +22,6 @@ export function Code({ hidden }) {
                 <Part {...part} />
             </div>)}
         </div>}
+        {!code && editor.document.kind === 'postprocess' && <p className="p-[10px] font-row text-[12px] text-text">Post-FX only works with node materials</p>}
     </div>;
 }

@@ -3,24 +3,24 @@ import { describeNode } from './properties.js';
 
 export class Inspector {
     details = { id: 0, node: null, rows: [] }; // the ones of a node. `id` changes when they are described again
-    globals = []; // the ones of all the global nodes: {node, title, rows}
+    globals = []; // the ones of all the global nodes, of both graphs: {node, title, rows}
     settings_id = 0; // changes when the settings of the scene have to be described again
-    #graph;
+    #graphs;
     #options;
 
     /**
      *   onChange()    there is something new to show
-     *   compile()     the code of the shader has to be another one
+     *   compile(graph)   the code of its shader has to be another one
      *   draw()        only the graph has to be drawn again
      */
-    constructor(graph, options) {
-        this.#graph = graph;
+    constructor(graphs, options) {
+        this.#graphs = graphs;
         this.#options = options;
     }
 
     // Shows the properties of a node. Without it, the ones of Output: they are the ones of the whole material
     select(node) {
-        node ||= this.#graph.getOutputNode();
+        node ||= this.#graphs.active.getOutputNode();
         this.details = { id: this.details.id + 1, node, rows: node ? describeNode(node) : [] };
         this.#options.onChange();
     }
@@ -31,9 +31,9 @@ export class Inspector {
         if (row.name === 'is_global') {
             if (value) this.#addGlobal(node);
             else this.#removeGlobal(node);
-            this.#options.compile();
+            this.#options.compile(node.graph);
         } else if (node.properties.is_global !== true && !node.isLiveProperty?.(row.name)) {
-            this.#options.compile();
+            this.#options.compile(node.graph);
         } else {
             this.#options.draw(); // the shader reads it, it is not in its code
         }
@@ -61,7 +61,7 @@ export class Inspector {
     // All the nodes can be others
     reset() {
         this.globals = [];
-        for (const node of this.#graph._nodes) {
+        for (const node of this.#graphs.all.flatMap(({ _nodes }) => _nodes)) {
             if (!node.properties.is_global) continue;
             this.#addGlobal(node);
             const callback = node.options?.is_global?.callback;
