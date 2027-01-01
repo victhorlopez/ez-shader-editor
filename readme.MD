@@ -63,6 +63,12 @@ Each call of `edit_graph` is one step for Undo. If one of its changes is not val
  * `src/ui/agents.js` has the steps to connect each agent, that the AI Agent button shows.
  * What each node is for is in `src/litegraph/node_help.js` of ez-node-shaderlib. A new node has to be there. It is also seen in Node Details.
 
+Your own model
+-----
+The arrow over the preview opens a `.glb` or an `.obj`, up to 50 MB, and they can also be dropped there. A `.glb` is joined in only one mesh, in the pose that it has without animations, centered and as big as the other meshes. Only its shape is used, not its materials. It has to be without compression (Draco or Meshopt), and with everything inside of the file.
+
+The exported scene has the file of the model. Download asks if it has to be inside of the graph. Undo, the links and the graph that is kept in the browser do not have it.
+
 Patterns
 -----
 The nodes of `procedural` do not need images. `Noise` and `Voronoi` use the texture coordinates if there is nothing connected, or a solid pattern with a position, and they only move with a `Time` connected. `HeightToNormal` makes the normal of Output from any height. `Stylized_water` is an example with the three.
@@ -137,7 +143,7 @@ Sharing a graph
 The Share button copies a link with the whole graph inside. Opening it, or pasting it in the Load window, opens the graph. It is the JSON of the graph, compressed and in base64, after the `#` of the address: no server keeps it, and its `format` says if this editor can open it. `src/editor/share.js` has how.
 
  * Images: only the ones that come with the editor, those of `list.txt`. Share says which ones are not in the link before copying it, and who opens it sees them as a plain texture. The addresses inside a link are never used.
- * A mesh that was dropped is not in the link either, it opens with Lee.
+ * Your model is not in the link either, it opens with Lee.
 
 Looking at the values
 -----

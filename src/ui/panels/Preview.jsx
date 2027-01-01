@@ -41,7 +41,7 @@ export function PreviewButtons({ onOpen }) {
             <Button id="light" icon="fa-lightbulb-o" title="Light, only for the preview" is_off={!editor.view.show_light} onClick={() => editor.toggleLight()} />
             <Button id="environment" icon="fa-cloud" title="Environment, only for the preview" is_off={!editor.view.show_environment} onClick={() => editor.toggleEnvironment()} />
         </>}
-        <Button id="drop_mesh" icon="fa-folder-open" title="Mesh Dropped" onClick={() => editor.setMesh('drop_mesh')} />
-        <Button id="open_mesh" icon="fa-upload" title="Open your mesh (.obj)" onClick={onOpen} />
+        <Button id="drop_mesh" icon="fa-folder-open" title="Your model" onClick={() => editor.has_model ? editor.setMesh('drop_mesh') : onOpen()} />
+        <Button id="open_mesh" icon="fa-upload" title="Open your model (.glb or .obj)" onClick={onOpen} />
     </div>;
 }

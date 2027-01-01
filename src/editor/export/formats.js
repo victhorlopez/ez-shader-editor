@@ -38,7 +38,7 @@ const text = (path, text) => text ? [{ path, text }] : [];
 // The modules of the preview that are around the material, in the order that they need
 async function createStage({ shader, renderer, view }, assets, has_environment) {
     const { modules, file } = await renderer.getMesh(view);
-    const mesh_url = file === null ? null : await assets.add('mesh.obj', new Blob([file], { type: 'text/plain' }));
+    const mesh_url = file === null ? null : await assets.add(file.path, new Blob([file.data], { type: file.type }));
     return [...modules, { path: 'stage.js', text: renderer.writeStage(shader, view, { mesh_url, has_environment }) }];
 }
 
