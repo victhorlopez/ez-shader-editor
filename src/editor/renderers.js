@@ -22,7 +22,7 @@
  *                                   nothing has to be compiled
  *   setPostProcess(shaders)         optional, the post-processes over the preview, in order. Returns null, or the errors
  *   render(view)                    view is {mesh, flags, camera, show_grid, show_skybox, show_postprocess, environment}. camera is where it starts, or null,
- *                                   and environment is {intensity, rotation, tone_mapping}, see getEnvironment in src/editor/environment.js
+ *                                   and environment is {intensity, rotation, tone_mapping}, see getEnvironment in src/editor/scene.js
  *   environment_result              optional, a promise that ends when the .hdr is loaded
  *   has_lighting                    optional, true if render also reads view.show_light, view.show_environment and view.environment
  *   dispose()
@@ -50,7 +50,7 @@
  *   writeUpdate(shader)                     lines for each frame, that use `material`, `time` and `delta`
  *   createGlb(shader, view, {size})         promise of {blob, images, notes}, see three-glb.js
  *
- * All of them have the meshes sphere, shaderball, box, plane, floor, torus, lee, suzanne, grass and pool. The camera is moved with the mouse.
+ * All of them have the meshes of src/editor/scene.js. The camera is moved with the mouse.
  */
 
 // They are not in the bundle: the page loads them when they are needed, with the import map of index.html.

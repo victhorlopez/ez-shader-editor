@@ -1,0 +1,170 @@
+// Where the graphs come from and where they go: files, links, the last visit, and the copies of what an agent replaced.
+import { loadGraphFile } from './assets.js';
+import { Autosave } from './autosave.js';
+import { Copies } from './copies.js';
+import { createExport, describeFormats } from './export/index.js';
+import { unpackModel } from './model.js';
+import { clearLink, createLink, pack, unpack } from './share.js';
+
+export class Files {
+    missing_images = []; // names of the ones that were not in the link of the graph
+    saved_content = null; // the graph of the last visit, until the person says what to do with it
+    request = 0; // changes when another graph is asked
+    #document;
+    #preview;
+    #options;
+    #autosave;
+    #copies = new Copies();
+
+    /**
+     * @param {GraphDocument} document
+     * @param {Preview} preview
+     * @param {Object} options
+     *   getImages()       names of the files of the editor, by kind
+     *   onChange()        there is something new to show
+     *   onError(message)
+     *   signal            says when to stop
+     */
+    constructor(document, preview, options) {
+        this.#document = document;
+        this.#preview = preview;
+        this.#options = options;
+        this.#autosave = new Autosave(() => document.getContent(), options.signal);
+    }
+
+    dispose() {
+        this.#autosave.finish();
+        ++this.request;
+    }
+
+    // ---- Open
+
+    // One of the files of the person
+    openFile(file) {
+        ++this.request;
+        return this.open(file.name, async () => JSON.parse(await file.text()));
+    }
+
+    // One of the files of the editor
+    async openGraph(file) {
+        const request = ++this.request;
+        await this.open(file, async () => {
+            const data = await loadGraphFile(file);
+            return request === this.request ? data : null; // another one was chosen in the meantime
+        });
+    }
+
+    // A link of createLink, or only its snippet. Returns if it could be opened
+    async openLink(text) {
+        const request = ++this.request;
+        let missing = [];
+        const is_open = await this.open('The link', async () => {
+            const { content, missing: names } = await unpack(text, this.#options.getImages());
+            missing = names;
+            return request === this.request ? content : null;
+        }, { keeps_address: text === location.hash });
+        if (is_open && missing.length) {
+            this.missing_images = missing;
+            this.#options.onChange();
+        }
+        return is_open;
+    }
+
+    // Returns if it was opened. keeps_address is for the graph that is in the address of the page, and keeps_places for the ones
+    // that come back as the person left them
+    async open(name, read, { keeps_address = false, keeps_places = false } = {}) {
+        try {
+            const data = await read();
+            if (!data) return false;
+            this.#document.setContent(data, { keeps_places });
+            this.missing_images = [];
+            if (!keeps_address) clearLink();
+            this.#options.onChange();
+            if (data.model) await this.#preview.addModel('The model of the graph', () => unpackModel(data.model));
+            return true;
+        } catch (error) {
+            console.warn(error);
+            this.#options.onError(`${name} could not be opened: ${error.message || error}`);
+            return false;
+        }
+    }
+
+    forgetMissing() {
+        this.missing_images = [];
+        this.#options.onChange();
+    }
+
+    // ---- The graph of the last visit
+
+    readSaved() {
+        this.saved_content = this.#autosave.read();
+    }
+
+    autosave() {
+        this.#autosave.schedule();
+    }
+
+    restoreSaved() {
+        const content = this.saved_content;
+        this.forgetSaved(true);
+        return this.open('The last graph', () => content, { keeps_places: true });
+    }
+
+    forgetSaved(keep) {
+        this.saved_content = null;
+        if (!keep) this.#autosave.forget();
+        this.#options.onChange();
+    }
+
+    // ---- The graphs that an agent replaced, the last one first
+
+    get copies() {
+        return this.#copies.list;
+    }
+
+    keepCopy(content) {
+        this.#copies.add(content);
+        this.#options.onChange();
+    }
+
+    restoreCopy(id) {
+        const copy = this.copies.find((copy) => copy.id === id);
+        return !!copy && this.open('The graph', () => structuredClone(copy.content), { keeps_places: true });
+    }
+
+    // ---- Save. The files are {name, url}
+
+    // The graph as a link: {url, missing, has_mesh}. The last two say what is not in it, see share.js
+    async createLink() {
+        const { snippet, ...left_out } = await pack(JSON.parse(JSON.stringify(this.#document.getContent())), this.#options.getImages());
+        return { url: createLink(snippet), ...left_out };
+    }
+
+    saveGraph() {
+        return { name: 'graph.json', url: `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(this.#document.getContent()))}` };
+    }
+
+    // The same with the mesh of the person inside, if has_model. It is not in getContent, because it would also be in each step of
+    // Undo, in the links and in what is kept in the browser
+    async saveGraphFile(has_model) {
+        const content = this.#document.getContent();
+        if (has_model && this.#preview.shows_model) content.model = await this.#preview.packModel();
+        return { name: 'graph.json', url: URL.createObjectURL(new Blob([JSON.stringify(content)], { type: 'application/json' })) };
+    }
+
+    // `written` is what the compiler writes: {shader, file}
+    saveShader({ file }) {
+        return { name: file.name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(file.content)}` };
+    }
+
+    // What can be exported with this renderer, see export/index.js. source is {kind, effects}
+    getExportFormats(source) {
+        return this.#preview.renderer ? describeFormats(this.#preview.renderer, source) : [];
+    }
+
+    // `written` is what writeAll of the compiler returns
+    createExport(written, textures, options) {
+        const { renderer, view } = this.#preview;
+        return createExport({ ...written, renderer, textures, view, content: this.#document.getContent() }, options);
+    }
+}

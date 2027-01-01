@@ -532,6 +532,7 @@ document.body.append(renderer.domElement);
 
 test('the file works in the scene of someone else, alone or with other effects', async ({ editor, page, context, renderer }) => {
     onlyNodes(renderer);
+    test.slow(); // it opens four pages
     await editor.open('outline.json');
     const exported = await exportFile(page, { format: 'postprocess' });
     expect(exported.name).toBe('postprocess.js');
