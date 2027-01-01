@@ -5,6 +5,7 @@
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source('.');
+@import './phone/phone.css';
 
 @theme {
     --color-back: #222;       /* behind the panels */

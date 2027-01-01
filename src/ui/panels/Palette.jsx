@@ -5,7 +5,7 @@ import { ActionRow } from '../controls/Row.jsx';
 import { useEditor } from '../useEditor.js';
 
 // The nodes, to drag them to the graph. With a finger they are added with a tap
-export function Palette({ hidden }) {
+export function Palette({ hidden, onAdd }) {
     const editor = useEditor();
     const [categories] = useState(getPalette);
     const [text, setText] = useState('');
@@ -17,7 +17,11 @@ export function Palette({ hidden }) {
         <RowList className="palette-list scroll-thin min-h-0 flex-1 overflow-auto shadow-[0_0_8px_rgba(0,0,0,0.7)]">
             {categories.map(({ name, nodes }) => <Folder key={name} title={name} hidden={!nodes.some(matches)}>
                 {nodes.map((node) => <ActionRow key={node.id} name={node.title} hidden={!matches(node)} id={node.id} title={node.desc} draggable
-                    onClick={({ nativeEvent }) => { if (['touch', 'pen'].includes(nativeEvent.pointerType)) editor.addNode(node.id); }}
+                    onClick={({ nativeEvent }) => {
+                        if (!['touch', 'pen'].includes(nativeEvent.pointerType)) return;
+                        editor.addNode(node.id);
+                        onAdd();
+                    }}
                     onDragStart={(event) => event.dataTransfer.setData('text', node.id)} />)}
             </Folder>)}
         </RowList>
