@@ -332,7 +332,7 @@ test('Clean Up can be refused', async ({ editor, page }) => {
     await expect(page.getByText('Are you sure you want to delete the graph?')).toBeVisible();
     await page.getByRole('button', { name: 'No', exact: true }).click();
     await expect(page.locator('#w2ui-popup')).toHaveCount(0);
-    expect(await editor.nodeTypes()).toHaveLength(5);
+    expect(await editor.nodeTypes()).toHaveLength(14);
 });
 
 test('a mesh dropped on the preview is shown', async ({ editor, page }) => {

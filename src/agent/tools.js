@@ -36,7 +36,7 @@ const GUIDE = [
     'If something does not look right, use look_at_nodes from the first nodes to the last ones: it says which step is wrong. A mask that is all 0 or all 1 is the most common problem.',
     'Build in layers: a pattern (Noise, Voronoi or an image), a mask from it (SmoothStep with close limits), and Mix with that same mask for the color, the roughness and the metalness.',
     'Real surfaces are never the same everywhere. Give the color at least two or three tones with Gradient or Mix, change the roughness with a noise, and add relief with HeightToNormal from the same height.',
-    'Use the material "standard", or "physical" for glass, water, varnish and cloth. It is changed with set_scene. Colors of real things are not pure: avoid 0 and 255.',
+    'Use the material "standard", or "physical" for glass, water, varnish and cloth, and "subsurface" for skin, wax, leaves and jade. It is changed with set_scene. Colors of real things are not pure: avoid 0 and 255.',
     'When there are more than about ten nodes, put them in groups by what they make, like "Stone", "Moss" and "Relief", with the change "group" of edit_graph.',
     'Give each node a short name that says what it is, like "Moss mask": the person reads them, and they are in the exported code.',
     'The numbers of the nodes have three decimals.',
@@ -175,7 +175,7 @@ export const tools = [
         title: 'Change the scene',
         description: 'Changes the kind of material, the mesh of the preview, the light, the environment and how it is blended. Only what is given is changed.',
         input: object({
-            material: { type: 'string', enum: ['standard', 'physical', 'phong', 'lambert', 'toon', 'basic'], description: 'standard is the normal one, and physical also has clearcoat, transmission, sheen and iridescence' },
+            material: { type: 'string', enum: ['standard', 'physical', 'subsurface', 'phong', 'lambert', 'toon', 'basic'], description: 'standard is the normal one, physical also has clearcoat, transmission, sheen and iridescence, and subsurface is physical with light that goes through it' },
             mesh: { type: 'string', enum: MESHES, description: 'sphere is good for most materials, shaderball to see them in curves and edges, plane and box to see a pattern, pool for water' },
             light_color: text('like "#ffffff"'),
             light_direction: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'from the object to the light, each number from -1 to 1' },

@@ -25,7 +25,7 @@ How it is made, in `src/editor/export`:
  * `writers` has the code of each framework. What is different in each renderer is written by it, in `js/renderers`: `stage.js`, with the lights, the environment and the renderer, and the `.glb`, in `three-glb.js`.
  * The meshes of `js/renderers/meshes` are the ones of the preview. The export has the same files.
 
-**Node material** is a normal material of three.js, so it works with the lights, shadows, fog and environment of your scene. The `material` property of the Output node chooses which one: Standard, Physical, Phong, Lambert, Toon or Basic. Node Details shows the properties of Output when no other node is selected. The Output node shows only the inputs that it uses. If something is connected to another one, it stays there dimmed.
+**Node material** is a normal material of three.js, so it works with the lights, shadows, fog and environment of your scene. The `material` property of the Output node chooses which one: Standard, Physical, Subsurface, Phong, Lambert, Toon or Basic. Node Details shows the properties of Output when no other node is selected. The Output node shows only the inputs that it uses. If something is connected to another one, it stays there dimmed.
 
     import * as THREE from 'three/webgpu';
     import { createMaterial, loadTextures } from './material.three.js';
