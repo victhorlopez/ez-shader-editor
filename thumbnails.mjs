@@ -1,7 +1,7 @@
 // Makes the images of the Load menu, graphs/thumbs/*.jpg, with the editor itself.
 //
 //   npm run thumbnails                 all the graphs of graphs/catalog/list.json
-//   npm run thumbnails -- lava water   only these ones
+//   npm run thumbnails -- lava ocean   only these ones
 //
 // Run it when an example is added or changes.
 
