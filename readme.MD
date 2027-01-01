@@ -134,7 +134,7 @@ To add a renderer, write a file in `js/renderers` and add it to `src/editor/rend
 Only the files in `js/renderers` can use an engine: the rest of the editor does not know which one is running.
 To add a target, write a file in `src/targets` of ez-node-shaderlib. `glsl.js` explains what it needs.
 
-three.js is in `js/external/three`, version 0.188.0, without changes.
+three.js is in `js/external/three`, without changes. It comes from npm, and its version is the one in `package.json`.
 
 Structure of the editor
 -----
@@ -147,8 +147,8 @@ Structure of the editor
 
 Building
 -----
-`litegraph.js`, `ez-node-shaderlib.*.js` and `ez.render.js` in `js/external` are generated, so don't edit them there.
-Their sources are git submodules in `libs`:
+`three`, `litegraph.js`, `gl-matrix.js`, `ez-node-shaderlib.*.js` and `ez.render.js` in `js/external`, and `litegraph.css` in `css/external`, are copied by the build, so don't edit them there.
+three.js comes from npm, `gl-matrix.js` from ez-render, and the other sources are git submodules in `libs`:
 
  * [ez-node-shaderlib](https://github.com/victhorlopez/ez-node-shaderlib): writes the code of the shaders, and has the nodes.
  * [ez-render](https://github.com/victhorlopez/ez-render)
@@ -164,10 +164,20 @@ Edit the `src` folders of the first two, or the one of the editor, then run this
     npm install
     npm run build
 
-It builds both libraries, copies them to `js/external`, and builds the editor. `npm run check` tells you if anything is out of date.
+It builds both libraries, copies everything to `js/external` and `css/external`, and builds the editor. `npm run check` tells you if anything is out of date.
 Each library has its own `build.mjs`, that also works without the editor. New source files must be added to its list.
 
 To save a library change, check out its main branch inside its `libs` folder, commit and push there first, then commit the updated `libs` entry and bundles here.
+
+Updating three.js
+-----
+Its version is exact, so it only changes when you ask for it:
+
+    npm install --save-dev --save-exact three@latest
+    npm run build
+    npm test
+
+If the editor starts using another addon, add its file to the list in `build.mjs`.
 
 Updating litegraph.js
 -----
@@ -176,7 +186,7 @@ The graph, the canvas and the nodes of the editor inherit from its classes, they
     git fetch https://github.com/jagenjo/litegraph.js.git master
     git checkout FETCH_HEAD
 
-Then copy its `css/litegraph.css` to `css/external`, and run `npm run build` and `npm test` here.
+Then run `npm run build` and `npm test` here.
 
 Examples of the Load menu
 -----
