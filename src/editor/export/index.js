@@ -8,6 +8,7 @@
  *   linker.js         several modules in only one
  */
 import { Assets } from './assets.js';
+import { addCredits } from '../credits.js';
 import { choices, formats } from './formats.js';
 
 export { choices, formats } from './formats.js';
@@ -38,7 +39,8 @@ export function isUsed(format, id, options) {
 }
 
 /**
- * @param {Object} source {shader, file, effect, renderer, textures, view, content}, see formats.js. content is the document
+ * @param {Object} source {shader, file, effect, renderer, textures, view, content, credits}, see formats.js. content is the document, and
+ *                        credits what it says of who made it
  * @param {Object} options format, and the values of the choices
  * @return {Promise<Object>} files: [{path, text or blob, images}], and notes: what the person has to know
  */
@@ -48,8 +50,18 @@ export async function createExport(source, { format: id, is_inline, ...chosen })
     const options = Object.fromEntries(format.choices.map(({ id, initial }) => [id, isUsed(format, id, chosen) ? chosen[id] ?? initial : false]));
     const assets = new Assets(source, is_inline || options.single);
     const { files, notes = [] } = await format.create(source, options, assets);
+    // In the first file, that is the one to look at, and in the ones with the shader of a graph, that can be used without the others
+    const { material, postprocess } = source.credits;
+    const signed = files.map((file, i) => {
+        const is_effect = file.path.startsWith('effects/') || file.path === source.effect?.exportFile().name;
+        const is_material = file.path === source.file?.name;
+        if (file.text === undefined || i && !is_effect && !is_material) return file;
+        const has_effect = is_effect || !is_material && (format.is_effect || !!source.effect && options.postprocess);
+        const has_material = !is_effect && !format.is_effect;
+        return { ...file, text: addCredits(file.path, file.text, { material: has_material ? material : null, postprocess: has_effect ? postprocess : null }) };
+    });
     return {
-        files: [...files, ...(options.graph ? [{ path: 'graph.json', text: JSON.stringify(source.content, null, 2) }] : []), ...assets.files],
+        files: [...signed, ...(options.graph ? [{ path: 'graph.json', text: JSON.stringify(source.content, null, 2) }] : []), ...assets.files],
         notes: [...notes, ...(assets.missing.length ? [`These images could not be included: ${assets.missing.join(', ')}`] : [])],
     };
 }

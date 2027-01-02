@@ -424,6 +424,38 @@ test('the work that a graph is based on is shown, and saved with it', async ({ e
     await expect(credits).toHaveText(`based on: ${url}`);
 });
 
+test('the author and the license are shown over the preview, and are in the exported code', async ({ editor, page }) => {
+    const credits = page.locator('#credits');
+    await editor.open('glass.json');
+    await expect(credits).toHaveCount(0);
+    await page.evaluate(() => vik.app.inspector.select(vik.app.graph.findNodesByType('core/Output')[0]));
+    const license = row(page, '#Details', 'license').locator('select');
+    await expect(license).toHaveValue('None'); // it was saved before this property
+    await row(page, '#Details', 'author').locator('input').fill('Ana');
+    await license.selectOption('CC-BY-4.0');
+    await row(page, '#Details', 'based_on').locator('input').fill('something');
+    await expect(credits).toHaveText('by Ana · CC BY 4.0 · based on: something');
+    await expect(credits.locator('a')).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
+
+    // it goes with the graph
+    const { url } = await page.evaluate(() => vik.app.files.createLink());
+    await page.evaluate(() => vik.app.files.openGraph('lava.json'));
+    await expect(credits).toHaveCount(0);
+    await page.evaluate((url) => vik.app.files.openLink(url), url);
+    await expect(credits).toHaveText('by Ana · CC BY 4.0 · based on: something');
+
+    // a file of somebody else can't write code in what is exported
+    await page.evaluate(() => {
+        const { properties } = vik.app.graph.findNodesByType('core/Output')[0];
+        properties.author = 'Ana\nalert(1)\u2028alert(2) --><script>';
+        properties.license = '<b>mine</b>';
+    });
+    const files = await page.evaluate(async () => (await vik.app.createExport({ format: 'material' })).files.map(({ path, text }) => ({ path, text })));
+    expect(files[0].text.split(/[\n\u2028]/).slice(0, 4)).toEqual(['// Author: Ana alert(1) alert(2) --><script>', '// License: <b>mine</b>', '// Based on: something', '//']);
+    const [page_file] = await page.evaluate(async () => (await vik.app.createExport({ format: 'scene', single: true, images: false, environment: false })).files.map(({ text }) => ({ text })));
+    expect(page_file.text.startsWith('<!DOCTYPE html>\n<!--\n    Author: Ana alert(1) alert(2) -script\n    License: bmine/b\n')).toBe(true);
+});
+
 test('a graph can hide the grid and the skybox', async ({ editor, page }) => {
     const shown = () => page.evaluate(() => [vik.app.preview.view.show_grid, vik.app.preview.view.show_skybox]);
     const open = async (name) => {

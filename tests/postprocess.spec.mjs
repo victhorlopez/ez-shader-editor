@@ -685,3 +685,20 @@ test('without a graph in the address, Reactor core opens with its glow', async (
     expect(nodes.map(({ title }) => title)).toContain('Plate mask');
     expect(post_process.nodes.find(({ type }) => type === 'postprocess/Bloom').properties.strength).toBe(0.8);
 });
+
+test('a post-process has its own author', async ({ editor, page }) => {
+    await editor.open('pixelate.json');
+    const sign = (name, author) => page.evaluate(([name, author]) => {
+        const node = vik.app.graphs[name].getOutputNode();
+        Object.assign(node.properties, { author, license: 'MIT' });
+        vik.app.inspector.select(node);
+    }, [name, author]);
+    await sign('postprocess', 'Bob');
+    await expect(page.locator('#credits')).toHaveText('Post-FX by Bob · MIT');
+    await sign('material', 'Ana');
+    await expect(page.locator('#credits > div')).toHaveText(['by Ana · MIT', 'Post-FX by Bob · MIT']);
+    await sign('material', 'Bob'); // as in the gallery, where both have the same
+    await expect(page.locator('#credits > div')).toHaveText(['by Bob · MIT']);
+    const files = await page.evaluate(async () => (await vik.app.createExport({ format: 'postprocess' })).files.map(({ text }) => text));
+    expect(files[0].startsWith('// Post-process. Author: Bob\n// Post-process. License: MIT https://opensource.org/license/mit\n//\n')).toBe(true);
+});

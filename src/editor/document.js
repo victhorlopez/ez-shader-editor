@@ -1,4 +1,5 @@
 // The two graphs with everything that is saved with it, as an object that can be written and read again. See format.js
+import { readCredits } from './credits.js';
 import { FORMAT, readContent, readValues } from './format.js';
 import { graph_fields, hasOnlyPostProcess, kinds, pick, readDocument } from './postprocess.js';
 import { default_environment_properties, default_scene_properties } from './scene.js';
@@ -27,10 +28,9 @@ export class GraphDocument {
         return this.#graphs.active_name;
     }
 
-    // Whose work it comes from, as it is written in its Output node
-    get based_on() {
-        const value = this.#graphs.material.getOutputNode()?.properties.based_on;
-        return typeof value === 'string' ? value.trim() : '';
+    // What the Output node of each graph says: {material, postprocess}, see credits.js. They are null if it says nothing
+    get credits() {
+        return Object.fromEntries(Object.keys(kinds).map((name) => [name, readCredits(this.#graphs[name].getOutputNode()?.properties)]));
     }
 
     // As setContent reads it
