@@ -80,7 +80,6 @@ Glass, water and seas, with refraction, foam and waves.
 
 Bricks, marble, lava and gems.
 
-<a href="https://nodeshaders.com/editor/?graph=material_physical.json"><img src="graphs/thumbs/material_physical.webp" width="96" height="96" alt="Material physical material"></a>
 <a href="https://nodeshaders.com/editor/?graph=lava.json"><img src="graphs/thumbs/lava.webp" width="96" height="96" alt="Lava material"></a>
 <a href="https://nodeshaders.com/editor/?graph=lava_rock.json"><img src="graphs/thumbs/lava_rock.webp" width="96" height="96" alt="Lava rock material"></a>
 <a href="https://nodeshaders.com/editor/?graph=marble.json"><img src="graphs/thumbs/marble.webp" width="96" height="96" alt="Marble material"></a>
@@ -96,7 +95,6 @@ Bricks, marble, lava and gems.
 <a href="https://nodeshaders.com/editor/?graph=asphalt.json"><img src="graphs/thumbs/asphalt.webp" width="96" height="96" alt="Asphalt material"></a>
 <a href="https://nodeshaders.com/editor/?graph=inlaid_floor.json"><img src="graphs/thumbs/inlaid_floor.webp" width="96" height="96" alt="Inlaid floor material"></a>
 
-- [Material physical](https://nodeshaders.com/editor/?graph=material_physical.json): Old stone bricks partly covered with gold, with a clear coat on top and real relief.
 - [Lava](https://nodeshaders.com/editor/?graph=lava.json): Flowing lava, where the hottest parts become white.
 - [Lava rock](https://nodeshaders.com/editor/?graph=lava_rock.json): Stones with moving lava in the cracks between them, made by mixing two other materials with a mask.
 - [Marble](https://nodeshaders.com/editor/?graph=marble.json): Polished white marble with dark veins made from noise.
@@ -188,29 +186,21 @@ Materials that do not try to look real: patterns, outlines of light and science 
 
 Animated effects for games and scenes, like fire, holograms and energy.
 
-<a href="https://nodeshaders.com/editor/?graph=animated_material.json"><img src="graphs/thumbs/animated_material.webp" width="96" height="96" alt="Animated Material material"></a>
 <a href="https://nodeshaders.com/editor/?graph=wobbly_ball.json"><img src="graphs/thumbs/wobbly_ball.webp" width="96" height="96" alt="Wobbly ball material"></a>
 <a href="https://nodeshaders.com/editor/?graph=dissolve.json"><img src="graphs/thumbs/dissolve.webp" width="96" height="96" alt="Dissolve material"></a>
 <a href="https://nodeshaders.com/editor/?graph=explosion.json"><img src="graphs/thumbs/explosion.webp" width="96" height="96" alt="Explosion material"></a>
-<a href="https://nodeshaders.com/editor/?graph=fake_volume.json"><img src="graphs/thumbs/fake_volume.webp" width="96" height="96" alt="Fake volume material"></a>
 <a href="https://nodeshaders.com/editor/?graph=hologram.json"><img src="graphs/thumbs/hologram.webp" width="96" height="96" alt="Hologram material"></a>
 <a href="https://nodeshaders.com/editor/?graph=instancing_grid.json"><img src="graphs/thumbs/instancing_grid.webp" width="96" height="96" alt="Instancing grid material"></a>
-<a href="https://nodeshaders.com/editor/?graph=ripple.json"><img src="graphs/thumbs/ripple.webp" width="96" height="96" alt="Ripple material"></a>
-<a href="https://nodeshaders.com/editor/?graph=wire_ripple.json"><img src="graphs/thumbs/wire_ripple.webp" width="96" height="96" alt="Wire ripple material"></a>
 <a href="https://nodeshaders.com/editor/?graph=plasma.json"><img src="graphs/thumbs/plasma.webp" width="96" height="96" alt="Plasma material"></a>
 <a href="https://nodeshaders.com/editor/?graph=burning_ember.json"><img src="graphs/thumbs/burning_ember.webp" width="96" height="96" alt="Burning ember material"></a>
 <a href="https://nodeshaders.com/editor/?graph=nebula.json"><img src="graphs/thumbs/nebula.webp" width="96" height="96" alt="Nebula material"></a>
 <a href="https://nodeshaders.com/editor/?graph=black_hole.json"><img src="graphs/thumbs/black_hole.webp" width="96" height="96" alt="Black hole material"></a>
 
-- [Animated Material](https://nodeshaders.com/editor/?graph=animated_material.json): Dark bricks that move in and out, with a blue glow that pulses at their edges.
 - [Wobbly ball](https://nodeshaders.com/editor/?graph=wobbly_ball.json): A soft ball that wobbles like jelly, by moving its vertices with a sine wave.
 - [Dissolve](https://nodeshaders.com/editor/?graph=dissolve.json): An object that disappears with noise and leaves a glowing edge, like burning paper.
 - [Explosion](https://nodeshaders.com/editor/?graph=explosion.json): A ball of fire that bursts, rolls and turns into smoke, drawn as a real volume and with a bloom post-process.
-- [Fake volume](https://nodeshaders.com/editor/?graph=fake_volume.json): A volume imitated with 30 copies of a sphere, one inside of the other, cut with noise.
 - [Hologram](https://nodeshaders.com/editor/?graph=hologram.json): A blue science fiction hologram with scanlines and a moving glitch.
 - [Instancing grid](https://nodeshaders.com/editor/?graph=instancing_grid.json): A grid of 100 boxes that go up and down with noise, drawn with instances.
-- [Ripple](https://nodeshaders.com/editor/?graph=ripple.json): Round waves that move out from the center of a surface, with a little noise.
-- [Wire ripple](https://nodeshaders.com/editor/?graph=wire_ripple.json): Glowing yellow rings on a surface that moves in waves.
 - [Plasma](https://nodeshaders.com/editor/?graph=plasma.json): Electric blue plasma with white filaments, also useful as a layer of other materials.
 - [Burning ember](https://nodeshaders.com/editor/?graph=burning_ember.json): Coal covered with grey ash, with a fire that glows in its cracks.
 - [Nebula](https://nodeshaders.com/editor/?graph=nebula.json): A glowing cloud of gas in space, drawn as a real volume and with a bloom post-process.

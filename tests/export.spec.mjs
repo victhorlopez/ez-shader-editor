@@ -170,10 +170,25 @@ test('a scene can be only one file', async ({ editor, page, context }) => {
 });
 
 test('an animated scene moves', async ({ editor, page, context }) => {
-    await editor.open('animated_material.json');
+    await editor.open('lava.json');
     const files = unzip((await exportFile(page, all)).data);
     await run(context, files, { width: 300, height: 300 }); // without errors
     if (files['shader.three.js']) expect(files['main.js'].toString()).toContain('u_time.value = time');
+});
+
+test('the scene runs with the skybox and without it', async ({ editor, page, context, renderer }) => {
+    await editor.open('wood.json');
+    for (const show_skybox of [false, true]) {
+        await page.evaluate((show_skybox) => { vik.app.preview.view.show_skybox = show_skybox; }, show_skybox);
+        for (const [format, vite] of [['scene', false], ['scene', true], ['react', true]]) {
+            const files = unzip((await exportFile(page, { ...all, format, vite })).data);
+            const text = Object.entries(files).filter(([name]) => /\.jsx?$/.test(name)).map(([, data]) => data.toString()).join('\n');
+            // the raw shader has its own light, so the environment is only what is behind
+            expect(text.includes('addEnvironment'), `${show_skybox} ${format} ${vite}`).toBe(renderer === 'three-nodes' || show_skybox);
+            expect(/scene\.background = |skybox/.test(text), `${show_skybox} ${format} ${vite}`).toBe(show_skybox);
+            if (!vite) await run(context, files, { width: 300, height: 300 }); // without errors
+        }
+    }
 });
 
 test('without images or environment the scene also runs', async ({ editor, page, context }) => {

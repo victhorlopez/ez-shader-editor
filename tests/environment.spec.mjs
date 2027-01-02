@@ -9,6 +9,7 @@ const choose = (page, name) => page.evaluate(async (name) => {
 
 // Average color of the preview, and of each quarter from left to right
 const look = (page) => page.evaluate(async () => {
+    vik.app.preview.view.show_skybox = true; // most of what changes
     const canvas = await vik.app.capturePreview(64, false);
     const { data, width } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
     const sums = [0, 0, 0, 0];
