@@ -12,7 +12,11 @@ const test = base.extend({
             asked.push(route.request().url());
             return route.fulfill({ contentType: 'text/javascript', body: 'document.cookie = "_ga=1; path=/; domain=nodeshaders.com"; document.cookie = "_ga_TDDP7WC326=1; path=/";' });
         });
-        await context.route(`${site}/**`, async (route) => route.fulfill({ response: await page.request.get(route.request().url().replace(site, new URL(baseURL).origin)) }));
+        await context.route(`${site}/**`, async (route) => {
+            const response = await fetch(route.request().url().replace(site, new URL(baseURL).origin));
+            const body = Buffer.from(await response.arrayBuffer());
+            await route.fulfill({ status: response.status, contentType: response.headers.get('content-type') ?? undefined, body });
+        });
         await use(asked);
     }, { auto: true }],
 });
