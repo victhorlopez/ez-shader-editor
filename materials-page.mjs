@@ -2,7 +2,7 @@
 // and their list in README.md. npm run build writes both, so they always have all the examples.
 import { CATEGORIES } from './catalog.mjs';
 
-const site = 'https://victhorlopez.github.io/editor/';
+const site = 'https://nodeshaders.com/editor/';
 
 const INTRO = {
     'Metal': 'Metals reflect the environment, tinted with their color. What changes from one to another is mostly the color, the roughness and the wear.',
