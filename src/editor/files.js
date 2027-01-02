@@ -2,6 +2,7 @@
 import { loadGraphFile } from './assets.js';
 import { Autosave } from './autosave.js';
 import { Copies } from './copies.js';
+import { addCredits } from './credits.js';
 import { createExport, describeFormats } from './export/index.js';
 import { unpackModel } from './model.js';
 import { readSaved, writeSaved } from './saved.js';
@@ -195,7 +196,7 @@ export class Files {
 
     // `written` is what the compiler writes: {shader, file}
     saveShader({ file }) {
-        return { name: file.name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(file.content)}` };
+        return { name: file.name, url: `data:text/javascript;charset=utf-8,${encodeURIComponent(addCredits(file.name, file.content, { material: this.#document.credits.material }))}` };
     }
 
     // What can be exported with this renderer, see export/index.js. source is {has_effect}
@@ -206,6 +207,6 @@ export class Files {
     // `written` is what writeAll of the compiler returns
     createExport(written, textures, options) {
         const { renderer, view } = this.#preview;
-        return createExport({ ...written, renderer, textures, view, content: this.#document.getContent() }, options);
+        return createExport({ ...written, renderer, textures, view, content: this.#document.getContent(), credits: this.#document.credits }, options);
     }
 }

@@ -2,6 +2,10 @@
 
 If a graph is based on the work of someone else, select the Output node and write its address in `based_on`. It is saved in the file of the graph, and shown over the preview when the graph is opened.
 
+In the same place, `author` says who made the graph, and `license` how others can use it: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (with your name), [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (without conditions) or [MIT](https://opensource.org/license/mit). Without a license, others have to ask you. They are also at the start of the code that is exported. Choose one only for what is yours: a graph that is based on another one has to respect its license.
+
+A post-process has its own, in ScreenOutput.
+
 The `.hdr` environments are from [Poly Haven](https://polyhaven.com), that gives them to everyone with the license [CC0](https://polyhaven.com/license): `studio` is [studio_small_08](https://polyhaven.com/a/studio_small_08), `sunset` is [venice_sunset](https://polyhaven.com/a/venice_sunset) and `overcast` is [overcast_soil_puresky](https://polyhaven.com/a/overcast_soil_puresky). `studio` and `overcast` are half as bright as the original ones.
 
 `Car_paint` and `Carbon_fiber` are based on the [clearcoat example](https://github.com/mrdoob/three.js/blob/master/examples/webgpu_clearcoat.html) of three.js. `carbon.png` and `carbon_normal.png` come from its repository, and `flakes_normal.png` was made with the algorithm of its [FlakesTexture](https://github.com/mrdoob/three.js/blob/master/examples/jsm/textures/FlakesTexture.js). This is its license:
