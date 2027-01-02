@@ -3,7 +3,7 @@ import { loadGraphFile } from './assets.js';
 import { Autosave } from './autosave.js';
 import { Copies } from './copies.js';
 import { addCredits } from './credits.js';
-import { explain } from '../../libs/ez-gallery/src/messages.js';
+import { explain } from '../gallery/messages.js';
 import { createExport, describeFormats } from './export/index.js';
 import { unpackModel } from './model.js';
 import { hasOnlyPostProcess } from './postprocess.js';

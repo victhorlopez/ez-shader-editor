@@ -1,5 +1,7 @@
 # Node Based Shader Editor for three.js
 
+> **This repository is not updated anymore.** The editor continues in [nodeshaders.com](https://nodeshaders.com/editor/), free to use, and its new code is not public. The code that is here keeps the MIT License.
+
 A free and open source shader graph editor that runs in the browser. Connect nodes to make a material, see it at once in WebGPU or WebGL, and use it in your own [three.js](https://threejs.org) scene. There is nothing to install and no account.
 
 **[Open the editor](https://nodeshaders.com/editor/)** · [See all the materials](https://nodeshaders.com/editor/materials.html) · [About](https://nodeshaders.com/editor/about.html)
