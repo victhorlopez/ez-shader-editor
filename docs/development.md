@@ -32,7 +32,6 @@ The colors, the fonts and the sizes of the whole editor, also of the graph, are 
 three.js comes from npm, and the other sources are git submodules in `libs`:
 
  * [ez-node-shaderlib](https://github.com/nodeshaders/ez-node-shaderlib): writes the code of the shaders, and has the nodes.
- * [ez-gallery](https://github.com/nodeshaders/ez-gallery): the gallery. The editor uses the files of its `src` that talk to the backend, it does not build it.
  * [litegraph.js](https://github.com/jagenjo/litegraph.js): the original library, without changes.
 
 Get them with `git clone --recurse-submodules`, or in an existing clone:

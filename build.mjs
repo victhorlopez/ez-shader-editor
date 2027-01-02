@@ -37,10 +37,6 @@ const libraries = [
             'dist/ez-node-shaderlib.litegraph.js': 'js/external/ez-node-shaderlib.litegraph.js',
         },
     },
-    { // the editor uses its src/, for the materials that people share
-        repo: 'ez-gallery',
-        files: {},
-    },
 ];
 
 // The addons import each other with relative paths, so they keep their folders

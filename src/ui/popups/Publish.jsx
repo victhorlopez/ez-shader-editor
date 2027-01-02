@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { explain, licenses } from '../../../libs/ez-gallery/src/messages.js';
-import { categories } from '../../../libs/ez-gallery/src/samples.js';
+import { explain, licenses } from '../../gallery/messages.js';
+import { categories } from '../../gallery/tags.js';
 import { useEditor } from '../useEditor.js';
 import { Popup } from './Popup.jsx';
 

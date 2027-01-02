@@ -1,6 +1,6 @@
-// The gallery where people share their graphs: nodeshaders.com. What it does is in the repository ez-gallery, in libs/. Its API is
+// The gallery where people share their graphs: nodeshaders.com. The code that talks to its backend is in src/gallery/, and it is
 // only downloaded when it is used.
-import { getBackend } from '../../libs/ez-gallery/src/settings.js';
+import { getBackend } from '../gallery/settings.js';
 import { putImages, takeImages } from './share.js';
 
 const SIZE = 512; // of the image of the card, that is a square
@@ -43,9 +43,9 @@ export class Gallery {
         return !!this.#backend?.is_local;
     }
 
-    // Promise of what api.js of ez-gallery has
+    // Promise of what src/gallery/api.js has
     getApi() {
-        this.#api ??= import('../../libs/ez-gallery/src/api.js').then(({ createApi }) => createApi(this.#backend));
+        this.#api ??= import('../gallery/api.js').then(({ createApi }) => createApi(this.#backend));
         this.#api.catch(() => { this.#api = null; }); // it could not be downloaded, so it is tried again the next time
         return this.#api;
     }
