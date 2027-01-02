@@ -7,8 +7,6 @@ import react from '@vitejs/plugin-react';
 import { test, expect, exportFile } from './editor.mjs';
 import { addModel, createGlb, square } from './glb.mjs';
 
-test.beforeEach(({ renderer }) => test.skip(renderer === 'ez'));
-
 // With the index at the end, like any program that opens a .zip
 function unzip(data) {
     const files = {};

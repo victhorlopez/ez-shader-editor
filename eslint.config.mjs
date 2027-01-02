@@ -8,8 +8,4 @@ export default [
         languageOptions: { globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },
         rules: { 'no-undef': 'error' },
     },
-    {
-        files: ['js/renderers/ez.js'], // the only one that can use them
-        languageOptions: { globals: { EZ: 'readonly', GL: 'readonly', gl: 'readonly' } },
-    },
 ];

@@ -61,7 +61,7 @@ The mesh, the light, the `instances` and the kind of material (Standard, Phong..
 
 A number connected to `vertex offset` moves each vertex along its normal. A vec3 moves it in any direction, in the space of the object.
 
-To draw many copies of the mesh, write how many in the `instances` property of the Output node. They are all in the same place until the graph moves them with `InstanceID`, that is the number of each one: see `Instancing_grid` and `Grass`. The exported file says how to make the `InstancedMesh`. It does not work in WebGL 1, where `InstanceID` is always 0.
+To draw many copies of the mesh, write how many in the `instances` property of the Output node. They are all in the same place until the graph moves them with `InstanceID`, that is the number of each one: see `Instancing_grid` and `Grass`. The exported file says how to make the `InstancedMesh`.
 
 ## Big graphs
 

@@ -402,13 +402,13 @@ test('the patterns are solid with a position', async ({ editor, page }) => {
     }
 });
 
-test('the instances are drawn and exported', async ({ editor, page, renderer }) => {
+test('the instances are drawn and exported', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const getExported = () => page.evaluate(() => decodeURIComponent(vik.app.exportShader().url));
     await page.evaluate(connectChain, { chain: [['constants/InstanceID', 0]], input: 8, properties: { instances: 25 } });
     await editor.expectCompiled();
     expect(await page.evaluate(() => testGraph.shader_output.instances)).toBe(25);
-    if (renderer !== 'ez') expect(await getExported()).toContain('new THREE.InstancedMesh(geometry, material, 25)');
+    expect(await getExported()).toContain('new THREE.InstancedMesh(geometry, material, 25)');
     for (const [written, instances] of [[1, 1], [-3, 1], ['x', 1], [1e9, 10000]]) {
         await page.evaluate(connectChain, { chain: [['constants/InstanceID', 0]], input: 8, properties: { instances: written } });
         expect(await page.evaluate(() => testGraph.shader_output.instances), String(written)).toBe(instances);
@@ -418,8 +418,7 @@ test('the instances are drawn and exported', async ({ editor, page, renderer }) 
     await editor.expectCompiled();
 });
 
-test('the infinite floor has no holes and goes with the camera', async ({ editor, page, renderer }) => {
-    test.skip(renderer === 'ez', 'it has no instances');
+test('the infinite floor has no holes and goes with the camera', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await page.evaluate(() => {
         testGraph.clear();

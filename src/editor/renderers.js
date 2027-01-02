@@ -1,8 +1,7 @@
 /**
  * The engines that can draw the preview. Nothing outside js/renderers can use an engine directly.
  *
- * The Export menu shows the ones that are not `hidden`: each one draws exactly the code that its target exports. The hidden ones
- * are only for ?renderer= in the address.
+ * The Export menu shows them: each one draws exactly the code that its target exports.
  *
  * `load` is called when the engine is chosen, so only the libraries of that one are downloaded. The module
  * exports create(width, height), that returns a promise of an object with:
@@ -11,7 +10,7 @@
  *   resize(width, height)
  *   addMesh(name, data)             adds a mesh with the content of an .obj, or of a .glb if it is an ArrayBuffer. Returns a promise, of
  *                                   {has_uvs} if it is known
- *   setTexture(name, source, cube)  source is an image, the content of a .dds, or null while it is loading.
+ *   setTexture(name, source, cube)  source is an image, or null while it is loading.
  *                                   A cubemap image is a horizontal cross, or its six faces in a column.
  *   setEnvironment(name, hdr_url)   the cubemap of the skybox, that shaders know as "cube_default". hdr_url is the same one in a .hdr, or null
  *   setMaterial(shader)             shader is the output of a graph for the target of the renderer. Returns null, or
@@ -72,12 +71,6 @@ export const renderers = {
         label: 'Raw shader (expert)',
         target: 'three',
         load: load('three.js'),
-    },
-    ez: {
-        label: 'ez-render',
-        target: 'webgl',
-        hidden: true,
-        load: load('ez.js'),
     },
 };
 

@@ -2,11 +2,11 @@
 
 ## Renderers and targets
 
-Each option of "Export as" is a renderer, that draws the preview, with its target, that is how its code is written. [ez-render](https://github.com/nodeshaders/ez-render) is hidden, but `?renderer=ez` in the address still opens it.
+Each option of "Export as" is a renderer, that draws the preview, with its target, that is how its code is written.
 `?backend=webgl` draws the node materials without WebGPU.
 
 Each node shows an image of its value: a square, or a sphere if it depends on the mesh or the camera. What depends on `SceneDepth` is drawn in the scene of the preview, seen by its camera. In the editor the numbers and colors of the nodes are uniforms, so they can be changed without compiling again, and other changes are compiled while the previous result is still seen. The code that is shown and exported has the numbers as they are. The eye in its title hides it, and that is saved with the graph. The Previews button hides all of them.
-`src/editor/previews.js` decides which ones are made again, and the renderer draws them in the canvas of the preview. ez-render does not have them.
+`src/editor/previews.js` decides which ones are made again, and the renderer draws them in the canvas of the preview.
 
 To add a renderer, write a file in `js/renderers` and add it to `src/editor/renderers.js`, that explains what it has to do.
 Only the files in `js/renderers` can use an engine: the rest of the editor does not know which one is running.
@@ -26,12 +26,11 @@ three.js is in `js/external/three`, without changes. It comes from npm, and its 
 
 ## Building
 
-`three`, `litegraph.js`, `gl-matrix.js`, `ez-node-shaderlib.*.js` and `ez.render.js` in `js/external`, and `litegraph.css` in `css/external`, are copied by the build, so don't edit them there.
-three.js comes from npm, `gl-matrix.js` from ez-render, and the other sources are git submodules in `libs`:
+`three`, `litegraph.js` and `ez-node-shaderlib.*.js` in `js/external`, and `litegraph.css` in `css/external`, are copied by the build, so don't edit them there.
+three.js comes from npm, and the other sources are git submodules in `libs`:
 
  * [ez-node-shaderlib](https://github.com/nodeshaders/ez-node-shaderlib): writes the code of the shaders, and has the nodes.
  * [ez-gallery](https://github.com/nodeshaders/ez-gallery): the gallery. The editor uses the files of its `src` that talk to the backend, it does not build it.
- * [ez-render](https://github.com/nodeshaders/ez-render)
  * [litegraph.js](https://github.com/jagenjo/litegraph.js): the original library, without changes.
 
 Get them with `git clone --recurse-submodules`, or in an existing clone:
@@ -39,15 +38,15 @@ Get them with `git clone --recurse-submodules`, or in an existing clone:
     git submodule sync
     git submodule update --init
 
-Edit the `src` folders of the first two, or the one of the editor, then run this here (needs Node.js):
+Edit the `src` folder of `ez-node-shaderlib`, or the one of the editor, then run this here (needs Node.js):
 
     npm install
     npm run build
 
-It builds both libraries, copies everything to `js/external` and `css/external`, and builds the editor. None of those files is in git, so run it after cloning and after each pull. `npm test` does it too.
+It builds the library, copies everything to `js/external` and `css/external`, and builds the editor. None of those files is in git, so run it after cloning and after each pull. `npm test` does it too.
 The site is built in the same way when it is deployed, by the workflow of [nodeshaders.github.io](https://github.com/nodeshaders/nodeshaders.github.io).
 
-Each library has its own `build.mjs`, that also works without the editor. `ez-node-shaderlib` is made of modules: a file has to import what it uses, and a new node goes in `src/litegraph/nodes/index.js`. New source files of `ez-render` must be added to the list of its `build.mjs`.
+`ez-node-shaderlib` has its own `build.mjs`, that also works without the editor. It is made of modules: a file has to import what it uses, and a new node goes in `src/litegraph/nodes/index.js`.
 
 The import map of `index.html` says where `ez-node-shaderlib` and three.js are, so they are not in the bundle. `npm run lint` finds the names that are used and not imported, that the build does not notice. `npm test` does it too.
 

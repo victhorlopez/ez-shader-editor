@@ -123,17 +123,13 @@ class ThreeRenderer extends ThreePreview {
         if (this.textures[name]) this.textures[name].dispose();
         delete this.textures[name];
         if (!source) return;
-        if (source instanceof ArrayBuffer) {
-            console.warn(`${name}: .dds images only work with ez-render`);
-            return;
-        }
         const is_pot = (size) => THREE.MathUtils.isPowerOfTwo(size);
         let texture;
         if (cube) {
             texture = new THREE.CubeTexture(getFaces(source));
         } else {
             texture = new THREE.Texture(source);
-            // the same as ez-render, so the preview does not change with the renderer
+            // saved graphs were made with this
             if (is_pot(source.width) && is_pot(source.height)) {
                 texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
             } else {

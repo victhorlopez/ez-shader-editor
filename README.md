@@ -289,7 +289,7 @@ The code has the [MIT License](LICENSE). The parts made by others keep their own
 
 This editor started as my final degree's project. Many thanks to my tutor, [Javier Agenjo](https://github.com/jagenjo), who advised me throughout the entire project and also provided me with very useful libraries to develop it:
 
-- [Litegl.js](https://github.com/jagenjo/litegl.js) is a library that wraps WebGL to make it more user-friendly.
+- [Litegl.js](https://github.com/jagenjo/litegl.js) is a library that wraps WebGL to make it more user-friendly. The first versions of the editor used it.
 - [Litegraph.js](https://github.com/jagenjo/litegraph.js) is the core library of the project, used to create graphs and nodes visually.
 
 ### Assets

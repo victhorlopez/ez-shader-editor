@@ -46,15 +46,6 @@ export class Textures {
 
     loadFile(name, file, is_cube) {
         const entry = this.add(name, is_cube);
-        if (/\.dds$/i.test(file.name)) {
-            const reader = new FileReader();
-            reader.onload = () => {
-                entry.source = reader.result;
-                this.update(name);
-            };
-            reader.readAsArrayBuffer(file);
-            return;
-        }
         entry.file = file;
         const url = URL.createObjectURL(file);
         this.loadImage(name, entry, url, () => URL.revokeObjectURL(url));

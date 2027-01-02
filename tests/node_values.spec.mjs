@@ -45,8 +45,6 @@ const isNear = (color, expected, margin = 4) => !!color && color.every((value, i
 const toScreen = (renderer, value) => 255 * (renderer === 'three' ? value : value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055);
 
 test.describe('in the previews', () => {
-    test.beforeEach(({ renderer }) => test.skip(renderer === 'ez', 'it has no previews'));
-
     test('the nodes give the right values', async ({ editor, page, renderer }) => {
         await editor.open('empty_graph.json');
         const ids = await page.evaluate((values) => {

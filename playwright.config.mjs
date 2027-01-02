@@ -23,7 +23,6 @@ export default defineConfig({
     },
     // Everything has to work the same with any renderer.
     projects: [
-        { name: 'ez', use: { renderer: 'ez' } },
         { name: 'three', use: { renderer: 'three' } },
         { name: 'nodes', use: { renderer: 'three-nodes', backend: 'webgl' } },
         // The same code in WebGPU. Without it three.js uses WebGL 2, so it is not an error.
