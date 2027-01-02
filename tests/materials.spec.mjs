@@ -7,7 +7,7 @@ test.beforeEach(({ renderer }) => test.skip(renderer !== 'three-nodes'));
 const images = {
     snow: 'texture/snow.jpg', snow_normal: 'texture/snow_normal.jpg', snow_spec: 'texture/snow_spec.jpg', leaf: 'texture/leaf.png',
     ancientbrick_albedo: 'texture/ancientbrick_albedo.jpg', ancientbrick_normal: 'texture/ancientbrick_normal.jpg',
-    ancientbrick_height: 'texture/ancientbrick_height.jpg', grass: 'texture/grass.jpg', perlin_noise: 'texture/perlin_noise.jpg',
+    ancientbrick_height: 'texture/ancientbrick_height.jpg', grass: 'texture/grass.jpg', perlin_noise: 'texture/perlin_noise.png',
 };
 
 async function exportMaterial(editor, page, graph, material) {

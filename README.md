@@ -286,12 +286,8 @@ This editor started as my final degree's project. Many thanks to my tutor, [Javi
 
 ### Assets
 
-The [third-party notices](THIRD_PARTY_NOTICES.md#meshes-textures-and-skies) have the author and the license of each file. The assets come from these links:
+The [third-party notices](THIRD_PARTY_NOTICES.md#meshes-textures-and-skies) have the author and the license of each file. Most of them come from:
 
-- http://artsaucebyjesse.blogspot.com.es/2015/02/zbrush-tiling-seamless-texture.html
-- http://graphics.cs.williams.edu/data/meshes.xml
-- https://forums.epicgames.com/threads/506748-My-skies-and-and-cliff-textures-(large-images
-- http://www.humus.name/index.php?page=Textures
+- https://polyhaven.com (skies and textures, CC0)
+- https://github.com/mrdoob/three.js/tree/dev/examples/textures (MIT)
 - https://github.com/AcademySoftwareFoundation/MaterialX/tree/main/resources/Geometry (the shader ball)
-- http://irrlicht.sourceforge.net/forum//viewtopic.php?t=21057
-- http://unigine.com/articles/130605-procedural-content-generation/

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { test, expect, useExport } from './editor.mjs';
 import { addModel, chooseModel, createGlb, square } from './glb.mjs';
 
-const obj = fs.readFileSync(new URL('../assets/meshes/suzanne_low.obj', import.meta.url));
+const obj = fs.readFileSync(new URL('../assets/meshes/torus.obj', import.meta.url));
 const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 // The geometry of a .glb, rounded, or the error
