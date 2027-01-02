@@ -8,6 +8,17 @@ export const paths = {
 // The environments that also have their light in high dynamic range, in a .hdr with the same name
 const hdr_environments = ['studio', 'sunset', 'overcast'];
 
+// The skies that were replaced, for the graphs that were saved with them
+const renamed = { miramar_large: 'cloudy', stormydays_large: 'cloudy', interstellar_large: 'night', grimmnight_large: 'night', violentdays_large: 'sunset' };
+
+export const getCurrentName = (name) => (Object.hasOwn(renamed, name) ? renamed[name] : name);
+
+// The same for the address of an image. The ones that are not of the editor do not change
+export function getCurrentUrl(url) {
+    const name = url.startsWith(paths.cubemap) ? url.slice(paths.cubemap.length).replace(/\.jpg$/, '') : '';
+    return Object.hasOwn(renamed, name) ? `${paths.cubemap}${renamed[name]}.jpg` : url;
+}
+
 export const getHdr = (name) => hdr_environments.includes(name) ? `${paths.cubemap}${name}.hdr` : null;
 
 export async function loadList(kind) {

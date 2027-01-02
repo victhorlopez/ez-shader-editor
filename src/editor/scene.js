@@ -51,12 +51,11 @@ export const meshes = [
     { id: 'floor', label: 'Floor', is_flat: true },
     { id: 'pool', label: 'Pool, to see through water', is_flat: true, is_hidden: true },
     { id: 'torus', label: 'Torus' },
-    { id: 'lee', label: 'Lee' },
     { id: 'suzanne', label: 'Suzanne', is_hidden: true },
     { id: 'grass', label: 'Blade of grass', is_hidden: true },
     { id: 'gem', label: 'Cut stone', is_hidden: true },
 ];
-export const default_mesh = 'lee';
+export const default_mesh = 'sphere';
 export const model_mesh = 'drop_mesh'; // the one of the person, see model.js
 
 // How the environment is seen, for the renderers. The properties can come from the file of someone else

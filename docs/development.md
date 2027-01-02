@@ -92,6 +92,17 @@ When you add or change one, make its image again (needs `npm install` and Chrome
 
 Without a name it makes all of them. They are saved in `graphs/thumbs`, and in `graphs/thumbs/large` for the page of each sample in the gallery.
 
+## Documentation
+
+[nodeshaders.com/docs](https://nodeshaders.com/docs/) is made by `npm run build`, from `docs-pages.mjs`, and only it by `npm run docs`. It is in `docs-html`, that is not in git, so do not edit it there:
+
+ * The page of a node has what the node really has: its inputs, outputs, types, default values and limits. The texts are the ones of `src/litegraph/node_help.js` of ez-node-shaderlib, that are also in Node Details. A new node has its page without doing anything else.
+ * The examples of a node are the graphs of `graphs/catalog/list.json` that use it.
+ * The guides are the files of `docs`. A new one also goes in `GUIDES`, in `docs-pages.mjs`. The names of nodes and examples between \` are links.
+ * `docs-pages` has the style, the search, and how the nodes are read without a browser.
+
+To see it, run `node tests/server.mjs` and open `http://127.0.0.1:4173/docs/`.
+
 ## Testing
 
 The tests drive the real editor in Chrome, which must be installed:

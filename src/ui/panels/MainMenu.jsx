@@ -10,9 +10,9 @@ export function MainMenu({ className, others = [] }) {
     const commands = useCommands([...main_menu, ...others]);
     return <Flyout id="main_menu" icon="menu" title="Menu" className={className}>
         {(close) => <div className="w-[210px] p-[6px]">
-            {commands.map(({ id, label, title, icon, href, is_on, run }) => {
+            {commands.map(({ id, label, title, icon, href, target, is_on, run }) => {
                 const Item = href ? 'a' : 'button';
-                return <Item key={id} id={id} type={href ? undefined : 'button'} href={href} title={title} aria-pressed={is_on} className={item}
+                return <Item key={id} id={id} type={href ? undefined : 'button'} href={href} target={target} title={title} aria-pressed={is_on} className={item}
                     onClick={(event) => { run?.(event); close(); }}>
                     <Icon name={icon} className="text-text" /><span className="grow">{label}</span>{is_on && <Icon name="check" size={14} className="text-accent" />}
                 </Item>;

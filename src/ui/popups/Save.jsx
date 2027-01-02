@@ -33,7 +33,7 @@ export function Save({ onClosed }) {
             {error ? <div role="alert" className="text-danger">{error}</div>
                 : is_replacing && <div id="save_replaces">There is already one with this name, and it will be replaced.</div>}
             <div className="text-text">It is only in this browser, and it is lost if you delete its data. Load has it. To keep it in a file, use Graph file in Export.</div>
-            {preview.shows_model && <div>Your model is not saved with it, the graph opens with Lee.</div>}
+            {preview.shows_model && <div>Your model is not saved with it, the graph opens with a sphere.</div>}
         </form>}
     </Popup>;
 }

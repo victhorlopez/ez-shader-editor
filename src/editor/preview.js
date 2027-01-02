@@ -1,14 +1,14 @@
 // The preview of the material: the engine that draws it, its mesh and its environment, and the images that are taken of it.
-import { getHdr, paths } from './assets.js';
+import { getCurrentName, getHdr, paths } from './assets.js';
 import { readValues } from './format.js';
 import { LiteGraph } from './libraries.js';
 import { getModelSize, packModel, readModelFile } from './model.js';
 import { saveChoice } from './preferences.js';
 import { renderers } from './renderers.js';
-import { default_flags, default_mesh, getEnvironment, model_mesh } from './scene.js';
+import { default_flags, default_mesh, getEnvironment, meshes, model_mesh } from './scene.js';
 import { getSize } from './size.js';
 
-const default_environment = 'miramar_large';
+const default_environment = 'cloudy';
 const default_background = { show_grid: true, show_skybox: false }; // a graph only saves what is not like this
 const SETTLE = 1000; // milliseconds that it is still drawn after a change: three.js loads some images of its effects later, and does not say it
 
@@ -178,7 +178,8 @@ export class Preview {
     setContent(content) {
         ++this.#model_request;
         this.view.mesh = typeof content.mesh === 'string' ? content.mesh : this.view.mesh;
-        if (this.view.mesh === model_mesh && !this.#model) this.view.mesh = default_mesh; // it was of another visit
+        // it was of another visit, or this editor does not have it anymore
+        if (this.view.mesh === model_mesh ? !this.#model : !meshes.some(({ id }) => id === this.view.mesh)) this.view.mesh = default_mesh;
         this.view.camera = readCamera(content);
         // a graph can show or hide the grid and the skybox
         for (const [name, chosen] of Object.entries(this.#background)) this.view[name] = typeof content[name] === 'boolean' ? content[name] : chosen;
@@ -205,7 +206,7 @@ export class Preview {
 
     // The one with that name, if it is one of the editor. `files` are all of them
     useEnvironment(name, files) {
-        const file = files.find((file) => LiteGraph.removeExtension(file) === name) || `${default_environment}.jpg`;
+        const file = files.find((file) => LiteGraph.removeExtension(file) === getCurrentName(name)) || `${default_environment}.jpg`;
         if (LiteGraph.removeExtension(file) !== this.#textures.environment) this.loadEnvironment(file);
     }
 

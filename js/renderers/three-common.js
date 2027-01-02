@@ -74,7 +74,7 @@ export class ThreePreview {
         this.geometries = Object.fromEntries(Object.entries(meshes).map(([name, { createGeometry }]) => [name, createGeometry()]));
         this.mesh_files = {}; // {data, scale} of the ones that come from a file
         this.mesh_requests = {}; // how many times each one was added
-        this.loading_meshes = ['torus', 'lee', 'shaderball', 'cloth'].map((name) => this.loadMesh(name, `assets/meshes/${name}.obj`));
+        this.loading_meshes = ['torus', 'shaderball', 'cloth'].map((name) => this.loadMesh(name, `assets/meshes/${name}.obj`));
         this.loading_meshes.push(this.loadMesh('suzanne', 'assets/meshes/suzanne_low.obj', 0.5));
 
         this.scene = new THREE.Scene();

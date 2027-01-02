@@ -80,6 +80,7 @@ Glass, water and seas, with refraction, foam and waves.
 
 Bricks, marble, lava and gems.
 
+<a href="https://nodeshaders.com/editor/?graph=snow.json"><img src="graphs/thumbs/snow.webp" width="96" height="96" alt="Snow material"></a>
 <a href="https://nodeshaders.com/editor/?graph=lava.json"><img src="graphs/thumbs/lava.webp" width="96" height="96" alt="Lava material"></a>
 <a href="https://nodeshaders.com/editor/?graph=lava_rock.json"><img src="graphs/thumbs/lava_rock.webp" width="96" height="96" alt="Lava rock material"></a>
 <a href="https://nodeshaders.com/editor/?graph=marble.json"><img src="graphs/thumbs/marble.webp" width="96" height="96" alt="Marble material"></a>
@@ -95,6 +96,7 @@ Bricks, marble, lava and gems.
 <a href="https://nodeshaders.com/editor/?graph=asphalt.json"><img src="graphs/thumbs/asphalt.webp" width="96" height="96" alt="Asphalt material"></a>
 <a href="https://nodeshaders.com/editor/?graph=inlaid_floor.json"><img src="graphs/thumbs/inlaid_floor.webp" width="96" height="96" alt="Inlaid floor material"></a>
 
+- [Snow](https://nodeshaders.com/editor/?graph=snow.json): Snow with blue light that passes through it, from photos of the color, the normals and the shine.
 - [Lava](https://nodeshaders.com/editor/?graph=lava.json): Flowing lava, where the hottest parts become white.
 - [Lava rock](https://nodeshaders.com/editor/?graph=lava_rock.json): Stones with moving lava in the cracks between them, made by mixing two other materials with a mask.
 - [Marble](https://nodeshaders.com/editor/?graph=marble.json): Polished white marble with dark veins made from noise.
@@ -140,7 +142,6 @@ Smooth surfaces, many of them with a clear coat.
 
 Skin, hair, wood and plants.
 
-<a href="https://nodeshaders.com/editor/?graph=lee.json"><img src="graphs/thumbs/lee.webp" width="96" height="96" alt="Lee material"></a>
 <a href="https://nodeshaders.com/editor/?graph=leaf.json"><img src="graphs/thumbs/leaf.webp" width="96" height="96" alt="Leaf material"></a>
 <a href="https://nodeshaders.com/editor/?graph=grass.json"><img src="graphs/thumbs/grass.webp" width="96" height="96" alt="Grass material"></a>
 <a href="https://nodeshaders.com/editor/?graph=hair.json"><img src="graphs/thumbs/hair.webp" width="96" height="96" alt="Hair material"></a>
@@ -149,7 +150,6 @@ Skin, hair, wood and plants.
 <a href="https://nodeshaders.com/editor/?graph=meadow.json"><img src="graphs/thumbs/meadow.webp" width="96" height="96" alt="Meadow material"></a>
 <a href="https://nodeshaders.com/editor/?graph=wooden_planks.json"><img src="graphs/thumbs/wooden_planks.webp" width="96" height="96" alt="Wooden planks material"></a>
 
-- [Lee](https://nodeshaders.com/editor/?graph=lee.json): Human skin with light that passes through it, from photos of the color, the normals and the shine.
 - [Leaf](https://nodeshaders.com/editor/?graph=leaf.json): A leaf cut out of a flat plane with the transparency of its image.
 - [Grass](https://nodeshaders.com/editor/?graph=grass.json): 400 blades of grass that bend in the wind, drawn with instances.
 - [Hair](https://nodeshaders.com/editor/?graph=hair.json): A lock of hair made of separate strands, with the long highlights of real hair, from anisotropy.
@@ -172,7 +172,7 @@ Materials that do not try to look real: patterns, outlines of light and science 
 <a href="https://nodeshaders.com/editor/?graph=warp_core.json"><img src="graphs/thumbs/warp_core.webp" width="96" height="96" alt="Warp core material"></a>
 <a href="https://nodeshaders.com/editor/?graph=water_core.json"><img src="graphs/thumbs/water_core.webp" width="96" height="96" alt="Water core material"></a>
 
-- [Rim lighting](https://nodeshaders.com/editor/?graph=rim_lighting.json): Skin with a bright blue outline of light, made with a Fresnel effect.
+- [Rim lighting](https://nodeshaders.com/editor/?graph=rim_lighting.json): Mossy stones with a bright blue outline of light, made with a Fresnel effect.
 - [Checkers](https://nodeshaders.com/editor/?graph=checkers.json): A yellow and black checkerboard, calculated from the texture coordinates.
 - [Wireframe](https://nodeshaders.com/editor/?graph=wireframe.json): The lines of a triangle grid over a white surface, with the same width at any distance.
 - [Hex panels](https://nodeshaders.com/editor/?graph=hex_panels.json): Dark hexagonal panels, where some of them light up in blue.
@@ -253,6 +253,8 @@ Each material is one of the types of three.js, chosen in the Output node:
 
 ## Documentation
 
+- [Every node](https://nodeshaders.com/docs/nodes/), with its inputs, outputs, properties and examples
+- [Getting started](docs/start.md)
 - [Exporting materials and post-processes](docs/exporting.md)
 - [Using the editor](docs/editor.md): patterns, water, volumes, materials inside other graphs, instances and light
 - [Making materials with an AI agent](docs/agents.md)
@@ -284,7 +286,7 @@ This editor started as my final degree's project. Many thanks to my tutor, [Javi
 
 ### Assets
 
-The assets of the project come from these links:
+The [third-party notices](THIRD_PARTY_NOTICES.md#meshes-textures-and-skies) have the author and the license of each file. The assets come from these links:
 
 - http://artsaucebyjesse.blogspot.com.es/2015/02/zbrush-tiling-seamless-texture.html
 - http://graphics.cs.williams.edu/data/meshes.xml

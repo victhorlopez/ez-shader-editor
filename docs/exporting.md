@@ -23,7 +23,7 @@ How it is made, in `src/editor/export`:
     import * as THREE from 'three/webgpu';
     import { createMaterial, loadTextures } from './material.three.js';
 
-    const material = createMaterial(await loadTextures({ u_lee_texture: 'lee.jpg' }));
+    const material = createMaterial(await loadTextures({ u_snow_texture: 'snow.jpg' }));
     scene.add(new THREE.Mesh(geometry, material));
 
 Colors are calculated in linear light, like in three.js and most editors, so the same graph can look different as a raw shader. Images that are colors have to be converted, and the ones with data, like masks or roughness, can't be. The `color_space` property of the texture nodes says which one it is: Auto finds it in the connections, and Color and Data choose it.
@@ -37,7 +37,7 @@ With `refraction`, what is behind the object is added to the albedo, like in the
 
 ## Post-processes
 
-A post-process changes the image of the whole scene, like an outline or a vignette. Each document has two graphs, in the tabs Graph and Post-FX Graph: the material, and the post-process that is drawn over it. A new one only has the scene connected to ScreenOutput, that changes nothing, and then it is not drawn. New can start only this graph again, and the post-processes of Load replace it: the material stays. In Load, `Replace` chooses if both graphs are replaced or only one of them, also from a file or a link. Each example says which ones it has. Nebula has both.
+A post-process changes the image of the whole scene, like an outline or a vignette. Each document has two graphs, in Graph and Post-FX, at the top: the material, and the post-process that is drawn over it. A new one only has the scene connected to ScreenOutput, that changes nothing, and then it is not drawn. New can start only this graph again, and the post-processes of Load replace it: the material stays. In Load, `Replace` chooses if both graphs are replaced or only one of them, also from a file or a link. Each example says which ones it has. Nebula has both.
 
  * Its output is ScreenOutput. SceneColor and SceneDistance read the image and how far each pixel is, also in other places with their UVs, and ScreenSize helps to move by pixels. The nodes that need a mesh, like its normals, are not in its palette.
  * Blur, Bloom, AmbientOcclusion, DepthOfField, ToneMapping and Antialiasing are the effects that come with three.js. Each one can read what other nodes give.

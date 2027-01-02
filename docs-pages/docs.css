@@ -1,0 +1,96 @@
+:root { --back: #222; --panel: #2b2b2b; --line: #3d3d3d; --text: #c0c8d5; --bright: #e5e6e7; --link: #5cb8e6; --header: 56px; }
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--header) + 16px); }
+body { margin: 0; background: var(--back); color: var(--text); font: 15px/1.6 Verdana, Arial, sans-serif; }
+a { color: var(--link); }
+a:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+h1, h2, h3 { color: var(--bright); line-height: 1.3; }
+h1 { margin: 0 0 12px; font-size: 30px; }
+h2 { margin: 40px 0 10px; font-size: 20px; }
+code { padding: 1px 4px; border-radius: 3px; background: #333; font: 13px/1.5 Consolas, Menlo, monospace; overflow-wrap: anywhere; }
+pre { overflow-x: auto; padding: 14px 16px; border-radius: 6px; background: #1a1a1a; }
+pre code { padding: 0; background: none; overflow-wrap: normal; }
+li { margin: 6px 0; }
+
+header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 18px; height: var(--header); padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header a { white-space: nowrap; text-decoration: none; }
+.home { color: var(--bright); font-size: 18px; font-weight: bold; }
+.open { padding: 7px 14px; border-radius: 4px; background: #1b6d94; color: #fff; }
+.gallery { margin-left: auto; }
+.menu-button, .close { display: none; }
+
+#search { position: relative; flex: 0 1 420px; margin-left: 60px; }
+#search input { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--back); color: var(--bright); font: inherit; font-size: 14px; }
+#results { position: absolute; top: calc(100% + 6px); left: 0; width: 100%; min-width: 300px; max-height: 70vh; margin: 0; padding: 6px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); box-shadow: 0 8px 24px #0008; list-style: none; }
+#results li { margin: 0; padding: 0; }
+#results a { display: block; padding: 7px 10px; border-radius: 4px; color: var(--text); font-size: 13px; white-space: normal; }
+#results a:hover, #results a:focus { background: #3a3a3a; }
+#results b { color: var(--bright); font-size: 14px; }
+#results small { margin-left: 8px; color: #98a2b0; }
+#results span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#results .none { padding: 7px 10px; }
+
+.columns { display: grid; grid-template-columns: 260px minmax(0, 860px); gap: 48px; }
+nav { position: sticky; top: var(--header); height: calc(100vh - var(--header)); padding: 20px; overflow-y: auto; border-right: 1px solid var(--line); font-size: 14px; }
+nav h2 { margin: 20px 0 6px; font-size: 14px; }
+nav h2:first-of-type { margin-top: 0; }
+nav a { display: block; padding: 4px 10px; border-radius: 4px; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+nav a:hover { color: var(--bright); background: #333; }
+nav a[aria-current] { background: #1b6d94; color: #fff; }
+nav summary { padding: 4px 10px; cursor: pointer; }
+nav details a { margin-left: 14px; }
+main { padding: 32px 0 80px; overflow-wrap: anywhere; }
+
+.path { margin: 0 0 6px; font-size: 13px; }
+.what { margin-top: 0; color: var(--bright); font-size: 17px; }
+.kinds { font-size: 14px; }
+.required { color: #e0cf90; font-size: 12px; white-space: nowrap; }
+.color { display: inline-block; width: 14px; height: 14px; margin-right: 6px; border: 1px solid #888; border-radius: 3px; vertical-align: -2px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+thead th { color: #98a2b0; font-size: 12px; font-weight: normal; }
+tbody th { color: var(--bright); overflow-wrap: normal; }
+td:last-child { width: 55%; padding-right: 0; }
+
+.cards, .examples, .sections { margin: 0; padding: 0; list-style: none; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px; }
+.cards li { margin: 0; }
+.cards a { display: block; height: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font-size: 14px; text-decoration: none; }
+.cards a:hover { border-color: var(--link); }
+.cards b { display: block; margin-bottom: 4px; color: var(--bright); font-size: 15px; }
+.examples { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px; }
+.examples li { margin: 0; }
+.examples a { font-size: 13px; text-decoration: none; }
+.examples img { display: block; width: 100%; height: auto; margin-bottom: 6px; border-radius: 6px; }
+.sections { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.sections li { margin: 0; }
+.jump a { display: inline-block; margin-right: 14px; }
+.nodes { margin: 0; }
+.nodes div { display: grid; grid-template-columns: 190px 1fr; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.nodes dd { margin: 0; font-size: 14px; }
+
+/* The menu covers the page while the address ends in #menu, so it needs no JavaScript */
+@media (max-width: 900px) {
+    header { gap: 12px; padding: 0 14px; }
+    .menu-button { display: block; }
+    .gallery, .home { display: none; }
+    #search { flex: 1; margin: 0; }
+    #search[hidden] + .gallery { display: block; }
+    #results { position: fixed; top: var(--header); left: 8px; width: calc(100% - 16px); }
+    .open { padding: 7px 10px; font-size: 13px; }
+    .columns { display: block; padding: 0 16px; }
+    nav { display: none; }
+    nav:target { position: fixed; inset: 0; z-index: 3; display: block; height: auto; background: var(--back); }
+    nav a { padding: 8px 10px; }
+    .close { display: block; color: var(--link); text-align: right; }
+    main { padding-top: 24px; }
+}
+@media (max-width: 600px) {
+    thead { display: none; }
+    table, tbody, tr, tbody th, td { display: block; }
+    tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    tbody th, td, td:last-child { width: auto; padding: 2px 0; border: 0; }
+    td:empty { display: none; }
+    td:not(:last-child)::before { content: attr(data-name) ': '; color: #98a2b0; }
+    .nodes div { grid-template-columns: 1fr; gap: 0; }
+}

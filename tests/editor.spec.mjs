@@ -31,13 +31,13 @@ test('opens the default graph and draws the preview', async ({ editor, page }) =
     expect(blue > Math.max(red, green) * 1.1, `blue energy expected, got ${[red, green, blue]}`).toBe(true);
 });
 
-test('draws the textures of Lee', async ({ editor, page }) => {
-    await editor.open('lee.json');
+test('draws the textures of Snow', async ({ editor, page }) => {
+    await editor.open('snow.json');
     expect(await editor.nodeTypes()).toHaveLength(14);
     await editor.expectCompiled();
     await usePreviewSwitch(page, 'cubemap'); // hide the skybox, leaving a grey background
     const [red, green, blue] = await editor.previewColor();
-    expect(red > Math.max(green, blue) * 1.2, `skin tone expected, got ${[red, green, blue]}`).toBe(true);
+    expect(Math.min(red, green, blue) > 110 && blue >= red, `snow expected, got ${[red, green, blue]}`).toBe(true);
 });
 
 test('building a graph by hand changes the shader and the preview', async ({ editor }) => {

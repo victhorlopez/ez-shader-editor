@@ -5,7 +5,7 @@ import { test, expect, exportFile, waitForMaterial, chooseKind, useExport, usePr
 test.beforeEach(({ renderer }) => test.skip(renderer !== 'three-nodes'));
 
 const images = {
-    lee: 'texture/lee.jpg', lee_normal: 'texture/lee_normal.jpg', lee_spec: 'texture/lee_spec.jpg', leaf: 'texture/leaf.png',
+    snow: 'texture/snow.jpg', snow_normal: 'texture/snow_normal.jpg', snow_spec: 'texture/snow_spec.jpg', leaf: 'texture/leaf.png',
     ancientbrick_albedo: 'texture/ancientbrick_albedo.jpg', ancientbrick_normal: 'texture/ancientbrick_normal.jpg',
     ancientbrick_height: 'texture/ancientbrick_height.jpg', grass: 'texture/grass.jpg', perlin_noise: 'texture/perlin_noise.jpg',
 };
@@ -114,13 +114,13 @@ for (const [material, type] of Object.entries(lit)) {
 }
 
 test('the light of each lamp goes through Subsurface', async ({ editor, page, backend }) => {
-    const physical = await useMaterial(page, await exportMaterial(editor, page, 'lee.json', 'physical'), backend);
-    const subsurface = await useMaterial(page, await exportMaterial(editor, page, 'lee.json'), backend);
+    const physical = await useMaterial(page, await exportMaterial(editor, page, 'snow.json', 'physical'), backend);
+    const subsurface = await useMaterial(page, await exportMaterial(editor, page, 'snow.json'), backend);
     const text = JSON.stringify({ subsurface, physical });
     expect(subsurface.type).toBe('MeshSSSNodeMaterial');
-    expect(sum(subsurface.back), text).toBeGreaterThan(sum(physical.back) * 4); // not 0: the normals of Lee do not face the camera in all the plane
-    expect(subsurface.back[0], text).toBeGreaterThan(subsurface.back[2] * 1.5); // the color of the graph
-    expect(subsurface.two_lights[1], text).toBeGreaterThan(subsurface.back[1] * 1.2); // the red is already near the maximum
+    expect(sum(subsurface.back), text).toBeGreaterThan(sum(physical.back) * 4); // not 0: the normals of the snow do not face the camera in all the plane
+    expect(subsurface.back[2], text).toBeGreaterThan(subsurface.back[0] * 1.2); // the color of the graph
+    expect(subsurface.two_lights[0], text).toBeGreaterThan(subsurface.back[0] * 1.2); // the blue is already near the maximum
 });
 
 test('Basic does not need lights', async ({ editor, page, backend }) => {
@@ -130,7 +130,7 @@ test('Basic does not need lights', async ({ editor, page, backend }) => {
     expect(sum(result.front)).toBeGreaterThan(700);
 });
 
-for (const graph of ['lee.json', 'leaf.json', 'material.json']) {
+for (const graph of ['snow.json', 'leaf.json', 'material.json']) {
     test(`${graph} is lit by the scene, with its textures`, async ({ editor, page, backend }) => {
         const content = await exportMaterial(editor, page, graph, 'standard');
         expectLit(await useMaterial(page, content, backend));
@@ -139,19 +139,19 @@ for (const graph of ['lee.json', 'leaf.json', 'material.json']) {
 
 test('works in WebGLRenderer with WebGLNodesHandler', async ({ editor, page, backend }) => {
     test.skip(backend !== 'webgl');
-    for (const [graph, material] of [['empty_graph.json', 'standard'], ['lee.json', 'phong']]) {
+    for (const [graph, material] of [['empty_graph.json', 'standard'], ['snow.json', 'phong']]) {
         const content = await exportMaterial(editor, page, graph, material);
         expectLit(await useMaterial(page, content, 'WebGLRenderer'));
     }
     const [physical, subsurface] = [
-        await useMaterial(page, await exportMaterial(editor, page, 'lee.json', 'physical'), 'WebGLRenderer'),
-        await useMaterial(page, await exportMaterial(editor, page, 'lee.json', 'subsurface'), 'WebGLRenderer'),
+        await useMaterial(page, await exportMaterial(editor, page, 'snow.json', 'physical'), 'WebGLRenderer'),
+        await useMaterial(page, await exportMaterial(editor, page, 'snow.json', 'subsurface'), 'WebGLRenderer'),
     ];
     expect(sum(subsurface.back), JSON.stringify({ subsurface, physical })).toBeGreaterThan(sum(physical.back) * 4); // the light goes through
 });
 
 test('the material is saved with the graph', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await expect(page.locator('#material_select')).toHaveValue('subsurface');
     await page.locator('#material_select').selectOption('physical');
     const [download] = await Promise.all([page.waitForEvent('download'), useExport(page, 'save_file')]);
@@ -164,7 +164,7 @@ test('the material is saved with the graph', async ({ editor, page }) => {
 });
 
 test('the inputs of Output depend on the material', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await page.locator('#material_select').selectOption('phong');
     const used = () => page.evaluate(() => {
         const output = testGraph.findNodesByType('core/Output')[0];
@@ -261,7 +261,7 @@ test('only the images used as colors are converted', async ({ editor, page }) =>
     };
     // cloud only moves the coordinates of the other one
     expect(await colors('lava.json')).toEqual({ cloud: false, lava: true });
-    expect(await colors('lee.json')).toEqual({ lee: true, lee_normal: false, lee_spec: false });
+    expect(await colors('snow.json')).toEqual({ snow: true, snow_normal: false, snow_spec: false });
     expect(await colors('reflection.json')).toEqual({ cube_default: true });
 });
 
@@ -291,8 +291,8 @@ test('the color space of an image can be chosen', async ({ editor, page }) => {
     expect(await cloud()).toBe(true);
     expect((await exportFile(page)).data.toString()).toMatch(/"name": "cloud",\s+"cube": false,\s+"colorSpace": "srgb"/);
     // a normal map is always data
-    await editor.open('lee.json');
-    await page.evaluate(() => vik.ui.updateLeftPanel(testGraph._nodes.find((node) => node.properties.name === 'lee_normal')));
+    await editor.open('snow.json');
+    await page.evaluate(() => vik.ui.updateLeftPanel(testGraph._nodes.find((node) => node.properties.name === 'snow_normal')));
     await expect(editor.property('texture_type')).toBeVisible();
     await expect(editor.property('color_space')).toHaveCount(0);
 });

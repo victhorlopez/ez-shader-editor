@@ -35,7 +35,7 @@ const changes = {
 const ONLY_NODES = ['light', 'tones']; // the raw shader has its own light
 
 for (const [part, names] of inParts(Object.keys(changes), 4)) test(`it is not drawn if nothing changes, and it is with any change, part ${part}`, async ({ editor, page, renderer }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await count(page);
     await waitForIdle(page);
     for (const name of names) {
