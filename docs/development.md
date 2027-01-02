@@ -88,7 +88,7 @@ When you add or change one, make its image again (needs `npm install` and Chrome
 
     npm run thumbnails -- lava
 
-Without a name it makes all of them. They are saved in `graphs/thumbs`.
+Without a name it makes all of them. They are saved in `graphs/thumbs`, and in `graphs/thumbs/large` for the page of each sample in the gallery.
 
 ## Testing
 
