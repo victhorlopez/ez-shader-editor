@@ -7,8 +7,8 @@ import { Popup } from './Popup.jsx';
 function Step({ text, copy, is_code, link }) {
     return <li className="mb-[12px] pl-[4px]">
         {text}
-        {copy && <div className="mt-[6px] flex items-start gap-[8px] rounded-[3px] border border-line bg-back p-[8px]">
-            <div className={`min-w-0 flex-1 text-[12px] whitespace-pre-wrap text-bright select-text wrap-anywhere ${is_code ? 'font-mono' : ''}`}>{copy}</div>
+        {copy && <div className="mt-[6px] flex items-start gap-[8px] rounded-control bg-back p-[10px]">
+            <div className={`min-w-0 flex-1 text-small whitespace-pre-wrap text-bright select-text wrap-anywhere ${is_code ? 'font-mono' : ''}`}>{copy}</div>
             <CopyButton text={copy} label={`Copy: ${text}`}>Copy</CopyButton>
         </div>}
         {link && <div className="mt-[6px]"><a className="text-accent" href={link.url}>{link.label}</a> (only if the app is installed)</div>}
@@ -25,11 +25,10 @@ export function AgentSetup({ onClosed }) {
         saveChoice('agent', id);
     };
     return <Popup title="Use your AI agent" width={640} height={600} onClosed={onClosed}>
-        <div id="agent_setup" className="mt-[44px] px-[10px] leading-[1.5]">
+        <div id="agent_setup" className="px-[18px] pt-[2px] pb-[18px] leading-[1.55]">
             <p className="mt-0 mb-[12px]">Ask your own AI for a material, and it builds it in the graph with nodes that you can change. The editor needs no key or account: you write in the chat of the agent, not here.</p>
-            <div role="group" aria-label="Your agent" className="mb-[12px] flex gap-[6px]">
-                {agents.map(({ id: other, name }) => <button key={other} type="button" aria-pressed={other === id} onClick={() => choose(other)}
-                    className={`flex-1 cursor-pointer rounded-[3px] px-[6px] py-[7px] text-[12px] ${other === id ? 'bg-none! bg-accent! text-white!' : ''}`}>{name}</button>)}
+            <div role="group" aria-label="Your agent" className="segments mb-[14px]">
+                {agents.map(({ id: other, name }) => <button key={other} type="button" aria-pressed={other === id} onClick={() => choose(other)} className="flex-1 justify-center">{name}</button>)}
             </div>
             <p className="my-[10px]"><b>You need</b> {agent.needs}.</p>
             <ol key={id} className="my-[10px] pl-[22px]">{agent.steps.map((step) => <Step key={step.text} {...step} />)}</ol>

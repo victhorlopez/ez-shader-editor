@@ -2,7 +2,7 @@
 import { useContext, useSyncExternalStore } from 'react';
 import { EditorContext } from './useEditor.js';
 
-const names = { material: 'Graph', postprocess: 'Post-FX Graph' };
+const names = { material: 'Graph', postprocess: 'Post-FX' };
 
 /**
  * [{id, title, is_active, error, show()}], with the names of `kinds` in editor/postprocess.js. What uses it is only drawn again when this

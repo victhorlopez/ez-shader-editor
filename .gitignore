@@ -9,6 +9,8 @@ playwright-report/
 /js/gallery.*.bundle.js
 /css/editor.css
 /css/external/litegraph.css
+/css/external/fonts/
+/src/ui/theme.generated.css
 /js/external/three/
 /js/external/litegraph.js
 /js/external/ez-node-shaderlib.*.js

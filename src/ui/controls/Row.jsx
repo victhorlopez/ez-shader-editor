@@ -1,26 +1,16 @@
-const borders = {
-    number: 'border-l-3 border-l-number',
-    string: 'border-l-3 border-l-string',
-    choice: 'border-l-3 border-l-string',
-    graph: 'border-l-3 border-l-string',
-    color: 'border-l-3 border-l-string',
-    boolean: 'border-l-3 border-l-boolean cursor-pointer',
-};
+import { getLabel } from './names.js';
 
-// A name and its control
-export function Row({ type, name, color, onClick, children }) {
-    return <li className={`cr h-[27px] transition-[height] duration-100 ease-out overflow-hidden bg-panel leading-[27px] ${borders[type]}`} style={color && { borderLeftColor: color }} onClick={onClick}>
-        <div className="flex">
-            <span className={`w-2/5 shrink-0 overflow-hidden pl-[12px] text-ellipsis ${onClick ? 'cursor-pointer' : 'cursor-default'}`}>{name}</span>
-            <div className="group w-3/5">{children}</div>
-        </div>
+// The name of a property and its control. `help` is said when the mouse is over the name
+export function Row({ name, help, onClick, children }) {
+    return <li className={`cr flex min-h-row items-center gap-[10px] px-[14px] ${onClick ? 'cursor-pointer' : ''}`} data-name={name} onClick={onClick}>
+        <span className="w-[40%] shrink-0 truncate text-text" title={help}>{getLabel(name)}</span>
+        <div className="group relative flex min-w-0 flex-1 items-center gap-[8px]">{children}</div>
     </li>;
 }
 
-// A row that is a button, or something to drag
-export function ActionRow({ name, onClick, hidden, ...span }) {
-    return <li className={`cr h-[27px] transition-[height] duration-100 ease-out cursor-pointer overflow-hidden border-y border-t-title border-b-button bg-button leading-[27px]
-        hover:border-b-accent hover:bg-[#3a3a3a] ${hidden ? 'hidden' : ''}`} onClick={onClick}>
-        <span className="block w-full overflow-hidden pl-[12px] text-ellipsis" {...span}>{name}</span>
+// A row that is a button
+export function ActionRow({ name, onClick }) {
+    return <li className="cr flex min-h-row items-center px-[14px]" data-name={name}>
+        <button type="button" className="btn btn-small w-full" onClick={onClick}><span className="truncate">{name}</span></button>
     </li>;
 }

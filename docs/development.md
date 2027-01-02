@@ -18,15 +18,17 @@ three.js is in `js/external/three`, without changes. It comes from npm, and its 
 
 * `src/editor`: the graph, compiling, files, textures and the choice of renderer. It does not know about the UI: it only notifies that something changed. `editor.js` connects its parts, that are used directly (`editor.files.openLink()`), and says what each one does. The settings of the light and the material, and the meshes, are in `scene.js`.
  * `src/agent`: what an agent can do, with the parts of the editor.
- * `src/ui`: the UI, made with React and Tailwind. It uses the parts of the editor and draws its state again when notified. Every button and shortcut is in `commands.js`, and every window in `popups/index.js`. The colors and fonts are in `theme.css`, and the generic controls in `controls`.
+ * `src/ui`: the UI, made with React and Tailwind. It uses the parts of the editor and draws its state again when notified. Every button and shortcut is in `commands.js`, and every window in `popups/index.js`. The generic controls are in `controls`, the icons in `controls/Icon.jsx` and where each panel goes in `layout/model.js`.
  * `js/renderers`: the engines of the preview, loaded only when they are used.
+
+The colors, the fonts and the sizes of the whole editor, also of the graph, are in `theme.config.mjs`. Change them there, and `npm run build` or `npm run watch` applies them. `npm run theme` only checks them: it says which text would have too little contrast to be read, and then the build stops too. The classes of the buttons and the menus are in `src/ui/theme.css`.
 
 `npm run build` makes `js/editor.bundle.js`, `js/gallery.*.bundle.js` and `css/editor.css` from `src`, so don't edit them. They are not in git.
 `npm run watch` builds them again with each change.
 
 ## Building
 
-`three`, `litegraph.js` and `ez-node-shaderlib.*.js` in `js/external`, and `litegraph.css` in `css/external`, are copied by the build, so don't edit them there.
+`three`, `litegraph.js` and `ez-node-shaderlib.*.js` in `js/external`, and `litegraph.css` and the fonts in `css/external`, are copied by the build, so don't edit them there.
 three.js comes from npm, and the other sources are git submodules in `libs`:
 
  * [ez-node-shaderlib](https://github.com/nodeshaders/ez-node-shaderlib): writes the code of the shaders, and has the nodes.

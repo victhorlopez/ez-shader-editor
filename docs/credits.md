@@ -27,5 +27,6 @@ The project includes some other libraries to fulfill other requirements
  For the UI:
  * React (https://react.dev)
  * Tailwind CSS (https://tailwindcss.com)
- For the icons:
- * Font-awesome: (http://fortawesome.github.io/Font-Awesome/)
+ For the icons and the font:
+ * Lucide (https://lucide.dev)
+ * Geist (https://vercel.com/font)

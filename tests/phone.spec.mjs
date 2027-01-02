@@ -16,7 +16,7 @@ const box = (page, selector) => page.locator(selector).boundingBox();
 const center = ({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 });
 const inside = (inner, outer) => inner.x >= outer.x - 1 && inner.y >= outer.y - 1
     && inner.x + inner.width <= outer.x + outer.width + 1 && inner.y + inner.height <= outer.y + outer.height + 1;
-const row = (page, panel, name) => page.locator(`${panel} li.cr`).filter({ has: page.getByText(name, { exact: true }) });
+const row = (page, panel, name) => page.locator(`${panel} li.cr[data-name="${name}"]`);
 
 async function addAndSelect(page, type, properties = {}) {
     await page.evaluate(([type, properties]) => {

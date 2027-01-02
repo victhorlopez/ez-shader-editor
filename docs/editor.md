@@ -1,5 +1,7 @@
 # Using the editor
 
+The icons of the left open and close a drawer: Nodes, Material and Agent. Drag a node from there to the graph, or search it by its name with a double click on the graph, or with Tab after a click on it. Under the preview are the properties of the node that is selected, and a link to its page of the documentation. The mouse over an input, an output or the name of a property says what it is for.
+
 ## Your own model
 
 "Open your model...", at the end of the list of meshes over the preview, opens a `.glb` or an `.obj`, up to 50 MB, and they can also be dropped there. A `.glb` is joined in only one mesh, in the pose that it has without animations, centered and as big as the other meshes. Only its shape is used, not its materials. It has to be without compression (Draco or Meshopt), and with everything inside of the file.
@@ -31,7 +33,7 @@ Its `mode` can also give the distance from the camera to what is behind, in the 
 
 ## Materials inside other graphs
 
-Any graph can be a node of another one. Drag `Material` from the palette and choose its `graph` in Node Details, or with a double click on the node: one of the examples, or "From file..." for one that you saved. It can be changed for another one at any time. `Lava_rock` is an example: stones with lava in their cracks. `Reactor_core`, `Solar_core`, `Toxic_core` and `Warp_core` are the same two materials, `Plasma` and `Armor_panels`, with other colors and another mask. `Water_core` has `Cartoon_water` in the place of `Plasma`.
+Any graph can be a node of another one. Drag `Material` from Nodes and choose its `graph` in the details of the node, under the preview, or with a double click on the node: one of the examples, or "From file..." for one that you saved. It can be changed for another one at any time. `Lava_rock` is an example: stones with lava in their cracks. `Reactor_core`, `Solar_core`, `Toxic_core` and `Warp_core` are the same two materials, `Plasma` and `Armor_panels`, with other colors and another mask. `Water_core` has `Cartoon_water` in the place of `Plasma`.
 
  * Its output `material` has everything, for the `material` input of Output or for `MaterialMix`. The others are the inputs that its Output node uses. What is connected to another input of Output replaces the one of the material.
  * `MaterialMix` goes from one material to another with a mask. If only one of them uses an input, the other has its default value. `refraction` is the exception: with it the whole object is seen as glass.

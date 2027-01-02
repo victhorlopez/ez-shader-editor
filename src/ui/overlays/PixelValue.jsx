@@ -35,9 +35,9 @@ export function PixelValue({ area }) {
     }, [editor]);
     if (!pixel) return null;
     const { x, y, color } = pixel;
-    return <div id="pixel_value" className="pointer-events-none fixed z-1000 flex items-center gap-[6px] rounded-[3px] border border-line bg-back/95 px-[7px] py-[3px] font-row text-[11px] whitespace-nowrap text-light"
+    return <div id="pixel_value" className="pointer-events-none fixed z-1000 flex items-center gap-[6px] rounded-control border border-line bg-panel px-[8px] py-[3px] font-mono text-tiny whitespace-nowrap text-light"
         style={{ left: Math.min(x + 14, window.innerWidth - 130), top: y > 40 ? y - 30 : y + 20 }}>
-        <span className="h-[10px] w-[10px] border border-line" style={{ background: `rgb(${color})` }} />
+        <span className="h-[10px] w-[10px] rounded-[3px]" style={{ background: `rgb(${color})` }} />
         {color.join(', ')}
     </div>;
 }

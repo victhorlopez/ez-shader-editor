@@ -1,30 +1,30 @@
+import { categories } from '../../../theme.config.mjs';
 import { LiteGraph } from '../../editor/libraries.js';
-import { getHelp, getInputName, getOutputName, isValue } from '../../editor/catalog.js';
+import { getDocsPage, getHelp } from '../../editor/catalog.js';
+import { Icon } from '../controls/Icon.jsx';
 
-function List({ title, rows }) {
-    if (!rows.length) return null;
-    return <>
-        <div className="mt-[8px] font-bold text-light">{title}</div>
-        <dl className="m-0">
-            {rows.map(([name, text]) => <div key={name} className="mt-[3px]"><dt className="inline text-light">{name}</dt><dd className="m-0 inline">: {text}</dd></div>)}
-        </dl>
-    </>;
+// Only what it is. The rest is in the documentation, and in the names of its properties and its inputs when the mouse is over them
+const SHORT = 30; // characters. A first sentence like "An image" does not say enough
+
+function getStart(text) {
+    const [first, second] = text.replace(/\.$/, '').split(/\.\s+/);
+    return first.length < SHORT && second ? `${first}. ${second}.` : `${first}.`;
 }
 
-// What a node is for, under its properties
+// What a node is, over its properties
 export function NodeHelp({ node }) {
-    const { use, inputs, outputs, properties } = getHelp(node.type);
-    if (!use) return null;
+    const { use } = getHelp(node.type);
     const warnings = (node.graph?.getPortabilityWarnings() || []).filter((warning) => warning.node === node).map(({ reason }) => reason);
-    const slots = (list, texts, getName) => (list || []).map((slot, i) => [getName(node, i), texts[i]?.[1]]).filter(([, text]) => text);
-    return <div id="node_help" className="px-[12px] py-[10px] font-row text-[11px] leading-[1.45] text-text">
-        <div className="font-bold text-light">{LiteGraph.registered_node_types[node.type].title}</div>
-        <p className="my-[4px]">{use}.</p>
-        {warnings.length > 0 && <div id="portability" className="my-[6px] rounded-[3px] border border-[#7a6a2a] px-[6px] py-[4px] text-[#e0cf90]">
+    return <div id="node_help" className="border-b border-line px-[14px] pt-[12px] pb-[11px]">
+        <div className="flex items-center gap-[8px]">
+            <span className="h-[8px] w-[8px] shrink-0 rounded-full" style={{ background: categories[node.type.split('/')[0]] }} />
+            <h2 className="m-0 min-w-0 flex-1 truncate text-title font-semibold text-bright">{LiteGraph.registered_node_types[node.type].title}</h2>
+            {use && <a href={`../docs/${getDocsPage(node.type)}`} target="_blank" title="Its page in the documentation"
+                className="flex shrink-0 items-center gap-[4px] text-small text-text no-underline hover:text-accent">Docs<Icon name="external" size={12} /></a>}
+        </div>
+        {use && <p className="mt-[4px] mb-0 text-small text-text">{getStart(use)}</p>}
+        {warnings.length > 0 && <div id="portability" className="mt-[8px] rounded-control bg-warning-back px-[10px] py-[7px] text-small text-warning">
             It works here, but only three.js can have it in this place. For engines like Unity or Unreal, {warnings.join(', and ')}.
         </div>}
-        <List title="Inputs" rows={slots(node.inputs, inputs, getInputName)} />
-        <List title="Outputs" rows={slots(node.outputs, outputs, getOutputName).filter((row, i) => isValue(node.outputs[i]))} />
-        <List title="What can be changed" rows={Object.entries(properties).filter(([name]) => name in node.properties)} />
     </div>;
 }

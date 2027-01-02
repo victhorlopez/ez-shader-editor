@@ -1,7 +1,14 @@
 // The canvas, that shows one of the graphs: what is seen of it, what is selected, and what the keyboard, the mouse and the fingers do there.
-import { LGraphCanvas, LiteGraph, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
+import { categories, colors, fonts } from '../../theme.config.mjs';
+import { LGraphCanvas, LiteGraph, setGraphTheme, ShaderGraph, ShaderGraphCanvas } from './libraries.js';
+import { getHelp } from './catalog.js';
 import { getSize } from './size.js';
 import { Touch } from './touch.js';
+
+setGraphTheme({
+    font: fonts.sans, back: colors.back, dots: colors.line, node: colors.panel, image: colors.back, line: colors.hover, text: colors.light, title: colors.bright, selected: colors.accent, categories,
+});
+const graph_fonts = [`400 12px ${fonts.sans}`, `500 11px ${fonts.sans}`];
 
 export class GraphView {
     uses_touch = matchMedia('(pointer: coarse)').matches; // or since the first finger
@@ -11,6 +18,7 @@ export class GraphView {
     shows_all_links = false; // without it, the ones of Time, UV... are only a label in the input
     #options;
     #touch = null; // the fingers
+    #mouse = null; // {x, y} in the page, while it is over the graph
 
     /**
      *   getPreviewImage(node)   the image inside of a node, or null
@@ -65,10 +73,12 @@ export class GraphView {
         html_canvas.className = 'graph';
         element.append(html_canvas);
         const canvas = this.canvas = new ShaderGraphCanvas(html_canvas, this.#graph);
-        canvas.background_image = 'img/grid.png';
         canvas.getPreviewImage = getPreviewImage;
         canvas.show_link_chips = !this.shows_all_links;
+        this.#watchMouse(html_canvas, signal);
         this.resize(...getSize(element));
+        // the texts that were drawn before had another font
+        Promise.all(graph_fonts.map((font) => document.fonts.load(font))).then(() => this.draw(), console.error);
 
         // double click on the background to search a node, without the ones that are not in the palette
         canvas.onSearchBox = (helper, text) => Object.keys(LiteGraph.registered_node_types).filter((type) =>
@@ -100,6 +110,42 @@ export class GraphView {
 
     draw() {
         this.canvas?.draw(true, true);
+    }
+
+    // To write the name of a node and add it, where the mouse is or in the middle
+    openSearch() {
+        const { canvas } = this;
+        const { left, top, width, height } = canvas.canvas.getBoundingClientRect();
+        const { x, y } = this.#mouse || { x: left + width / 2, y: top + height / 2 };
+        const event = new MouseEvent('mousemove', { clientX: x, clientY: y });
+        canvas.adjustMouseEvent(event);
+        LGraphCanvas.active_canvas = canvas;
+        canvas.showSearchBox(event);
+    }
+
+    // What the input or the output under the mouse is for, as the tooltip of the canvas
+    #watchMouse(html_canvas, signal) {
+        html_canvas.addEventListener('mousemove', ({ clientX, clientY, buttons }) => {
+            this.#mouse = { x: clientX, y: clientY };
+            const text = buttons ? '' : this.#describeSlot(clientX, clientY);
+            if (html_canvas.title !== text) html_canvas.title = text;
+        }, { capture: true, signal }); // litegraph stops it
+        html_canvas.addEventListener('mouseleave', () => { this.#mouse = null; }, { signal });
+    }
+
+    #describeSlot(x, y) {
+        const { canvas } = this;
+        const { left, top } = canvas.canvas.getBoundingClientRect();
+        const point = canvas.ds.convertCanvasToOffset([x - left, y - top]);
+        for (const node of (canvas.visible_nodes || []).toReversed()) {
+            if (node.flags.collapsed) continue;
+            const help = getHelp(node.type);
+            const input = canvas.isOverNodeInput(node, ...point);
+            if (input !== -1) return help.inputs[input]?.[1] || '';
+            const output = canvas.isOverNodeOutput(node, ...point);
+            if (output !== -1) return help.outputs[output]?.[1] || '';
+        }
+        return '';
     }
 
     resize(width, height) {

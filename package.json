@@ -7,11 +7,14 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "vite build --watch",
+    "theme": "node theme.mjs",
     "thumbnails": "node thumbnails.mjs",
     "lint": "eslint .",
     "test": "npm run build && npm run lint && npm test --prefix libs/ez-node-shaderlib && playwright test"
   },
   "devDependencies": {
+    "@fontsource-variable/geist": "^6.0.2",
+    "@fontsource-variable/geist-mono": "^6.0.2",
     "@playwright/test": "^1.66.1",
     "@react-three/fiber": "^9.8.2",
     "@supabase/supabase-js": "^2.121.0",
@@ -19,6 +22,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
+    "lucide-react": "^1.98.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",

@@ -1,113 +1,400 @@
 /*
- * The look of the editor. The colors and fonts are here, and the components use them with Tailwind.
+ * The look of the editor. The colors, fonts and sizes are in theme.config.mjs, and here is only what the components share.
  * Tailwind's reset is left out: it would change the menus of litegraph and the code view.
  */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source('.');
+@import './theme.generated.css';
 @import './phone/phone.css';
 
-@theme {
-    --color-back: #222;       /* behind the panels */
-    --color-panel: #3d3d3d;
-    --color-title: #444;      /* titles of folders, and fields */
-    --color-button: #333;
-    --color-line: #555;
-    --color-text: #aaa;
-    --color-light: #c0c8d5;
-    --color-bright: #e5e6e7;
-    --color-field: #999;      /* text of the fields */
-    --color-accent: #2fa1d6;
-    --color-number: #2fa1d6;
-    --color-string: #1ed36f;
-    --color-boolean: #806787;
-
-    --font-tab: Verdana, Arial;
-    --font-row: 'Lucida Grande', sans-serif;
-    --font-bar: Arial, sans-serif;
-}
-
 @layer base {
+    body {
+        margin: 0;
+        background: var(--color-back);
+    }
+    #layout, #w2ui-popup {
+        color: var(--color-light);
+        font: 400 var(--text-body)/1.45 var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+    }
     #layout, #layout *, #w2ui-popup, #w2ui-popup * {
         box-sizing: border-box;
     }
+    #layout svg, #w2ui-popup svg {
+        flex-shrink: 0;
+    }
+    a {
+        color: var(--color-accent);
+    }
+    b {
+        font-weight: 600;
+    }
 
-    /* Also for the search and the dialogs of litegraph */
-    input[type=button], button {
-        color: #aaa;
-        background-image: linear-gradient(#222, #3d3d3d);
-        border: 1px solid #111;
-        border-top: none;
-        border-left-color: #333;
+    :is(button, select, input, textarea) {
+        font: inherit;
     }
-    input[type=button]:hover, button:hover {
-        color: #c0c8d5;
-        background-color: #36415f;
+    button {
+        border: 0;
+        color: inherit;
+        background: none;
+        cursor: pointer;
     }
-    input[type=button]:active, button:active {
-        color: white;
-        background-color: #282f3e;
+    button:disabled {
+        cursor: default;
     }
-    input[type=text], input[type=password], select, textarea {
-        padding: 4px;
-        border: 1px solid #777f8c;
-        border-radius: 3px;
-        color: #c0c8d5;
+    :is(#layout, #w2ui-popup) :is(button, a, select, input, textarea, [tabindex]):focus-visible {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 1px;
     }
-    select {
-        padding: 2px;
+
+    :is(#layout, #w2ui-popup) :is(input[type=text], input[type=search], input:not([type]), select, textarea) {
+        min-width: 0;
+        padding: 5px 9px;
+        border: 1px solid transparent;
+        border-radius: var(--radius-control);
+        color: var(--color-light);
+        background-color: var(--color-raised);
+    }
+    :is(#layout, #w2ui-popup) :is(input, textarea)::placeholder {
+        color: var(--color-faint);
+        opacity: 1;
+    }
+    :is(#layout, #w2ui-popup) :is(input:is([type=text], [type=search], :not([type])), textarea, select):hover:not(:disabled) {
+        background-color: var(--color-hover);
+    }
+    :is(#layout, #w2ui-popup) select {
+        appearance: none;
+        padding-right: 26px;
+        background-image: var(--image-arrow);
+        background-repeat: no-repeat;
+        background-position: right 9px center;
+        text-overflow: ellipsis;
+        cursor: pointer;
+    }
+    option {
+        color: var(--color-light);
+        background: var(--color-panel);
+    }
+    input:is([type=checkbox], [type=radio]) {
+        accent-color: var(--color-accent);
     }
 }
 
-/* The menus of litegraph are over the panels. Not in a layer, to win over its css */
-.litegraph.litemenubar-panel {
-    z-index: 123;
-    color: #aaa !important;
-    border-bottom-color: #555 !important;
-}
+/* In this order, and the classes of Tailwind win over them */
+@layer components {
+    /* A long text: the About window, and about.html */
+    .article {
+        max-width: 660px;
+        margin: 0 auto;
+        color: var(--color-text);
+        font: 400 14px/1.65 var(--font-sans);
+        overflow-wrap: anywhere;
+    }
+    .article h1 {
+        margin: 0 0 10px;
+        color: var(--color-bright);
+        font-size: 24px;
+        font-weight: 600;
+        line-height: 1.25;
+        letter-spacing: -0.02em;
+    }
+    .article h2 {
+        margin: 30px 0 8px;
+        padding-top: 22px;
+        border-top: 1px solid var(--color-line);
+        color: var(--color-bright);
+        font-size: var(--text-title);
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .article p {
+        margin: 0 0 10px;
+    }
+    .article h1 + p {
+        color: var(--color-light);
+        font-size: 15px;
+    }
+    .article ul {
+        margin: 0 0 10px;
+        padding-left: 18px;
+    }
+    .article li {
+        margin: 5px 0;
+        padding-left: 2px;
+    }
+    .article li::marker {
+        color: var(--color-faint);
+    }
+    .article b {
+        color: var(--color-light);
+        font-weight: 500;
+    }
+    .article a {
+        text-decoration: none;
+    }
+    .article a:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+    .article code {
+        padding: 2px 5px;
+        border-radius: 4px;
+        color: var(--color-light);
+        background: var(--color-raised);
+        font: 12.5px/1.6 var(--font-mono);
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+    }
 
-/* The search of nodes, that opens with a double click on the graph */
-.litegraph.litesearchbox {
-    z-index: 123;
-    color: #aaa;
-}
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 30px;
+        padding: 4px 12px;
+        border-radius: var(--radius-control);
+        color: var(--color-light);
+        background: var(--color-raised);
+        font-weight: 500;
+        white-space: nowrap;
+        transition: background-color 120ms, color 120ms;
+    }
+    .btn:hover:not(:disabled) {
+        color: var(--color-bright);
+        background: var(--color-hover);
+    }
+    .btn:disabled {
+        opacity: 0.45;
+    }
+    .btn-small {
+        min-height: 24px;
+        padding: 2px 9px;
+        font-size: var(--text-small);
+    }
+    .btn-icon {
+        width: 30px;
+        padding: 0;
+    }
+    .btn-quiet {
+        color: var(--color-text);
+        background: transparent;
+    }
+    .btn-quiet[aria-pressed=true] {
+        color: var(--color-accent);
+    }
+    .btn-main {
+        color: var(--color-on-accent);
+        background: var(--color-accent);
+        font-weight: 600;
+    }
+    .btn-main:hover:not(:disabled) {
+        color: var(--color-on-accent);
+        background: color-mix(in srgb, var(--color-accent), white 18%);
+    }
 
-/* A finger needs more space */
-@media (pointer: coarse) {
-    .litegraph .litemenu-entry:not(.separator), .litegraph.litesearchbox .litegraph.lite-search-item {
-        padding-top: 10px;
-        padding-bottom: 10px;
+    /* One of several, like the two graphs and the code */
+    .segments {
+        display: flex;
+        gap: 2px;
+        padding: 3px;
+        border-radius: calc(var(--radius-control) + 2px);
+        background: var(--color-back);
+    }
+    .segments button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 26px;
+        padding: 2px 13px;
+        border-radius: var(--radius-control);
+        color: var(--color-text);
+        font-weight: 500;
+        white-space: nowrap;
+    }
+    .segments button:hover {
+        color: var(--color-bright);
+    }
+    .segments button[aria-pressed=true] {
+        color: var(--color-bright);
+        background: var(--color-raised);
+    }
+
+    /* A checkbox of a property */
+    .switch {
+        appearance: none;
+        position: relative;
+        flex-shrink: 0;
+        width: 32px;
+        height: 18px;
+        margin: 0;
+        border-radius: 9px;
+        background: var(--color-hover);
+        cursor: pointer;
+        transition: background-color 120ms;
+    }
+    .switch::after {
+        content: '';
+        position: absolute;
+        inset: 3px auto 3px 3px;
+        width: 12px;
+        border-radius: 6px;
+        background: var(--color-text);
+        transition: translate 120ms, background-color 120ms;
+    }
+    .switch:checked {
+        background: var(--color-accent);
+    }
+    .switch:checked::after {
+        translate: 14px;
+        background: var(--color-on-accent);
+    }
+
+    /* What goes over the graph or the preview */
+    .floating {
+        border: 1px solid var(--color-line);
+        border-radius: calc(var(--radius-control) + 2px);
+        background: color-mix(in srgb, var(--color-panel) 88%, transparent);
+        backdrop-filter: blur(8px);
     }
 }
 
 @utility scroll-thin {
-    &::-webkit-scrollbar {
-        background: #3d3d3d;
-        width: 11px;
-    }
-    &::-webkit-scrollbar-thumb {
-        background: transparent;
-        width: 5px;
-        border-left: 5px solid rgba(0, 0, 0, 0.2);
-        border-right: 6px solid rgba(0, 0, 0, 0.2);
-        border-radius: 0;
-    }
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-hover) transparent;
 }
 
 .search::-webkit-search-cancel-button {
-    -webkit-appearance: none;
-    height: 1px;
-    width: 8px;
-    cursor: pointer;
+    filter: invert(1) grayscale(1) brightness(1.4);
 }
-.search::-webkit-search-cancel-button:before {
-    height: 1px;
-    width: 10px;
-    content: 'x';
-    font-family: Arial;
-    line-height: 0;
-    font-size: 13px;
-    color: #999;
-    font-weight: bold;
-    cursor: pointer;
+
+.hljs {
+    background: transparent;
+    font: 12.5px/1.6 var(--font-mono);
+}
+
+/* ---- The menus and the search of litegraph. Not in a layer, to win over its css */
+
+.litegraph:is(.litecontextmenu, .litesearchbox), .graphdialog {
+    z-index: 123;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    color: var(--color-light);
+    background: var(--color-panel) !important;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.5) !important;
+    font: 400 var(--text-body)/1.45 var(--font-sans);
+}
+.litegraph.litecontextmenu {
+    min-width: 150px;
+    min-height: 0 !important; /* litegraph writes it in the element */
+    padding: 5px;
+}
+.litegraph.litecontextmenu .litemenu-entry:is(.submenu, .litemenu-entry) {
+    margin: 0;
+    padding: 5px 9px;
+    border: 0;
+    border-radius: var(--radius-control);
+    color: var(--color-light);
+    background: transparent !important;
+    font-size: var(--text-body);
+}
+.litegraph.litecontextmenu .litemenu-entry.has_submenu::after {
+    content: '›';
+    float: right;
+    margin-left: 14px;
+    color: var(--color-text);
+}
+.litegraph.litecontextmenu .litemenu-entry.litemenu-entry:hover:not(.disabled, .separator) {
+    color: var(--color-bright);
+    background: var(--color-hover) !important;
+}
+.litegraph.litecontextmenu .litemenu-entry.separator {
+    margin: 5px 0;
+    border-top: 1px solid var(--color-line);
+}
+.litegraph .litemenu-title {
+    padding: 5px 9px;
+    color: var(--color-text);
+    background: transparent;
+    font-size: var(--text-small);
+}
+
+.litegraph.litesearchbox {
+    width: 260px;
+    padding: 6px;
+}
+.litegraph.litesearchbox .name {
+    display: none;
+}
+.litegraph.litesearchbox input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    padding: 0 10px;
+    border-radius: var(--radius-control);
+    color: var(--color-light);
+    background: var(--color-raised);
+    font: inherit;
+    outline: none;
+}
+.litegraph.litesearchbox .helper {
+    max-height: 260px;
+    margin-top: 5px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-hover) transparent;
+}
+.litegraph.lite-search-item {
+    padding: 5px 10px;
+    border-radius: var(--radius-control);
+    color: var(--color-light);
+    background: transparent;
+    font: inherit;
+}
+.litegraph.lite-search-item:is(:hover, .selected) {
+    color: var(--color-bright);
+    background: var(--color-hover);
+}
+
+.graphdialog:not(.litesearchbox) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    padding: 8px 10px;
+}
+.graphdialog:not(.litesearchbox) .name {
+    min-height: 0;
+    margin: 0;
+    color: var(--color-text);
+    font: inherit;
+}
+.graphdialog:not(.litesearchbox) :is(input, textarea, select) {
+    min-height: 0;
+    margin: 0;
+    padding: 5px 9px;
+    border: 0;
+    border-radius: var(--radius-control);
+    color: var(--color-light);
+    background: var(--color-raised);
+    font: inherit;
+}
+.graphdialog button {
+    margin: 0;
+    padding: 5px 12px;
+    border: 0;
+    border-radius: var(--radius-control);
+    color: var(--color-on-accent);
+    background: var(--color-accent);
+    font: inherit;
+    font-weight: 600;
+}
+
+/* A finger needs more space */
+@media (pointer: coarse) {
+    .litegraph.litecontextmenu .litemenu-entry:not(.separator), .litegraph.litesearchbox .litegraph.lite-search-item {
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
 }

@@ -1,180 +1,74 @@
 /**
- * Where each panel is. There are three columns under the top bar:
+ * Where each panel is. Under the top bar there are, from left to right:
  *
- *   left    the groups Preview and Details, one above the other
- *   center  the graph and its code
- *   right   the group Side, with three tabs
+ *   rail     the icons that open and close the drawer
+ *   side     the drawer, with one of its tabs. Without a tab it is closed
+ *   center   the graph, or its code
+ *   preview  the preview, and the details of the node under it
  *
- * A group whose tabs are all minimized is hidden, and a column whose groups are all hidden becomes a strip with the buttons
- * that restore them. Everything here is without React: the functions take a layout and return another one.
- *
- * Sizes are pixels, or a percentage as text. `stored` is the size to restore.
+ * Everything here is without React: the functions take a layout and return another one. Sizes are pixels, or a percentage as text.
  */
-export const TOP = 44;
-export const GAP = 7; // between panels, it is also what can be dragged
-export const MIN = 20;
-const STRIP = 30;
-const MINIMIZED = MIN + GAP;
+import { sizes } from '../../../theme.config.mjs';
 
-export const initial = {
-    full_screen: null, // what to restore when it ends
-    center: true,
-    columns: {
-        left: { size: '25%', stored: '25%', strip: STRIP, groups: ['preview', 'details'] },
-        right: { size: 300, stored: 300, strip: STRIP, groups: ['side'] },
-    },
-    groups: {
-        preview: { column: 'left', tabs: ['Preview'], active: 'Preview', minimized: [], size: '50%' },
-        details: { column: 'left', tabs: ['Details'], active: 'Details', minimized: [], size: '50%' },
-        side: { column: 'right', tabs: ['Palette', 'Properties', 'Agent'], active: 'Palette', minimized: [], size: '50%' },
-    },
-};
+export const TOP = sizes.top;
+export const RAIL = sizes.rail;
+export const GRIP = 8; // what can be dragged, over the line between two panels
+const MIN = { drawer: 200, right: 240, center: 60, preview: 120, details: 80 };
 
-const isHidden = (group) => group.minimized.length === group.tabs.length;
+export const initial = { tab: 'Palette', drawer: sizes.drawer, right: sizes.right, details: sizes.details, full_screen: null };
 
-function edit(layout, change) {
-    const copy = structuredClone(layout);
-    change(copy);
-    return copy;
+const toPixels = (size, total) => Math.round(typeof size === 'string' ? total * parseFloat(size) / 100 : size);
+const limit = (value, min, max) => Math.max(min, Math.min(value, max));
+
+// Opens a tab of the drawer
+export const show = (layout, tab) => ({ ...layout, tab });
+// Its icon also closes it
+export const toggle = (layout, tab) => ({ ...layout, tab: layout.tab === tab ? null : tab });
+
+// Leaves only the preview and the properties of the material, or goes back to how it was
+export const toggleFullScreen = (layout) => layout.full_screen ? { ...layout, tab: layout.full_screen.tab, full_screen: null }
+    : { ...layout, tab: 'Properties', full_screen: { tab: layout.tab } };
+
+// The sizes that are seen, in pixels, for a window of a size
+function getSizes({ tab, drawer, right, details }, width, height) {
+    const rows = height - TOP;
+    const side = tab ? limit(drawer, MIN.drawer, Math.max(MIN.drawer, width * 0.5)) : 0;
+    const column = limit(toPixels(right, width), MIN.right, Math.max(MIN.right, width - RAIL - side - MIN.center));
+    return { rows, side, column, lower: limit(toPixels(details, rows), MIN.details, Math.max(MIN.details, rows - MIN.preview)) };
 }
 
-function minimizeTab(layout, id, tab) {
-    const group = layout.groups[id];
-    const column = layout.columns[group.column];
-    if (!group.minimized.includes(tab)) group.minimized.push(tab);
-    if (group.active === tab) group.active = group.tabs.find((other) => !group.minimized.includes(other)) || tab;
-    if (isHidden(group) && group.size !== MIN) {
-        group.stored = group.size;
-        group.size = MIN;
-    }
-    if (column.groups.every((other) => isHidden(layout.groups[other])) && column.size !== MINIMIZED) {
-        column.stored = column.size;
-        column.size = MINIMIZED;
-    }
-}
-
-function restoreTab(layout, id, tab, resize = true) {
-    const group = layout.groups[id];
-    const column = layout.columns[group.column];
-    group.minimized = group.minimized.filter((other) => other !== tab);
-    group.active = tab;
-    group.size = group.stored ?? group.size;
-    const is_alone = column.groups.length === 1 || column.groups.some((other) => isHidden(layout.groups[other]));
-    if (resize && is_alone) column.size = column.stored;
-}
-
-export const minimize = (layout, id, tab) => edit(layout, (copy) => minimizeTab(copy, id, tab));
-export const restore = (layout, id, tab) => edit(layout, (copy) => restoreTab(copy, id, tab));
-export const activate = (layout, id, tab) => edit(layout, (copy) => { copy.groups[id].active = tab; });
-
-// A tab that can be minimized, or behind another one
-export const show = (layout, id, tab) => (layout.groups[id].minimized.includes(tab) ? restore : activate)(layout, id, tab);
-
-// Leaves only the preview and the properties, or goes back to how it was
-export const toggleFullScreen = (layout) => edit(layout, (copy) => {
-    const { left, right } = copy.columns;
-    const { preview, details, side } = copy.groups;
-    if (!copy.full_screen) {
-        copy.full_screen = { left: left.size, right: right.size, preview: [...preview.minimized], details: [...details.minimized], side: [...side.minimized] };
-        minimizeTab(copy, 'details', 'Details');
-        copy.center = false;
-        left.size = '80%';
-        right.size = '19%';
-        for (const tab of side.tabs) minimizeTab(copy, 'side', tab);
-        restoreTab(copy, 'side', 'Properties');
-        restoreTab(copy, 'preview', 'Preview', false);
-        return;
-    }
-    const before = copy.full_screen;
-    copy.full_screen = null;
-    copy.center = true;
-    left.size = before.left;
-    right.size = before.right;
-    if (!before.details.includes('Details')) restoreTab(copy, 'details', 'Details');
-    if (before.preview.includes('Preview')) minimizeTab(copy, 'preview', 'Preview');
-    for (const tab of side.tabs.toReversed()) {
-        if (before.side.includes(tab)) minimizeTab(copy, 'side', tab);
-        else restoreTab(copy, 'side', tab);
-    }
-    left.size = before.left;
-    right.size = before.right;
-});
-
-function toPixels(size, total) {
-    const pixels = typeof size === 'string' ? total * parseFloat(size) / 100 : size;
-    return Math.max(Math.trunc(pixels), MIN);
-}
-
-/**
- * The rectangles {x, y, width, height} of everything that is visible, for a window of a size: `center`, a `groups` for each one,
- * a `strips` for each column with something minimized, and the `splitters`, that can be dragged.
- */
+// The rectangles {x, y, width, height} of everything that is visible, and the `splitters`, that can be dragged
 export function measure(layout, width, height) {
-    const y = TOP + GAP;
-    const rows = height - y;
-    const left = toPixels(layout.columns.left.size, width);
-    const right = toPixels(layout.columns.right.size, width);
-    const areas = { center: null, groups: {}, strips: {}, splitters: [] };
+    const { rows, side, column, lower } = getSizes(layout, width, height);
+    const y = TOP;
+    const start = RAIL + side;
+    const areas = { rail: { x: 0, y, width: RAIL, height: rows }, side: side ? { x: RAIL, y, width: side, height: rows } : null, center: null, preview: null, details: null, splitters: [] };
+    if (side) areas.splitters.push({ id: 'drawer', x: start - GRIP / 2, y, width: GRIP, height: rows });
+    if (layout.full_screen) return { ...areas, preview: { x: start, y, width: Math.max(width - start, 0), height: rows } };
 
-    if (layout.center) areas.center = { x: left + GAP, y, width: width - left - right - 2 * GAP, height: rows };
-    areas.splitters.push({ id: 'left', x: left, y, width: GAP, height: rows });
-    areas.splitters.push({ id: 'right', x: width - right - GAP, y, width: GAP, height: rows });
-
-    for (const [id, x, size] of [['left', 0, left], ['right', width - right, right]]) {
-        const column = layout.columns[id];
-        const groups = column.groups.map((group) => [group, layout.groups[group]]);
-        const area = { x, width: size };
-        if (groups.some(([, group]) => group.minimized.length)) {
-            const strip = Math.max(column.strip, MIN);
-            const at_left = id === 'left';
-            // a column with only the strip is a bit narrower than it
-            const width = Math.min(strip, size);
-            areas.strips[id] = { x: at_left ? x : x + size - width, y, width, inner_width: strip, height: rows };
-            if (size > strip + GAP) areas.splitters.push({ id: `${id}_strip`, x: at_left ? x + strip : x + size - strip - GAP, y, width: GAP, height: rows });
-            if (at_left) area.x += strip + GAP;
-            area.width -= strip + GAP;
-        }
-        const [above, below] = groups.filter(([, group]) => !isHidden(group));
-        if (!above) continue;
-        const lower = below ? toPixels(below[1].size, rows) : 0;
-        const upper = below ? rows - lower - GAP : rows;
-        areas.groups[above[0]] = { ...area, y, height: upper };
-        if (below) {
-            areas.groups[below[0]] = { ...area, y: y + upper + GAP, height: lower };
-            areas.splitters.push({ id: 'details', horizontal: true, ...area, y: y + upper, height: GAP });
-        }
-    }
+    const x = width - column;
+    areas.center = { x: start, y, width: Math.max(x - start, 0), height: rows };
+    areas.preview = { x, y, width: column, height: rows - lower };
+    areas.details = { x, y: height - lower, width: column, height: lower };
+    areas.splitters.push({ id: 'right', x: x - GRIP / 2, y, width: GRIP, height: rows });
+    areas.splitters.push({ id: 'details', horizontal: true, x: x + GRIP / 2, y: height - lower - GRIP / 2, width: column - GRIP / 2, height: GRIP });
     return areas;
 }
 
 // How far a splitter can go: [minimum, maximum] pixels from where it is
 export function getLimits(layout, id, width, height) {
-    const { center, groups, strips } = measure(layout, width, height);
-    if (id === 'details') return [MIN - groups.preview.height, groups.details.height - MIN];
-    if (id.endsWith('_strip')) {
-        const column = id.replace('_strip', '');
-        const area = Object.values(groups).find((group, i) => layout.groups[Object.keys(groups)[i]].column === column);
-        const [before, after] = column === 'left' ? [strips.left, area] : [area, strips.right];
-        return [MIN - (before?.width ?? MIN), (after?.width ?? MIN) - MIN];
-    }
-    // in full screen there is nothing between the columns
-    const between = center ? center.width : 0;
-    const left = toPixels(layout.columns.left.size, width);
-    const right = toPixels(layout.columns.right.size, width);
-    const room = Math.max(between - MIN, 0);
-    return id === 'left' ? [MIN - left, room] : [-room, right - MIN];
+    const { rows, side, column, lower } = getSizes(layout, width, height);
+    const room = Math.max(width - RAIL - side - column - MIN.center, 0);
+    if (id === 'drawer') return [Math.min(MIN.drawer - side, 0), layout.full_screen ? Math.max(width * 0.5 - side, 0) : Math.min(room, Math.max(width * 0.5 - side, 0))];
+    if (id === 'right') return [-room, Math.max(column - MIN.right, 0)];
+    return [Math.min(MIN.preview - (rows - lower), 0), Math.max(lower - MIN.details, 0)];
 }
 
-// Percentages stay as percentages
-function addTo(size, pixels, total) {
-    const result = toPixels(size, total) + pixels;
-    return typeof size === 'string' ? `${Math.floor(result * 100 / total * 100) / 100}%` : result;
+// The ones that are a percentage stay as it, to follow the window
+export function moveSplitter(layout, id, distance, width, height) {
+    const { rows, side, column, lower } = getSizes(layout, width, height);
+    const toPart = (pixels, total) => `${Math.round(pixels / total * 10000) / 100}%`;
+    if (id === 'drawer') return { ...layout, drawer: side + distance };
+    if (id === 'right') return { ...layout, right: toPart(column - distance, width) };
+    return { ...layout, details: toPart(lower - distance, rows) };
 }
-
-export const moveSplitter = (layout, id, distance, width, height) => edit(layout, ({ columns, groups }) => {
-    if (id === 'left') columns.left.size = addTo(columns.left.size, distance, width);
-    else if (id === 'right') columns.right.size = addTo(columns.right.size, -distance, width);
-    else if (id === 'left_strip') columns.left.strip += distance;
-    else if (id === 'right_strip') columns.right.strip -= distance;
-    else groups.details.size = addTo(groups.details.size, -distance, height - TOP - GAP);
-});

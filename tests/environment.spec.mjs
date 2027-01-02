@@ -69,7 +69,7 @@ test.describe('node materials', () => {
     test('it is in the settings of the preview, in Undo and in the file', async ({ editor, page }) => {
         await editor.open('wood.json');
         await page.locator('#preview_menu').click();
-        await page.locator('#preview_settings').getByText('tone_mapping').locator('..').locator('select').selectOption('Neutral');
+        await page.locator('#preview_settings').locator('[data-name="tone_mapping"] select').selectOption('Neutral');
         const get = () => page.evaluate(() => vik.app.document.getContent().scene_properties.tone_mapping);
         expect(await get()).toBe('Neutral');
         const file = await page.evaluate(() => JSON.stringify(vik.app.document.getContent()));
