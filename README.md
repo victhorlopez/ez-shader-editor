@@ -42,6 +42,7 @@ Metals reflect the environment, tinted with their color. What changes from one t
 <a href="https://nodeshaders.com/editor/?graph=brushed_metal.json"><img src="graphs/thumbs/brushed_metal.webp" width="96" height="96" alt="Brushed metal material"></a>
 <a href="https://nodeshaders.com/editor/?graph=liquid_oil.json"><img src="graphs/thumbs/liquid_oil.webp" width="96" height="96" alt="Liquid oil material"></a>
 <a href="https://nodeshaders.com/editor/?graph=armor_panels.json"><img src="graphs/thumbs/armor_panels.webp" width="96" height="96" alt="Armor panels material"></a>
+<a href="https://nodeshaders.com/editor/?graph=riveted_metal.json"><img src="graphs/thumbs/riveted_metal.webp" width="96" height="96" alt="Riveted metal material"></a>
 
 - [Gold](https://nodeshaders.com/editor/?graph=gold.json): Polished gold with small changes in its color and roughness.
 - [Copper](https://nodeshaders.com/editor/?graph=copper.json): Worn copper with green patina, which is rougher and not metallic.
@@ -49,6 +50,7 @@ Metals reflect the environment, tinted with their color. What changes from one t
 - [Brushed metal](https://nodeshaders.com/editor/?graph=brushed_metal.json): Steel or aluminium with fine scratches in one direction.
 - [Liquid oil](https://nodeshaders.com/editor/?graph=liquid_oil.json): Black liquid metal that moves and has the rainbow colors of petrol.
 - [Armor panels](https://nodeshaders.com/editor/?graph=armor_panels.json): Dark metal plates with thin gaps, like a spaceship, also useful as a layer of other materials.
+- [Riveted metal](https://nodeshaders.com/editor/?graph=riveted_metal.json): Blue painted plates with dark beams, rivets, scratches and some rust.
 
 ### Glass & liquid
 
@@ -62,6 +64,7 @@ Glass, water and seas, with refraction, foam and waves.
 <a href="https://nodeshaders.com/editor/?graph=deep_ice.json"><img src="graphs/thumbs/deep_ice.webp" width="96" height="96" alt="Deep ice material"></a>
 <a href="https://nodeshaders.com/editor/?graph=diamond.json"><img src="graphs/thumbs/diamond.webp" width="96" height="96" alt="Diamond material"></a>
 <a href="https://nodeshaders.com/editor/?graph=rainy_window.json"><img src="graphs/thumbs/rainy_window.webp" width="96" height="96" alt="Rainy window material"></a>
+<a href="https://nodeshaders.com/editor/?graph=frozen_lake.json"><img src="graphs/thumbs/frozen_lake.webp" width="96" height="96" alt="Frozen lake material"></a>
 
 - [Stylized water](https://nodeshaders.com/editor/?graph=stylized_water.json): Clear water with foam at the shore, caustics and refraction, that gets darker where it is deep. It uses no images.
 - [Glass](https://nodeshaders.com/editor/?graph=glass.json): Transparent glass that bends what is behind it and reflects more at its edges.
@@ -71,6 +74,7 @@ Glass, water and seas, with refraction, foam and waves.
 - [Deep ice](https://nodeshaders.com/editor/?graph=deep_ice.json): A clear block of blue ice with a milky middle and white cracks inside, drawn as a real volume.
 - [Diamond](https://nodeshaders.com/editor/?graph=diamond.json): A cut diamond that follows the light while it bounces inside, and separates its colors.
 - [Rainy window](https://nodeshaders.com/editor/?graph=rainy_window.json): Rain sliding down a foggy window at night, with the lights of the city upside down in each drop.
+- [Frozen lake](https://nodeshaders.com/editor/?graph=frozen_lake.json): Plates of blue ice with deep cracks between them and frost at their edges.
 
 ### Stone & ground
 
@@ -82,6 +86,15 @@ Bricks, marble, lava and gems.
 <a href="https://nodeshaders.com/editor/?graph=marble.json"><img src="graphs/thumbs/marble.webp" width="96" height="96" alt="Marble material"></a>
 <a href="https://nodeshaders.com/editor/?graph=brick_wall.json"><img src="graphs/thumbs/brick_wall.webp" width="96" height="96" alt="Brick wall material"></a>
 <a href="https://nodeshaders.com/editor/?graph=black_opal.json"><img src="graphs/thumbs/black_opal.webp" width="96" height="96" alt="Black opal material"></a>
+<a href="https://nodeshaders.com/editor/?graph=honey_marble.json"><img src="graphs/thumbs/honey_marble.webp" width="96" height="96" alt="Honey marble material"></a>
+<a href="https://nodeshaders.com/editor/?graph=slate_cliff.json"><img src="graphs/thumbs/slate_cliff.webp" width="96" height="96" alt="Slate cliff material"></a>
+<a href="https://nodeshaders.com/editor/?graph=terracotta_tiles.json"><img src="graphs/thumbs/terracotta_tiles.webp" width="96" height="96" alt="Terracotta tiles material"></a>
+<a href="https://nodeshaders.com/editor/?graph=dry_soil.json"><img src="graphs/thumbs/dry_soil.webp" width="96" height="96" alt="Dry soil material"></a>
+<a href="https://nodeshaders.com/editor/?graph=desert_sand.json"><img src="graphs/thumbs/desert_sand.webp" width="96" height="96" alt="Desert sand material"></a>
+<a href="https://nodeshaders.com/editor/?graph=ceramic_tiles.json"><img src="graphs/thumbs/ceramic_tiles.webp" width="96" height="96" alt="Ceramic tiles material"></a>
+<a href="https://nodeshaders.com/editor/?graph=cobblestone.json"><img src="graphs/thumbs/cobblestone.webp" width="96" height="96" alt="Cobblestone material"></a>
+<a href="https://nodeshaders.com/editor/?graph=asphalt.json"><img src="graphs/thumbs/asphalt.webp" width="96" height="96" alt="Asphalt material"></a>
+<a href="https://nodeshaders.com/editor/?graph=inlaid_floor.json"><img src="graphs/thumbs/inlaid_floor.webp" width="96" height="96" alt="Inlaid floor material"></a>
 
 - [Material physical](https://nodeshaders.com/editor/?graph=material_physical.json): Old stone bricks partly covered with gold, with a clear coat on top and real relief.
 - [Lava](https://nodeshaders.com/editor/?graph=lava.json): Flowing lava, where the hottest parts become white.
@@ -89,6 +102,15 @@ Bricks, marble, lava and gems.
 - [Marble](https://nodeshaders.com/editor/?graph=marble.json): Polished white marble with dark veins made from noise.
 - [Brick wall](https://nodeshaders.com/editor/?graph=brick_wall.json): A red brick wall with mortar, where each brick has its own color. It uses no images.
 - [Black opal](https://nodeshaders.com/editor/?graph=black_opal.json): A dark polished gem with green and blue flashes that change with the point of view.
+- [Honey marble](https://nodeshaders.com/editor/?graph=honey_marble.json): Polished cream marble with broken honey veins and thin grey lines.
+- [Slate cliff](https://nodeshaders.com/editor/?graph=slate_cliff.json): A dark cliff of slate with tilted layers, ledges and cracks.
+- [Terracotta tiles](https://nodeshaders.com/editor/?graph=terracotta_tiles.json): Handmade hexagonal clay tiles, each one with its own orange tone, with sandy grout.
+- [Dry soil](https://nodeshaders.com/editor/?graph=dry_soil.json): Dry ochre earth with lumps and some half-buried stones.
+- [Desert sand](https://nodeshaders.com/editor/?graph=desert_sand.json): Warm sand with the ridges and small ripples that the wind leaves.
+- [Ceramic tiles](https://nodeshaders.com/editor/?graph=ceramic_tiles.json): Glazed cream octagons with a line painted by hand, and blue squares between them.
+- [Cobblestone](https://nodeshaders.com/editor/?graph=cobblestone.json): Uneven painted stones with light worn edges, and moss in the joints.
+- [Asphalt](https://nodeshaders.com/editor/?graph=asphalt.json): A road of dark tar with small stones, that are seen more where it is worn.
+- [Inlaid floor](https://nodeshaders.com/editor/?graph=inlaid_floor.json): Slabs of black and green marble with circles and diamonds of brass.
 
 ### Fabric
 
@@ -96,9 +118,11 @@ Cloth with soft edges, made with the sheen of the Physical material or of Subsur
 
 <a href="https://nodeshaders.com/editor/?graph=velvet.json"><img src="graphs/thumbs/velvet.webp" width="96" height="96" alt="Velvet material"></a>
 <a href="https://nodeshaders.com/editor/?graph=cloth.json"><img src="graphs/thumbs/cloth.webp" width="96" height="96" alt="Cloth material"></a>
+<a href="https://nodeshaders.com/editor/?graph=leather.json"><img src="graphs/thumbs/leather.webp" width="96" height="96" alt="Leather material"></a>
 
 - [Velvet](https://nodeshaders.com/editor/?graph=velvet.json): Soft red velvet, with the light edges that fabric has, made with sheen.
 - [Cloth](https://nodeshaders.com/editor/?graph=cloth.json): A red curtain with folds that move in the wind, a fine weave and light that passes through.
+- [Leather](https://nodeshaders.com/editor/?graph=leather.json): Dark brown leather with a fine grain and creases, that is lighter where it is worn.
 
 ### Paint & plastic
 
@@ -123,12 +147,18 @@ Skin, hair, wood and plants.
 <a href="https://nodeshaders.com/editor/?graph=grass.json"><img src="graphs/thumbs/grass.webp" width="96" height="96" alt="Grass material"></a>
 <a href="https://nodeshaders.com/editor/?graph=hair.json"><img src="graphs/thumbs/hair.webp" width="96" height="96" alt="Hair material"></a>
 <a href="https://nodeshaders.com/editor/?graph=wood.json"><img src="graphs/thumbs/wood.webp" width="96" height="96" alt="Wood material"></a>
+<a href="https://nodeshaders.com/editor/?graph=walnut.json"><img src="graphs/thumbs/walnut.webp" width="96" height="96" alt="Walnut material"></a>
+<a href="https://nodeshaders.com/editor/?graph=meadow.json"><img src="graphs/thumbs/meadow.webp" width="96" height="96" alt="Meadow material"></a>
+<a href="https://nodeshaders.com/editor/?graph=wooden_planks.json"><img src="graphs/thumbs/wooden_planks.webp" width="96" height="96" alt="Wooden planks material"></a>
 
 - [Lee](https://nodeshaders.com/editor/?graph=lee.json): Human skin with light that passes through it, from photos of the color, the normals and the shine.
 - [Leaf](https://nodeshaders.com/editor/?graph=leaf.json): A leaf cut out of a flat plane with the transparency of its image.
 - [Grass](https://nodeshaders.com/editor/?graph=grass.json): 400 blades of grass that bend in the wind, drawn with instances.
 - [Hair](https://nodeshaders.com/editor/?graph=hair.json): A lock of hair made of separate strands, with the long highlights of real hair, from anisotropy.
 - [Wood](https://nodeshaders.com/editor/?graph=wood.json): Brown wood with the rings of the tree, that go through the whole object.
+- [Walnut](https://nodeshaders.com/editor/?graph=walnut.json): Dark walnut with a long grain and small pores, under a satin varnish.
+- [Meadow](https://nodeshaders.com/editor/?graph=meadow.json): Painted green ground with short grass and tufts of long blades in relief.
+- [Wooden planks](https://nodeshaders.com/editor/?graph=wooden_planks.json): Old wooden boards with worn edges and nails, each one with its own tone.
 
 ### Stylized
 

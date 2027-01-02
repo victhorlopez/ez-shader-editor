@@ -1,0 +1,93 @@
+const noiseGradient = Fn(([position]) => {
+    const p = fract(position.mul(vec3(0.1031, 0.1030, 0.0973))).toVar();
+    p.addAssign(dot(p, p.yxz.add(33.33)));
+    return fract(p.xxy.add(p.yxx).mul(p.zyx)).mul(2.0).sub(1.0);
+}, { position: 'vec3', return: 'vec3' });
+const gradientNoise = Fn(([p]) => {
+    const i = floor(p).toVar();
+    const f = fract(p).toVar();
+    const u = f.mul(f).mul(f).mul(f.mul(f.mul(6.0).sub(15.0)).add(10.0)).toVar();
+    const corner = (x, y, z) => dot(noiseGradient(i.add(vec3(x, y, z))), f.sub(vec3(x, y, z)));
+    const side = (z) => mix(mix(corner(0, 0, z), corner(1, 0, z), u.x), mix(corner(0, 1, z), corner(1, 1, z), u.x), u.y);
+    return mix(side(0), side(1), u.z);
+}, { p: 'vec3', return: 'float' });
+const fractalNoise = (p, octaves) => {
+    let sum = float(0.0), total = 0, amplitude = 1;
+    for (let i = 0; i < octaves; i++) {
+        sum = sum.add(gradientNoise(p).mul(amplitude));
+        total += amplitude;
+        amplitude *= 0.5;
+        p = p.mul(2.0).add(17.3);
+    }
+    return clamp(sum.mul(0.9 / total).add(0.5), 0.0, 1.0);
+};
+const ridgedNoise = (p, octaves) => {
+    let sum = float(0.0), total = 0, amplitude = 1;
+    for (let i = 0; i < octaves; i++) {
+        sum = sum.add(pow(sub(1.0, min(abs(gradientNoise(p)).mul(2.5), 1.0)), 2.0).mul(amplitude));
+        total += amplitude;
+        amplitude *= 0.5;
+        p = p.mul(2.0).add(17.3);
+    }
+    return sum.div(total);
+};
+const material = new THREE.MeshPhysicalNodeMaterial();
+const v_local_pos = positionLocal;
+const vec3_Axis_along = vec3(0.900, -0.450, 0.250).toVar();
+const vec3_Axis_across = vec3(1.500, 3.000, 0.800).toVar();
+const vec3_Axis_deep = vec3(-0.300, 0.100, 1.100).toVar();
+const vec4_Grey_line = vec4(0.39180, 0.32324, 0.26223, 1.00000).toVar();
+const float_Polish = float(0.400).toVar();
+const float_Polish_roughness = float(0.060).toVar();
+const noise_Flow = fractalNoise(add(mul(v_local_pos, 2.500), vec3(0.0, 0.0, 0.0)), 4.0);
+const noise_Broken_parts = fractalNoise(add(mul(v_local_pos, 11.000), vec3(0.0, 0.0, 0.0)), 4.0);
+const noise_Clouds = fractalNoise(add(mul(v_local_pos, 2.400), vec3(0.0, 0.0, 0.0)), 4.0);
+const dot_Stone_along = dot(v_local_pos, vec3_Axis_along);
+const dot_Stone_across = dot(v_local_pos, vec3_Axis_across);
+const float_Flow_amount_inB = float(1.100).toVar();
+const dot_Stone_deep = dot(v_local_pos, vec3_Axis_deep);
+const float_Broken_mask_in1 = float(0.600).toVar();
+const float_Broken_mask_in0 = float(0.300).toVar();
+const mul_Flow_amount = mul(noise_Flow, float_Flow_amount_inB);
+const smoothstep_Broken_mask = smoothstep(float_Broken_mask_in0, float_Broken_mask_in1, noise_Broken_parts);
+const gradient_Honey_1 = sub(noise_Broken_parts, 0.30000);
+const gradient_Honey_2 = div(gradient_Honey_1, 0.25000);
+const gradient_Honey_3 = clamp(gradient_Honey_2, 0.0, 1.0);
+const gradient_Honey_4 = mix(vec4(0.74458, 0.46818, 0.19163, 1.00000), vec4(0.50861, 0.21219, 0.03565, 1.00000), gradient_Honey_3);
+const gradient_Honey_5 = sub(noise_Broken_parts, 0.55000);
+const gradient_Honey_6 = div(gradient_Honey_5, 0.25000);
+const gradient_Honey_7 = clamp(gradient_Honey_6, 0.0, 1.0);
+const gradient_Honey = mix(gradient_Honey_4, vec4(0.27491, 0.08843, 0.01435, 1.00000), gradient_Honey_7);
+const gradient_Cream_1 = sub(noise_Clouds, 0.25000);
+const gradient_Cream_2 = div(gradient_Cream_1, 0.25000);
+const gradient_Cream_3 = clamp(gradient_Cream_2, 0.0, 1.0);
+const gradient_Cream_4 = mix(vec4(0.55261, 0.44515, 0.31855, 1.00000), vec4(0.71617, 0.62437, 0.49040, 1.00000), gradient_Cream_3);
+const gradient_Cream_5 = sub(noise_Clouds, 0.50000);
+const gradient_Cream_6 = div(gradient_Cream_5, 0.25000);
+const gradient_Cream_7 = clamp(gradient_Cream_6, 0.0, 1.0);
+const gradient_Cream = mix(gradient_Cream_4, vec4(0.83165, 0.75999, 0.64531, 1.00000), gradient_Cream_7);
+const add_Flowing_across = add(dot_Stone_across, mul_Flow_amount);
+const vec3_Vein_coordinates = vec3(dot_Stone_along, add_Flowing_across, dot_Stone_deep);
+const noise_Veins = fractalNoise(add(mul(vec3_Vein_coordinates, 3.200), vec3(0.0, 0.0, 0.0)), 6.0);
+const float_Vein_mask_in1 = float(0.660).toVar();
+const float_Vein_mask_in0 = float(0.500).toVar();
+const noise_Fine_veins = ridgedNoise(add(mul(vec3_Vein_coordinates, 2.100), vec3(0.0, 0.0, 0.0)), 5.0);
+const smoothstep_Vein_mask = smoothstep(float_Vein_mask_in0, float_Vein_mask_in1, noise_Veins);
+const float_Fine_mask_in0 = float(0.680).toVar();
+const float_Fine_mask_in1 = float(0.950).toVar();
+const smoothstep_Fine_mask = smoothstep(float_Fine_mask_in0, float_Fine_mask_in1, noise_Fine_veins);
+const float_Fine_amount_inB = float(0.550).toVar();
+const mul_Broken_veins = mul(smoothstep_Vein_mask, smoothstep_Broken_mask);
+const mul_Fine_amount = mul(smoothstep_Fine_mask, float_Fine_amount_inB);
+const float_Honey_amount_inB = float(0.900).toVar();
+const mul_Honey_amount = mul(mul_Broken_veins, float_Honey_amount_inB);
+const remap_Roughness_1 = sub(mul_Broken_veins, 0.00000);
+const remap_Roughness_2 = mul(remap_Roughness_1, 0.16000);
+const remap_Roughness_3 = add(remap_Roughness_2, 0.16000);
+const remap_Roughness = clamp(remap_Roughness_3, 0.16000, 0.32000);
+const mix_Lined_cream = mix(gradient_Cream, vec4_Grey_line, mul_Fine_amount);
+const mix_Surface_color = mix(mix_Lined_cream, gradient_Honey, mul_Honey_amount);
+material.colorNode = mix_Surface_color.xyz;
+material.roughnessNode = remap_Roughness;
+material.clearcoatNode = float_Polish;
+material.clearcoatRoughnessNode = float_Polish_roughness;
