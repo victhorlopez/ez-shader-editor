@@ -9,7 +9,7 @@
  *   keys       ['ctrl+z'], see shortcuts.js. With needs_graph they only work while the graph is seen, and with needs_full_screen in full screen
  *   is_on      for the ones that stay pressed
  *   is_disabled, is_hidden
- *   href       of a link
+ *   href       of a link, and its target
  *   run(context, event)
  *
  * All but `id`, `keys` and `run` can be a function of the context, that is what the commands can use:
@@ -62,6 +62,7 @@ const list = [
             popups.open('about');
         },
     },
+    { id: 'docs', label: 'Docs', icon: 'fa-book', title: 'The guides, and what each node does', href: '../docs/', target: '_blank' },
     { id: 'contact', label: 'Contact', icon: 'fa-linkedin-square', href: 'https://www.linkedin.com/in/victhorlopez/' },
 
     // ---- Its nodes
@@ -119,7 +120,7 @@ const list = [
 
 // Where the buttons are, in order
 export const top_bar = ['use_agent', 'publish', 'export_code'];
-export const main_menu = ['clean_graph', 'load_graph', 'save_graph', 'live_update', 'node_previews', 'about', 'contact'];
+export const main_menu = ['clean_graph', 'load_graph', 'save_graph', 'live_update', 'node_previews', 'docs', 'about', 'contact'];
 export const graph_tools = ['undo', 'redo', 'zoom_fit', 'arrange', 'all_links', 'find_node'];
 export const touch_tools = ['select_nodes', 'copy_nodes', 'paste_nodes', 'clone_nodes', 'delete_nodes'];
 export const preview_switches = ['grid', 'cubemap', 'light', 'environment', 'postprocess'];

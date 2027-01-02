@@ -184,7 +184,7 @@ test('a color is chosen with a finger', async ({ editor, page }) => {
 test('the menu has everything of the big screens', async ({ editor, page }) => {
     await open(editor, page);
     await page.locator('#main_menu').tap();
-    await expect(page.locator('#main_menu_content').locator('button, a')).toHaveText(['New', 'Load', 'Save', 'Live update', 'Node previews', 'About', 'Contact', 'AI Agent']);
+    await expect(page.locator('#main_menu_content').locator('button, a')).toHaveText(['New', 'Load', 'Save', 'Live update', 'Node previews', 'Docs', 'About', 'Contact', 'AI Agent']);
     await page.locator('#about').tap();
     await expect(page.locator('#main_menu_content')).toHaveCount(0);
     const popup = page.locator('#w2ui-popup');

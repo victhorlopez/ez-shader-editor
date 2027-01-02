@@ -3,6 +3,7 @@
 // Then builds the editor, from src/ to js/editor.bundle.js and css/editor.css, with the options of vite.config.mjs.
 //
 // It also makes graphs/catalog/catalog.json, see catalog.mjs, and materials.html and the list of materials of README.md, see materials-page.mjs.
+// The documentation, docs-html/, is made by docs-pages.mjs.
 //
 // Only README.md is in git, not the other files: run it with npm run build after cloning, pulling or changing something.
 // It needs: npm install
@@ -106,6 +107,9 @@ try {
     fail(error.message);
 }
 console.log('built   graphs/catalog/catalog.json, materials.html, README.md');
+
+// In its own process, because it makes some globals of a page
+if (spawnSync(process.execPath, [path.join(editorDir, 'docs-pages.mjs')], { stdio: 'inherit' }).status !== 0) fail('the documentation failed');
 
 const { build } = await import('vite').catch(() => fail('vite is missing. Run: npm install'));
 await build({ root: editorDir, configFile: path.join(editorDir, 'vite.config.mjs'), logLevel: 'warn' });
