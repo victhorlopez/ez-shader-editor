@@ -14,7 +14,8 @@
     <link rel="canonical" href="https://nodeshaders.com/editor/"/>
     <title>Node Based Shader Editor for three.js – TSL, GLSL, WebGL &amp; AI</title>
 
-    <link rel="stylesheet" type="text/css" href="css/external/font-awesome-4.3.0/css/font-awesome.min.css"/>
+    <link rel="stylesheet" type="text/css" href="css/external/fonts/geist/index.css"/>
+    <link rel="stylesheet" type="text/css" href="css/external/fonts/geist-mono/index.css"/>
     <link rel="stylesheet" type="text/css" href="css/external/litegraph.css"/>
     <link rel="stylesheet" type="text/css" href="css/external/highlight/monokai_sublime.css"/>
     <link rel="stylesheet" type="text/css" href="css/editor.css"/>
@@ -51,12 +52,12 @@
 
 </head>
 <body>
-<div id="layout" style="position: absolute; top: 0px; left: 0px; bottom: 0px; right: 0px; overflow: hidden; background-color: #222;">
+<div id="layout" style="position: absolute; top: 0px; left: 0px; bottom: 0px; right: 0px; overflow: hidden; background-color: var(--color-back);">
     <!-- Seen while the editor loads, then React replaces it -->
-    <div style="max-width: 560px; margin: 20vh auto 0; padding: 0 20px; color: #aaa; font: 14px/1.6 Verdana, Arial, sans-serif; text-align: center;">
-        <h1 style="color: #c0c8d5; font-size: 20px;">Node Based Shader Editor for three.js</h1>
+    <div style="max-width: 560px; margin: 20vh auto 0; padding: 0 20px; color: var(--color-text); font: 14px/1.6 var(--font-sans); text-align: center;">
+        <h1 style="color: var(--color-bright); font-size: 20px;">Node Based Shader Editor for three.js</h1>
         <p>Build materials with nodes or with your AI agent, preview them in WebGPU or WebGL, and export TSL, GLSL or a React Three Fiber component.</p>
-        <p>Loading the editor... <a href="about.html" style="color: #5cb8e6;">About the editor</a> · <a href="materials.html" style="color: #5cb8e6;">Materials you can make</a> · <a href="../docs/" style="color: #5cb8e6;">Documentation</a></p>
+        <p>Loading the editor... <a href="about.html" style="color: var(--color-accent);">About the editor</a> · <a href="materials.html" style="color: var(--color-accent);">Materials you can make</a> · <a href="../docs/" style="color: var(--color-accent);">Documentation</a></p>
     </div>
 </div>
 </body>

@@ -240,7 +240,10 @@ class Editor {
     }
 
     async dragFromPalette(type, x, y) {
-        await this.page.locator(`#palette [id="${type}"]`).dragTo(
+        const item = this.page.locator(`#palette [id="${type}"]`);
+        const title = this.page.locator('#palette ul[data-closed]').filter({ has: this.page.locator(`[id="${type}"]`) }).locator('li.title');
+        if (await title.count()) await title.click(); // the folders start closed
+        await item.dragTo(
             this.page.locator('canvas#graph'), { targetPosition: { x, y } });
     }
 
@@ -265,9 +268,16 @@ class Editor {
         await this.page.mouse.click(x, y);
     }
 
-    // Row of the Node Details panel.
+    // The author, the license and the work that it is based on are in a folder that starts closed
+    async openCredits() {
+        const title = this.page.locator('#Details li.title').filter({ hasText: 'Credits' });
+        await title.waitFor();
+        if (await title.locator('xpath=..').getAttribute('data-closed') !== null) await title.click();
+    }
+
+    // Row of the details of the node.
     property(name) {
-        return this.page.locator('#Details li.cr').filter({ has: this.page.getByText(name, { exact: true }) });
+        return this.page.locator(`#Details li.cr[data-name="${name}"]`);
     }
 }
 

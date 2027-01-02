@@ -27,16 +27,21 @@
     justify-content: space-between;
     height: 48px;
     padding: 0 8px;
+    border-bottom: 1px solid var(--color-line);
     background: var(--color-panel);
 }
 
 .phone .phone-button {
+    display: grid;
+    place-items: center;
     width: 44px;
     height: 44px;
-    border: 0;
-    background: none;
+    padding: 0;
     color: var(--color-light);
-    font-size: 20px;
+}
+.phone .phone-button svg {
+    width: 20px;
+    height: 20px;
 }
 .phone .phone-button:disabled {
     opacity: 0.35;
@@ -46,108 +51,54 @@
     position: absolute;
     z-index: 122;
     display: flex;
+    border-top: 1px solid var(--color-line);
     background: var(--color-panel);
 }
 .phone #phone_tabs.is-turned {
     flex-direction: column;
+    border: 0;
+    border-left: 1px solid var(--color-line);
 }
 .phone #phone_tabs button {
+    display: flex;
     flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
     min-width: 0;
     min-height: 0;
     padding: 4px 2px;
-    border: 0;
-    background: none;
     color: var(--color-text);
-    font: 11px var(--font-bar);
+    font-size: var(--text-tiny);
 }
 .phone #phone_tabs button[aria-pressed=true] {
     color: var(--color-accent);
 }
-.phone #phone_tabs i {
-    display: block;
-    margin-bottom: 4px;
-    font-size: 18px;
-}
 .phone #phone_tabs span {
-    display: block;
     overflow: hidden;
+    max-width: 100%;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-/* ---- Over the preview */
+/* ---- Over the preview and the graph */
 
 .phone .preview-button {
     height: 40px;
-    font-size: 16px;
 }
 .phone button.preview-button {
     width: 44px;
-}
-
-/* ---- The panels */
-
-.phone .splitter {
-    display: grid;
-    place-items: center;
-}
-.phone .splitter::after {
-    content: '';
-    width: 44px;
-    height: 5px;
-    border-radius: 3px;
-    background: var(--color-line);
-}
-.phone .splitter.cursor-ew-resize::after {
-    width: 5px;
-    height: 44px;
-}
-
-.phone #sheet_header {
-    position: absolute;
-    z-index: 121;
-    display: flex;
-    align-items: center;
-    border-top: 1px solid var(--color-line);
-    border-radius: 10px 10px 0 0;
-    background: var(--color-panel);
-    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.4);
-}
-.phone .sheet-title {
-    flex: 1;
-    padding: 0 14px;
-    color: var(--color-light);
-    font: bold 14px/40px var(--font-bar);
-    user-select: none;
-}
-.phone .sheet-title i {
-    margin-left: 10px;
-    color: var(--color-text);
-    font-size: 12px;
 }
 
 .phone #graph_switch {
     position: absolute;
     top: 8px;
     left: 8px;
-    display: flex;
+    border: 1px solid var(--color-line);
 }
 .phone #graph_switch button {
-    height: 40px;
-    padding: 0 10px;
-    border: 1px solid var(--color-line);
-    background: var(--color-back);
-    color: var(--color-text);
-    font-size: 13px;
-}
-.phone #graph_switch button[aria-pressed=true] {
-    background: var(--color-panel);
-    color: var(--color-accent);
-}
-.phone #graph_switch i {
-    margin-left: 5px;
-    color: #e66;
+    min-height: 36px;
 }
 
 /* The ones that are in the bar */
@@ -159,63 +110,88 @@
     right: 8px;
 }
 .phone #graph_tools button {
-    width: 40px;
-    height: 40px;
-    font-size: 17px;
+    width: 38px;
+    height: 38px;
 }
 .phone #find {
-    height: 40px;
+    height: 46px;
+}
+.phone #find input {
+    width: 130px;
+    height: 36px;
 }
 
-.phone #Properties {
+/* ---- The panels */
+
+.phone .splitter {
+    background: var(--color-panel);
+}
+.phone .splitter::before {
+    width: 44px;
+    height: 4px;
+    border-radius: 2px;
+    opacity: 1;
+    background: var(--color-hover);
+}
+.phone .splitter.cursor-ew-resize::before {
+    width: 4px;
+    height: 44px;
+}
+
+.phone #sheet_header {
+    position: absolute;
+    z-index: 121;
+    display: flex;
+    align-items: center;
+    border-top: 1px solid var(--color-line);
+    border-radius: 14px 14px 0 0;
+    background: var(--color-panel);
+    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.4);
+}
+.phone .sheet-title {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 9px;
     height: 100%;
-    overflow: auto;
+    padding: 0 16px;
+    color: var(--color-bright);
+    font-size: var(--text-title);
+    font-weight: 600;
+    user-select: none;
+}
+.phone .sheet-title svg {
+    color: var(--color-text);
 }
 
-.phone ul:not([data-closed]) > li:is(.cr, .title) {
-    height: 44px;
+.phone li:is(.cr, .title), .phone li.cr > label {
+    min-height: 44px;
     font-size: 14px;
-    line-height: 44px;
-}
-.phone ul[data-closed] > li.title {
-    height: 44px;
-    font-size: 14px;
-    line-height: 44px;
-}
-.phone ul[data-closed] li:not(.title) {
-    height: 0;
-}
-.phone li.title {
-    background-position-y: 19px !important;
 }
 .phone li.cr :is(input[type=text], select, button) {
     height: 34px;
-    margin-top: 5px;
-}
-.phone li.cr input[type=checkbox] {
-    width: 22px;
-    height: 22px;
-    margin-top: 11px;
 }
 .phone li.cr .slider {
-    width: 58%;
-    height: 34px;
-    margin: 5px 0 0;
+    height: 40px;
 }
 .phone li.cr .slider + input {
-    width: 38%;
+    width: 72px;
+}
+.phone .slider > :last-child {
+    width: 18px;
+    height: 18px;
 }
 
 /* The colors, over the sheet and twice as big */
 .phone .selector {
     position: fixed;
+    top: auto;
     bottom: 66px;
     left: 50%;
     z-index: 124;
     margin: 0;
     transform: translateX(-50%) scale(2);
     transform-origin: bottom;
-    line-height: normal;
 }
 
 /* ---- The popups */
@@ -227,24 +203,29 @@
     inset: 0 !important;
     width: 100% !important;
     height: 100% !important;
+    border: 0;
     border-radius: 0;
 }
 .phone .title-button {
-    margin-right: 10px;
-    transform: scale(1.6);
+    width: 44px;
+    height: 44px;
 }
 .phone .title-button[title=Max] {
     display: none;
 }
-/* a finger needs more than what is seen */
-.phone .title-button::after {
-    content: '';
-    position: absolute;
-    inset: -8px -12px;
-}
 .phone .popup-footer {
     overflow-x: auto;
     white-space: nowrap;
+}
+.phone .popup-footer .btn {
+    flex-shrink: 0;
+}
+.phone .popup-footer::before {
+    content: '';
+    margin-left: auto;
+}
+.phone .popup-footer {
+    justify-content: flex-start;
 }
 .phone #export {
     flex-direction: column;
@@ -253,14 +234,10 @@
     width: 100%;
     max-height: 45%;
     border-right: 0;
-    border-bottom: 1px solid #252c39;
-}
-.phone #export label {
-    font-size: 14px;
+    border-bottom: 1px solid var(--color-line);
 }
 .phone #graph_link button, .phone #graph_filters button {
-    min-height: 34px;
-    padding-inline: 12px;
+    min-height: 36px;
 }
 .phone #graph_filters > div:last-child {
     flex-wrap: nowrap;

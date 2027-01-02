@@ -1,14 +1,21 @@
 import { useState } from 'react';
+import { readChoice, saveChoice } from '../../editor/preferences.js';
 import { useGraphTabs } from '../graphTabs.js';
 import { TopBar } from '../panels/TopBar.jsx';
 import * as layouts from './model.js';
-import { Strip } from './Panel.jsx';
+import { Rail, tabs } from './Rail.jsx';
 import { Splitter } from './Splitter.jsx';
 
-const titles = { Details: 'Node Details' };
+const CLOSED = 'closed';
+
+// The drawer is as the person left it in the last visit
+function readLayout() {
+    const tab = readChoice('drawer', Object.fromEntries([...tabs.map(({ id }) => id), CLOSED].map((id) => [id, 1])));
+    return tab ? { ...layouts.initial, tab: tab === CLOSED ? null : tab } : layouts.initial;
+}
 
 /**
- * The columns of a big screen. This and usePhone return the same, that is all that the App knows about a layout:
+ * The panels of a big screen. This and usePhone return the same, that is all that the App knows about a layout:
  *
  *   panels          the props of each Panel: preview, details, center and side
  *   center_tab      Graph or Code. Which one of the two graphs is seen is in the editor, see graphTabs.js
@@ -21,53 +28,31 @@ const titles = { Details: 'Node Details' };
  * The rest is for its frame, that is what goes around the panels.
  */
 export function useDesktop(width, height) {
-    const [layout, setLayout] = useState(layouts.initial);
+    const [layout, setLayout] = useState(readLayout);
     const [center_tab, setCenterTab] = useState('Graph');
     const graphs = useGraphTabs();
     const areas = layouts.measure(layout, width, height);
 
-    function getPanel(id) {
-        const group = layout.groups[id];
-        return {
-            area: areas.groups[id],
-            active: group.active,
-            onSelect: (tab) => setLayout(layouts.activate(layout, id, tab)),
-            tabs: group.tabs.filter((tab) => !group.minimized.includes(tab)).map((tab) => ({
-                id: tab, title: titles[tab] || tab, onClose: () => setLayout(layouts.minimize(layout, id, tab)),
-            })),
-        };
+    function change(next) {
+        setLayout(next);
+        if (!next.full_screen) saveChoice('drawer', next.tab || CLOSED);
     }
 
     return {
-        panels: {
-            preview: getPanel('preview'),
-            details: getPanel('details'),
-            side: getPanel('side'),
-            center: {
-                area: areas.center,
-                active: center_tab === 'Code' ? 'Code' : graphs.find(({ is_active }) => is_active).id,
-                onSelect: (id) => {
-                    setCenterTab(id === 'Code' ? 'Code' : 'Graph');
-                    graphs.find((graph) => graph.id === id)?.show();
-                },
-                tabs: [...graphs, { id: 'Code', title: 'Code' }],
-            },
-        },
+        panels: { preview: { area: areas.preview }, details: { area: areas.details }, side: { area: areas.side }, center: { area: areas.center } },
         center_tab,
-        side_tab: layout.groups.side.active,
+        side_tab: layout.tab,
         is_graph_seen: center_tab === 'Graph' && !layout.full_screen,
         is_full_screen: !!layout.full_screen,
-        toggleFullScreen: () => setLayout(layouts.toggleFullScreen(layout)),
-        show: (tab) => setLayout(layouts.show(layout, 'side', tab)),
+        toggleFullScreen: () => change(layouts.toggleFullScreen(layout)),
+        show: (tab) => change(layouts.show(layout, tab)),
         onAdd: () => {},
 
-        strips: Object.entries(areas.strips).map(([column, area]) => ({
-            side: column,
-            area,
-            tabs: layout.columns[column].groups.toReversed().flatMap((id) => layout.groups[id].minimized.toSorted().map((tab) => ({
-                id: tab, title: titles[tab] || tab, onRestore: () => setLayout(layouts.restore(layout, id, tab)),
-            }))),
-        })),
+        rail: { area: areas.rail, active: layout.tab, onToggle: (tab) => change(layouts.toggle(layout, tab)) },
+        views: [
+            ...graphs.map(({ show, is_active, ...graph }) => ({ ...graph, is_active: is_active && center_tab === 'Graph', show: () => { setCenterTab('Graph'); show(); } })),
+            { id: 'code', title: 'Code', is_active: center_tab === 'Code', show: () => setCenterTab('Code') },
+        ],
         splitters: areas.splitters.map(({ id, horizontal, ...area }) => ({
             id, area, horizontal,
             limits: layouts.getLimits(layout, id, width, height),
@@ -78,8 +63,8 @@ export function useDesktop(width, height) {
 
 export function DesktopFrame({ layout }) {
     return <>
-        <TopBar />
-        {layout.strips.map((strip) => <Strip key={strip.side} {...strip} />)}
+        <TopBar views={layout.is_full_screen ? [] : layout.views} />
+        <Rail {...layout.rail} />
         {layout.splitters.map((splitter) => <Splitter key={splitter.id} {...splitter} />)}
     </>;
 }

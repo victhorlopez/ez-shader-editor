@@ -3,6 +3,7 @@ import { choices, destinations, formats as all_formats, isUsed } from '../../edi
 import { hljs } from '../../editor/libraries.js';
 import { kinds } from '../../editor/postprocess.js';
 import { readChoice, saveChoice } from '../../editor/preferences.js';
+import { Icon } from '../controls/Icon.jsx';
 import { useEditor } from '../useEditor.js';
 import { Popup } from './Popup.jsx';
 
@@ -63,7 +64,7 @@ function ImageView({ path, blob }) {
 function ImagesView({ images }) {
     return <div id="export_images" className="flex flex-wrap gap-[10px] p-[10px]">
         {images.length ? images.map(({ name, blob }) => <figure key={name} className="m-0 w-[160px]">
-            <Picture name={name} blob={blob} className="w-full border border-line" /><figcaption className="pt-[3px] text-center">{name}</figcaption>
+            <Picture name={name} blob={blob} className="w-full rounded-control" /><figcaption className="pt-[3px] text-center">{name}</figcaption>
         </figure>) : 'The material has only numbers, without images'}
     </div>;
 }
@@ -86,9 +87,9 @@ function FileView({ file }) {
 }
 
 function Option({ type, name, id, label, help, checked, disabled, onChange }) {
-    return <label className={`flex gap-[6px] py-[4px] ${disabled ? 'opacity-40' : 'cursor-pointer'}`}>
-        <input id={id} type={type} name={name} className="mt-[2px] shrink-0" checked={checked} disabled={disabled} onChange={onChange} />
-        <span>{label}<span className="block text-[11px] leading-[130%] text-text">{help}</span></span>
+    return <label className={`flex items-start gap-[8px] py-[6px] ${disabled ? 'opacity-40' : 'cursor-pointer'}`}>
+        <input id={id} type={type} name={name} className="m-0 mt-[2px] shrink-0" checked={checked} disabled={disabled} onChange={onChange} />
+        <span>{label}<span className="mt-[1px] block text-small text-text">{help}</span></span>
     </label>;
 }
 
@@ -163,21 +164,20 @@ export function Export({ onSaveGraph, onShare, onClosed }) {
     const details = files.length > 1 ? ` .zip (${files.length} files, ${total})` : files.length ? ` ${files[0].path} (${total})` : '';
     const places = format ? Object.entries(destinations).filter(([, { accepts }]) => accepts(format)) : [];
 
-    return <Popup title="Export" width={960} height={640} can_maximize onClosed={onClosed} footer={(close) => <>
-        {places.map(([id, place]) => <span key={id}><button id={`export_${id}`} title={place.help} disabled={is_writing || !files.length} onClick={() => send(place)}>
-            {place.label}{id === 'download' && details}</button>{' '}</span>)}
-        <button id="export_copy" disabled={is_writing || !file || !!file.blob} onClick={copy}>{is_copied ? 'Copied' : 'Copy Code'}</button>
-        {' '}<button onClick={close}>Close</button>
+    return <Popup title="Export" width={960} height={640} can_maximize onClosed={onClosed} footer={() => <>
+        <button id="export_copy" className="btn" disabled={is_writing || !file || !!file.blob} onClick={copy}><Icon name={is_copied ? 'check' : 'copy'} size={14} />{is_copied ? 'Copied' : 'Copy code'}</button>
+        {places.toReversed().map(([id, place]) => <button key={id} id={`export_${id}`} title={place.help} className={`btn ${id === 'download' ? 'btn-main' : ''}`} disabled={is_writing || !files.length}
+            onClick={() => send(place)}>{place.label}{id === 'download' && details}</button>)}
     </>}>
-        {(close) => <div id="export" className="absolute inset-x-0 top-[32px] bottom-[42px] flex">
-            <div className="flex w-[220px] shrink-0 flex-col border-r border-[#252c39]">
-                <div className="scroll-thin min-h-0 grow overflow-auto p-[10px]">
-                <label className="mb-[8px] block border-b border-line pb-[10px]">Kind
-                    <select id="export_kind" className="mt-[4px] w-full bg-button" value={renderer_id ?? ''} onChange={(event) => editor.preview.chooseRenderer(event.target.value)}>
+        {(close) => <div id="export" className="absolute inset-0 flex border-t border-line">
+            <div className="flex w-[250px] shrink-0 flex-col border-r border-line">
+                <div className="scroll-thin min-h-0 grow overflow-auto p-[16px]">
+                <label className="mb-[12px] block">Kind
+                    <select id="export_kind" className="mt-[6px] w-full" value={renderer_id ?? ''} onChange={(event) => editor.preview.chooseRenderer(event.target.value)}>
                         {editor.preview.getRenderers().map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                     </select>
                 </label>
-                <div role="radiogroup" aria-label="What to export" className="mb-[8px] border-b border-line pb-[8px]">
+                <div role="radiogroup" aria-label="What to export" className="mb-[10px]">
                     {formats.map(({ id, label, help, is_available }) => <Option key={id} type="radio" name="export_format" id={`export_format_${id}`} label={label}
                         help={is_available ? help : 'Not with this kind'} checked={id === format?.id} disabled={!is_available} onChange={() => choose('format', id)} />)}
                 </div>
@@ -186,28 +186,28 @@ export function Export({ onSaveGraph, onShare, onClosed }) {
                     if (!values) return <Option key={id} type="checkbox" id={`export_${id}`} label={label} help={help}
                         checked={options[id] && is_used} disabled={!is_used} onChange={() => choose(id, !options[id])} />;
                     return <label key={id} className="block py-[4px]">{label}
-                        <select id={`export_${id}`} className="mt-[4px] w-full bg-button" value={options[id]} onChange={(event) => choose(id, event.target.value)}>
+                        <select id={`export_${id}`} className="mt-[6px] w-full" value={options[id]} onChange={(event) => choose(id, event.target.value)}>
                             {values.map((value) => <option key={value}>{value}</option>)}
                         </select>
                     </label>;
                 })}
-                {places.filter(([, { help }]) => help).map(([id, { help }]) => <div key={id} className="mt-[8px] border-t border-line pt-[8px] text-[11px] leading-[130%] text-text">{help}</div>)}
+                {places.filter(([, { help }]) => help).map(([id, { help }]) => <div key={id} className="mt-[10px] border-t border-line pt-[10px] text-small text-text">{help}</div>)}
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-[6px] border-t border-line p-[10px] text-[11px]"><span className="w-full">The graph, to open it again in the editor</span>
-                    <button type="button" id="save_file" title="A .json file" className="grow cursor-pointer rounded-[3px] p-[5px]" onClick={() => { close(); onSaveGraph(); }}><i className="fa fa-download" /> Graph file</button>
-                    <button type="button" id="share" className="grow cursor-pointer rounded-[3px] p-[5px]" onClick={() => { close(); onShare(); }}><i className="fa fa-link" /> Copy link</button>
+                <div className="flex shrink-0 flex-wrap gap-[8px] border-t border-line p-[16px] text-small text-text"><span className="w-full">The graph, to open it again in the editor</span>
+                    <button type="button" id="save_file" title="A .json file" className="btn btn-small grow" onClick={() => { close(); onSaveGraph(); }}><Icon name="download" size={13} />Graph file</button>
+                    <button type="button" id="share" className="btn btn-small grow" onClick={() => { close(); onShare(); }}><Icon name="link" size={13} />Copy link</button>
                 </div>
             </div>
             <div className="flex min-w-0 grow flex-col">
-                {Object.keys(kinds).filter((kind) => errors[kind]).map((kind) => <div key={kind} role="alert" className="bg-[#3a1c1c] px-[8px] py-[5px] text-[11px] text-[#f0b0b0]">The {kinds[kind]} does not compile, so what is exported will not work</div>)}
-                {result?.error && <div id="export_error" role="alert" className="p-[10px]">{result.error}</div>}
-                {result?.notes?.length > 0 && <ul id="export_notes" className="m-0 bg-title py-[5px] pr-[8px] pl-[22px] text-[11px] wrap-anywhere">{result.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
-                <div id="export_files" role="tablist" className="scroll-thin flex max-h-[84px] shrink-0 flex-wrap overflow-auto border-b border-[#252c39] bg-button">
+                {Object.keys(kinds).filter((kind) => errors[kind]).map((kind) => <div key={kind} role="alert" className="bg-danger-back px-[16px] py-[7px] text-small text-danger">The {kinds[kind]} does not compile, so what is exported will not work</div>)}
+                {result?.error && <div id="export_error" role="alert" className="p-[16px] text-danger">{result.error}</div>}
+                {result?.notes?.length > 0 && <ul id="export_notes" className="m-0 bg-warning-back py-[7px] pr-[16px] pl-[30px] text-small text-warning wrap-anywhere">{result.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
+                <div id="export_files" role="tablist" className="scroll-thin flex max-h-[84px] shrink-0 flex-wrap gap-[2px] overflow-auto border-b border-line px-[10px] py-[6px]">
                     {files.map(({ path }) => <div key={path} role="tab" tabIndex={0} aria-selected={path === file.path} onClick={() => setSelected(path)}
                         onKeyDown={(event) => { if (event.key === 'Enter') setSelected(path); }}
-                        className={`cursor-pointer px-[9px] py-[6px] text-[11px] ${path === file.path ? 'bg-panel text-bright' : 'text-text hover:text-bright'}`}>{path}</div>)}
+                        className={`cursor-pointer rounded-control px-[9px] py-[4px] text-small ${path === file.path ? 'bg-raised text-bright' : 'text-text hover:text-bright'}`}>{path}</div>)}
                 </div>
-                <div className={`scroll-thin min-h-0 grow overflow-auto text-[11px] transition-opacity ${is_writing ? 'opacity-50' : ''}`}>{file && <FileView file={file} />}</div>
+                <div className={`scroll-thin min-h-0 grow overflow-auto bg-back p-[8px] text-small transition-opacity ${is_writing ? 'opacity-50' : ''}`}>{file && <FileView file={file} />}</div>
             </div>
         </div>}
     </Popup>;

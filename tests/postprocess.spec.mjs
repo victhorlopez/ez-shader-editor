@@ -61,7 +61,7 @@ test('the tabs show the two graphs in the same canvas, each one with its nodes a
     });
     const [material, selected] = [await place(), await title()];
 
-    await tab(page, 'Post-FX Graph').click();
+    await tab(page, 'Post-FX').click();
     await expect(page.locator('canvas#graph')).toHaveCount(1);
     await expect(page.locator('canvas#graph')).toBeVisible();
     expect(await title()).toBe('postprocess/ScreenOutput');
@@ -99,7 +99,7 @@ test('both graphs can be changed, and both are seen', async ({ editor, page }) =
     await number(4, 'constants/ConstVec3');
     await editor.expectCompiled();
     await expect.poll(() => editor.previewColor()).toEqual([255, 255, 255]);
-    await tab(page, 'Post-FX Graph').click();
+    await tab(page, 'Post-FX').click();
     await number(0);
     await expect.poll(() => editor.previewColor()).toEqual([0, 0, 0]);
     await page.locator('#preview_menu').click();
@@ -130,14 +130,14 @@ test('nodes with the same number in both graphs have their own image', async ({ 
         await waitForPreviews(page);
         return page.evaluate(() => vik.app.previews.getImage(vik.app.graph.getNodeById(51)).toDataURL());
     };
-    const [material, postprocess] = [await read('Graph'), await read('Post-FX Graph')];
+    const [material, postprocess] = [await read('Graph'), await read('Post-FX')];
     expect(postprocess).not.toBe(material);
     expect(await read('Graph')).toBe(material);
 });
 
 test('an error says in which graph it is, also from the other tab', async ({ editor, page }) => {
     await editor.open('snow.json');
-    await tab(page, 'Post-FX Graph').click();
+    await tab(page, 'Post-FX').click();
     await connectToOutput(page, 'coordinates/PixelNormalWS');
     const mark = page.getByLabel('It has an error');
     await expect(mark).toHaveCount(1);
@@ -275,7 +275,7 @@ test('Undo has the changes of both graphs, and goes to the one that changes', as
     const state = () => page.evaluate(() => [vik.app.document.kind, ...vik.app.graphs.all.map((graph) => graph.findNodesByType('math/Mix').length)]);
     const mixes = (await state())[1];
     await add();
-    await tab(page, 'Post-FX Graph').click();
+    await tab(page, 'Post-FX').click();
     await add();
     await add();
     expect(await state()).toEqual(['postprocess', mixes + 1, 2]);

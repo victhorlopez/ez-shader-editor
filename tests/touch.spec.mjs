@@ -235,6 +235,7 @@ test('a node and a group change their size from near their corner', async ({ edi
 test('a tap in the palette adds a node in the middle', async ({ editor, page }) => {
     await openSmall(editor, page);
     const row = page.locator('#palette [id="math/Mix"]');
+    await page.locator('#palette li.title').filter({ hasText: 'Math' }).tap();
     await row.scrollIntoViewIfNeeded();
     await row.tap();
     await row.tap();

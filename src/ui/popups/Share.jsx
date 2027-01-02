@@ -9,11 +9,11 @@ import { Popup } from './Popup.jsx';
  */
 export function Share({ link, is_left, onCopy, onClosed }) {
     const { url, missing, has_mesh } = link;
-    return <Popup title="Share" width={450} height={260} onClosed={onClosed} footer={(close) => is_left ? <button onClick={close}>Close</button> : <>
-        <button autoFocus onClick={() => { close(); onCopy(link); }}>Copy Link</button>
-        <button onClick={close}>Cancel</button>
+    return <Popup title="Share" width={450} height={260} onClosed={onClosed} footer={is_left ? undefined : (close) => <>
+        <button className="btn btn-quiet" onClick={close}>Cancel</button>
+        <button autoFocus className="btn btn-main" onClick={() => { close(); onCopy(link); }}>Copy link</button>
     </>}>
-        <div id="share" className="mt-[44px] mb-[48px] flex flex-col gap-[10px] px-[10px]">
+        <div id="share" className="flex flex-col gap-[12px] px-[18px] pt-[2px] pb-[18px]">
             {missing.length > 0 && <div>
                 These images are not in the link, because they do not come with the editor. They will be seen as a plain texture:
                 <ul className="m-0 mt-[4px] pl-[18px]">{missing.map((name) => <li key={name} className="wrap-anywhere">{name}</li>)}</ul>
@@ -21,7 +21,7 @@ export function Share({ link, is_left, onCopy, onClosed }) {
             {has_mesh && <div>Your mesh is not in the link, it will be seen on a sphere.</div>}
             {is_left && <label>The browser did not let the page copy the link. Copy it from here:
                 <input id="share_link" readOnly autoFocus value={url} onFocus={({ target }) => target.select()}
-                    className="mt-[6px] box-border w-full rounded-[3px] border border-line bg-back px-[6px] py-[4px] text-light" /></label>}
+                    className="mt-[6px] w-full" /></label>}
         </div>
     </Popup>;
 }

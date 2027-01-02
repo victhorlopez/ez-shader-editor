@@ -13,9 +13,9 @@ The graph is calculated for each pixel that is drawn. So a node does not give an
 ## A first material
 
 1. Open [the editor](https://nodeshaders.com/editor/), press New in the menu, and start a material.
-2. Drag `Noise` and `Gradient` from the palette to the graph, where `Output` already is. Connect the `result` of `Noise` to the `position` of `Gradient`.
+2. Drag `Noise` and `Gradient` from Nodes, at the left, to the graph, where `Output` already is. Connect the `result` of `Noise` to the `position` of `Gradient`.
 3. Connect the `color` of `Gradient` to the `albedo` of `Output`. The preview has the pattern now.
-4. Select `Gradient` and change its colors in Node Details. There is also what the node is for.
+4. Select `Gradient` and change its colors under the preview. There is also what the node is, and a link to its page.
 5. Connect the `result` of `Noise` to the `roughness` of `Output` too, so some parts shine more than others.
 
 To change an existing one is also a good way to learn: Load, in the menu, has all the examples, and [this page](https://nodeshaders.com/editor/materials.html) shows them.

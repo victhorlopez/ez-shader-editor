@@ -149,7 +149,7 @@ test('a double click on the node also chooses the graph', async ({ editor, page 
     await waitForMaterial(page); // both clicks have to be seen in less than 300 ms, and it is compiling
     const { x, y } = await editor.graphPoint({ type: MATERIAL });
     await page.mouse.dblclick(x, y + 20);
-    await expect(page.getByRole('dialog', { name: 'Choose Material' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Choose a material' })).toBeVisible();
 });
 
 test('a Material node without a graph gives nothing', async ({ editor, page }) => {

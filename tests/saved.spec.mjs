@@ -3,7 +3,7 @@ import { test, expect, useMenu } from './editor.mjs';
 
 const content = (page) => page.evaluate(() => JSON.parse(JSON.stringify(vik.app.document.getContent())));
 const types = (page) => page.evaluate(() => ['material', 'postprocess'].map((name) => vik.app.graphs[name]._nodes.map(({ type }) => type).sort()));
-const dialog = (page) => page.getByRole('dialog', { name: 'Save in the Browser' });
+const dialog = (page) => page.getByRole('dialog', { name: 'Save in the browser' });
 const cards = (page) => page.locator('#saved_graphs li');
 const names = (page) => cards(page).evaluateAll((items) => items.map((item) => item.dataset.name));
 const load = (page) => useMenu(page, 'load_graph');

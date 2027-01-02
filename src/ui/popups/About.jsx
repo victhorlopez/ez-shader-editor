@@ -9,7 +9,7 @@ export function About({ onClosed }) {
             setHtml(new DOMParser().parseFromString(text, 'text/html').querySelector('main').innerHTML);
         }, console.error);
     }, []);
-    return <Popup title={'\u00a0'} width={800} height={600} can_maximize onClosed={onClosed}>
-        <div className="mt-[40px] w-full px-[10px] leading-[1.5] wrap-anywhere [&_a]:text-accent" dangerouslySetInnerHTML={{ __html: html }} />
+    return <Popup title="About" width={800} height={600} can_maximize onClosed={onClosed}>
+        <div className="px-[24px] pt-[14px] pb-[30px]"><div className="article" dangerouslySetInnerHTML={{ __html: html }} /></div>
     </Popup>;
 }

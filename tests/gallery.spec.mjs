@@ -35,7 +35,7 @@ async function useBackend(page, answers, { is_signed = true } = {}) {
     return calls;
 }
 
-const dialog = (page) => page.getByRole('dialog', { name: 'Publish in the Gallery' });
+const dialog = (page) => page.getByRole('dialog', { name: 'Publish in the gallery' });
 const asked = (calls, name) => calls.filter((call) => call.name === name).map(({ body }) => body);
 const getNames = (calls) => calls.map(({ name }) => name).filter((name) => !['get_me', 'get_card'].includes(name));
 
@@ -159,7 +159,7 @@ test('a material of the gallery opens, and what is made from it is a remix', asy
 test('without sign-in a material of the gallery asks for it, and there is something to see', async ({ editor, page }) => {
     const calls = await useBackend(page, { get_graph: gold }, { is_signed: false });
     await editor.open(`gold.json&creation=${id}`);
-    await expect(page.getByRole('dialog', { name: 'Sign In' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible();
     expect(asked(calls, 'get_graph')).toEqual([]);
     expect(await page.evaluate(() => testGraph._nodes.length)).toBe(gold.nodes.length);
 });

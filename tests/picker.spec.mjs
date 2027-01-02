@@ -90,15 +90,15 @@ test.describe('what is replaced', () => {
         await openMenu(editor, page);
         for (const [name, label] of [['Lava', 'Material'], ['Hair', 'Material'], ['Outline', 'Post-FX'], ['Nebula', 'Material + Post-FX']]) await expect(card(page, name).locator('.parts')).toHaveText(label);
         await expect(part(page, 'Graph')).toBeChecked();
-        await expect(part(page, 'Post-FX Graph')).toBeChecked();
+        await expect(part(page, 'Post-FX')).toBeChecked();
         const disabled = () => page.locator('#popup-list li[aria-disabled="true"]').evaluateAll((items) => items.map(({ id }) => id));
         expect(await disabled()).toEqual([]);
-        await part(page, 'Post-FX Graph').uncheck();
+        await part(page, 'Post-FX').uncheck();
         await expect(part(page, 'Graph'), 'one has to stay').toBeDisabled();
         expect(await disabled()).toEqual(getNames(catalog.filter(({ graphs }) => !graphs.includes('material'))));
-        await part(page, 'Post-FX Graph').check();
+        await part(page, 'Post-FX').check();
         await part(page, 'Graph').uncheck();
-        await expect(part(page, 'Post-FX Graph')).toBeDisabled();
+        await expect(part(page, 'Post-FX')).toBeDisabled();
         expect(await disabled()).toEqual(getNames(catalog.filter(({ graphs }) => !graphs.includes('postprocess'))));
         expect((await shown(page))[0], 'the ones that can be chosen are the first').toBe('Explosion');
         const before = await types(page);
@@ -119,14 +119,14 @@ test.describe('what is replaced', () => {
         expect(await active(page)).toBe('material');
 
         await load(page);
-        await part(page, 'Post-FX Graph').uncheck();
+        await part(page, 'Post-FX').uncheck();
         await card(page, 'Lava').click();
         await expect.poll(() => types(page)).toEqual([lava, glow]);
         await page.evaluate(() => vik.app.history.undo());
         expect(await types(page)).toEqual([nebula, glow]);
 
         await load(page); // it is both again
-        await expect(part(page, 'Post-FX Graph')).toBeChecked();
+        await expect(part(page, 'Post-FX')).toBeChecked();
         await card(page, 'Lava').click();
         await expect.poll(() => types(page)).toEqual([lava, nothing]);
 
@@ -155,7 +155,7 @@ test.describe('what is replaced', () => {
 
         const openFile = async (only, content) => {
             await load(page);
-            await part(page, only === 'material' ? 'Post-FX Graph' : 'Graph').uncheck();
+            await part(page, only === 'material' ? 'Post-FX' : 'Graph').uncheck();
             const chooser = page.waitForEvent('filechooser');
             await page.locator('#material_file').click();
             await (await chooser).setFiles({ name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(content)) });

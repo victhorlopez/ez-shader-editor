@@ -72,11 +72,15 @@ test('each node can hide its preview, and it is saved', async ({ editor, page })
     expect(shown.hidden).toBe(false);
     expect(shown.height).toBeGreaterThan(shown.saved + 100);
 
-    // the eye in the title
+    // the eye in the title, without the buttons of the graph over it
+    await page.evaluate(() => {
+        testGraph.list_of_graphcanvas[0].ds.offset[1] += 100;
+        vik.app.graph_view.draw();
+    });
     const box = await page.locator('canvas#graph').boundingBox();
     const [x, y] = await page.evaluate((id) => {
         const node = testGraph.getNodeById(id);
-        return testGraph.list_of_graphcanvas[0].convertCanvasToOffset([node.pos[0] + node.size[0] - 12, node.pos[1] - 15]);
+        return testGraph.list_of_graphcanvas[0].convertOffsetToCanvas([node.pos[0] + node.size[0] - 12, node.pos[1] - 15]);
     }, ids.mix);
     await page.mouse.click(box.x + x, box.y + y);
     await expect.poll(getState).toEqual({ height: shown.saved, saved: shown.saved, hidden: true });

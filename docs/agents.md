@@ -17,4 +17,4 @@ Each call of `edit_graph` is one step for Undo. If one of its changes is not val
 
  * `src/agent/tools.js` has the tools. They do not know who is connected: only `webmcp.js` does.
  * `src/ui/agents.js` has the steps to connect each agent, that the AI Agent button shows.
- * What each node is for is in `src/litegraph/node_help.js` of ez-node-shaderlib. A new node has to be there. It is also seen in Node Details.
+ * What each node is for is in `src/litegraph/node_help.js` of ez-node-shaderlib. A new node has to be there. Its start is also seen over the details of the node.
