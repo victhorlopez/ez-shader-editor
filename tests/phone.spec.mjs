@@ -7,12 +7,7 @@ const landscape = { width: 839, height: 380 };
 test.use({ hasTouch: true, isMobile: true, viewport: portrait });
 test.beforeEach(({ renderer }) => test.skip(renderer !== 'three'));
 
-// The `Apply` of the page is in a menu
 async function open(editor, page, graph = 'empty_graph.json') {
-    editor.apply = async () => {
-        await page.locator('#phone_more').tap();
-        await page.locator('#apply').tap();
-    };
     await editor.open(graph);
     return createFingers(page);
 }
@@ -51,7 +46,7 @@ test('the preview is above the graph, or at its left when the phone is turned', 
 
     await page.setViewportSize({ width: 1280, height: 720 }); // and the big one
     await expect(page.locator('#phone_bar')).toHaveCount(0);
-    await expect(page.locator('#load_graph')).toBeVisible();
+    await expect(page.locator('#top_bar')).toBeVisible();
     expect(await page.evaluate(() => document.getElementById('graph').is_same && document.getElementById('preview_canvas').is_same)).toBe(true);
 });
 
@@ -68,9 +63,9 @@ for (const size of [portrait, landscape]) {
             await expect(page.locator(tab === 'Code' ? '#code' : tab === 'Palette' ? '#palette' : `#${tab}`)).toBeVisible();
         }
         await page.locator('#sheet_close').tap();
-        for (const id of ['phone_more', 'phone_mesh']) {
+        for (const id of ['main_menu', 'preview_menu']) {
             await page.locator(`#${id}`).tap();
-            expect(inside(await box(page, '.phone-menu'), screen), id).toBe(true);
+            expect(inside(await box(page, `#${id}_content`), screen), id).toBe(true);
             await page.locator(`#${id}`).tap();
         }
     });
@@ -86,11 +81,9 @@ test('the preview changes its size, and is hidden and seen with a tap', async ({
     await expect(page.locator('#preview_canvas')).toBeHidden();
     await page.locator('.splitter').tap();
     await expect(page.locator('#preview_canvas')).toBeVisible();
-    await page.locator('#phone_more').tap();
-    await page.locator('#change_layout').tap();
+    await page.locator('#full_screen').tap();
     await expect(page.locator('canvas#graph')).toBeHidden();
-    await page.locator('#phone_more').tap();
-    await page.locator('#change_layout').tap();
+    await page.locator('#full_screen').tap();
     await expect(page.locator('canvas#graph')).toBeVisible();
 });
 
@@ -114,10 +107,10 @@ test('a sheet leaves the preview visible, and its title makes it bigger or close
 
 test('the last setting can be reached', async ({ editor, page }) => {
     await open(editor, page);
-    await page.locator('#tab_Properties').tap();
-    const last = row(page, '#Properties', 'environment_name');
+    await page.locator('#preview_menu').tap();
+    const last = row(page, '#preview_settings', 'light_dir_z');
     await last.scrollIntoViewIfNeeded();
-    expect((await last.boundingBox()).y + 44).toBeLessThanOrEqual(portrait.height - 56 + 1);
+    expect((await last.boundingBox()).y + 44).toBeLessThanOrEqual(portrait.height);
 });
 
 test('a node is added from its sheet, that closes to see it', async ({ editor, page }) => {
@@ -134,8 +127,8 @@ test('a node is added from its sheet, that closes to see it', async ({ editor, p
 
 test('a slider moves with a finger, and not when it scrolls', async ({ editor, page }) => {
     const fingers = await open(editor, page);
-    await page.locator('#tab_Properties').tap();
-    const slider = row(page, '#Properties', 'light_dir_x').locator('.slider');
+    await page.locator('#preview_menu').tap();
+    const slider = row(page, '#preview_settings', 'light_dir_x').locator('.slider');
     const value = () => page.evaluate(() => vik.app.document.scene_properties.light_dir_x);
     const { x, y, width, height } = await slider.boundingBox();
     const at = (part) => ({ x: x + width * part, y: y + height / 2 });
@@ -190,16 +183,21 @@ test('a color is chosen with a finger', async ({ editor, page }) => {
 
 test('the menu has everything of the big screens', async ({ editor, page }) => {
     await open(editor, page);
-    const more = page.locator('#phone_more');
-    await more.tap();
-    await expect(page.locator('#top-buttons a')).toHaveCount(13);
-    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#download_code').tap()]);
-    expect(download.suggestedFilename()).toMatch(/\.json$/);
-    await expect(page.locator('.phone-menu')).toHaveCount(0);
-
-    await more.tap();
-    await page.locator('#export_code').tap();
+    await page.locator('#main_menu').tap();
+    await expect(page.locator('#main_menu_content').locator('button, a')).toHaveText(['New', 'Load', 'Save', 'Live update', 'Node previews', 'Docs', 'About', 'Contact', 'AI Agent']);
+    await page.locator('#about').tap();
+    await expect(page.locator('#main_menu_content')).toHaveCount(0);
     const popup = page.locator('#w2ui-popup');
+    await expect(popup).toHaveCSS('opacity', '1');
+    await popup.locator('.title-button[title=Close]').tap();
+    await expect(popup).toHaveCount(0);
+
+    await page.locator('#phone_export').tap();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save_file').tap()]);
+    expect(download.suggestedFilename()).toMatch(/\.json$/);
+    await expect(popup).toHaveCount(0);
+
+    await page.locator('#phone_export').tap();
     await expect(popup.locator('#export_download')).toBeEnabled();
     await expect.poll(() => popup.boundingBox()).toEqual({ x: 0, y: 0, ...portrait });
     await popup.getByRole('button', { name: 'Close', exact: true }).tap();
@@ -208,19 +206,19 @@ test('the menu has everything of the big screens', async ({ editor, page }) => {
 
 test('a graph and a mesh are opened from files', async ({ editor, page }) => {
     await open(editor, page);
-    const choose = async (button, file) => {
-        const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button.tap()]);
+    const choose = async (press, file) => {
+        const [chooser] = await Promise.all([page.waitForEvent('filechooser'), press()]);
         await chooser.setFiles(file);
     };
-    await page.locator('#phone_load').tap();
-    await choose(page.locator('#material_file'), 'graphs/gold.json');
+    await page.locator('#main_menu').tap();
+    await page.locator('#load_graph').tap();
+    await choose(() => page.locator('#material_file').tap(), 'graphs/gold.json');
     await expect.poll(async () => (await editor.nodeTypes()).length).toBeGreaterThan(1);
     await page.locator('#w2ui-popup').waitFor({ state: 'detached' });
 
-    await page.locator('#phone_mesh').tap();
     const mesh = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nvn 0 0 1\nf 1/1/1 2/2/1 3/3/1\n';
-    await choose(page.locator('#open_mesh'), { name: 'mine.obj', mimeType: 'text/plain', buffer: Buffer.from(mesh) });
+    await choose(() => page.locator('#mesh_select').selectOption('open'), { name: 'mine.obj', mimeType: 'text/plain', buffer: Buffer.from(mesh) });
     await expect.poll(() => page.evaluate(() => vik.app.preview.view.mesh)).toBe('drop_mesh');
-    await choose(page.locator('#open_mesh'), { name: 'mine.fbx', mimeType: 'text/plain', buffer: Buffer.from('') });
+    await choose(() => page.locator('#mesh_select').selectOption('open'), { name: 'mine.fbx', mimeType: 'text/plain', buffer: Buffer.from('') });
     await expect(page.getByText('Only .glb and .obj')).toBeVisible();
 });

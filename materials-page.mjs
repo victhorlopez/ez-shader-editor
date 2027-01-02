@@ -26,11 +26,11 @@ export const TYPES = {
     Basic: 'without light, for effects that shine by themselves',
 };
 
-const escape = (text) => text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
-const getTitle = ({ name }) => name.replaceAll('_', ' ');
-const getId = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-const getGraph = ({ name }) => `?graph=${name.toLowerCase()}.json`;
-const getImage = ({ name }) => `graphs/thumbs/${name.toLowerCase()}.webp`;
+export const escape = (text) => text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
+export const getTitle = ({ name }) => name.replaceAll('_', ' ');
+export const getId = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+export const getGraph = ({ name }) => `?graph=${name.toLowerCase()}.json`;
+export const getImage = ({ name }) => `graphs/thumbs/${name.toLowerCase()}.webp`;
 const getAlt = (example) => `${getTitle(example)} ${example.kind === 'postprocess' ? 'post-process' : 'material'}`;
 
 const getGroups = (catalog) => CATEGORIES

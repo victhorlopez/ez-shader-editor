@@ -1,7 +1,7 @@
 // The panels, controls and popups around the graph. They do not depend on the renderer, so they are tested with one.
 // Things are found by their text and position, not by how they are made.
 import fs from 'node:fs';
-import { test, expect } from './editor.mjs';
+import { test, expect, useMenu, usePreviewSwitch } from './editor.mjs';
 
 test.beforeEach(({ renderer }) => test.skip(renderer !== 'three'));
 
@@ -106,15 +106,15 @@ test('the tabs of the right can be minimized', async ({ editor, page }) => {
 
 test('Full Screen leaves the preview and the properties', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await page.locator('#change_layout').click();
+    await page.locator('#full_screen').click();
     await expect(page.locator('canvas#graph')).toBeHidden();
     await expect(page.locator('#Properties')).toBeVisible();
     await expect.poll(async () => (await previewBox(page))[3]).toBeGreaterThan(600);
     const [, , width] = await previewBox(page);
     expect(width).toBeGreaterThan(950);
-    await expect(page.locator('#change_layout')).toHaveText('Edit Graph');
-    await page.locator('#change_layout').click();
-    await expect(page.locator('#change_layout')).toHaveText('Full Screen');
+    await expect(page.locator('#full_screen')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#full_screen')).toHaveAttribute('aria-pressed', 'false');
     await expect.poll(() => graphBox(page)).toEqual([332, 82, 636, 633]);
     await expect.poll(() => previewBox(page)).toEqual([6, 87, 308, 286]);
     await expect(page.locator('.search')).toBeVisible();
@@ -157,8 +157,8 @@ test('a number can be typed and dragged', async ({ editor, page }) => {
 
 test('a slider follows the mouse', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await visible(page, 'Properties').first().click();
-    const light = row(page, '#Properties', 'light_dir_x');
+    await page.locator('#preview_menu').click();
+    const light = row(page, '#preview_settings', 'light_dir_x');
     const slider = light.locator('.slider');
     const { x, y, width, height } = await slider.boundingBox();
     await page.mouse.click(x + width / 4, y + height / 2);
@@ -167,6 +167,8 @@ test('a slider follows the mouse', async ({ editor, page }) => {
     await expect(light.locator('input')).toHaveValue('-0.5');
     await drag(page, [x + 5, y + 5], [x + width + 200, y + 5]);
     expect(await page.evaluate(() => vik.app.document.scene_properties.light_dir_x)).toBe(1); // the maximum
+    await page.mouse.move(x + 5, y + 5); // it was released over the graph
+    expect(await page.evaluate(() => vik.app.document.scene_properties.light_dir_x)).toBe(1);
     await light.locator('input').fill('-7');
     await light.locator('input').press('Enter');
     expect(await page.evaluate(() => vik.app.document.scene_properties.light_dir_x)).toBe(-1);
@@ -284,17 +286,18 @@ test('a texture is chosen in a popup', async ({ editor, page }) => {
 
 test('the environment is chosen in a popup', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await visible(page, 'Properties').first().click();
-    await row(page, '#Properties', 'environment').click();
+    await page.locator('#preview_menu').click();
+    await page.locator('#preview_settings').getByText('Image: default').click();
     await expect(page.getByText('Load Cubemap')).toBeVisible();
     await page.locator('#popup-list').getByText('night.jpg').click();
-    await expect(row(page, '#Properties', 'environment_name').locator('input')).toHaveValue('night');
+    await page.locator('#preview_menu').click();
+    await expect(page.locator('#preview_settings')).toContainText('Image: night');
     expect(await page.evaluate(() => vik.app.document.scene_properties.environment_name)).toBe('night');
 });
 
 test('a popup can be moved, and closes outside of it', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await page.locator('#load_graph').click();
+    await useMenu(page, 'load_graph');
     const popup = page.locator('#w2ui-popup');
     await expect(popup).toBeVisible();
     await expect.poll(() => box(popup)).toEqual([320, 48, 640, 560]); // it grows when it opens
@@ -306,7 +309,7 @@ test('a popup can be moved, and closes outside of it', async ({ editor, page }) 
 
 test('About is a window in the editor, and also a page with the same text', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await page.locator('#about').click();
+    await useMenu(page, 'about');
     const title = 'Node Based Shader Editor for three.js';
     await expect(page.locator('#w2ui-popup').getByRole('heading', { name: title })).toBeVisible();
     await expect(page).toHaveURL(/graph=empty_graph\.json/);
@@ -322,7 +325,7 @@ test('About is a window in the editor, and also a page with the same text', asyn
 
 test('About can be maximized', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await page.locator('#about').click();
+    await useMenu(page, 'about');
     await expect(page.getByText('final degree', { exact: false })).toBeVisible();
     const popup = page.locator('#w2ui-popup');
     const before = [240, 36, 800, 600];
@@ -339,7 +342,7 @@ test('About can be maximized', async ({ editor, page }) => {
 
 test('New can be refused', async ({ editor, page }) => {
     await editor.open();
-    await page.locator('#clean_graph').click();
+    await useMenu(page, 'clean_graph');
     await expect(page.locator('#w2ui-popup')).toHaveCSS('opacity', '1');
     await page.mouse.click(50, 650); // outside, it has to be answered
     await expect(page.locator('#new_material')).toBeVisible();
@@ -357,9 +360,9 @@ test('a mesh dropped on the preview is shown', async ({ editor, page }) => {
         document.getElementById('preview_canvas').dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
     }, mesh);
     await expect.poll(() => page.evaluate(() => vik.app.preview.view.mesh)).toBe('drop_mesh');
-    await page.locator('#box').click();
+    await page.locator('#mesh_select').selectOption('box');
     expect(await page.evaluate(() => vik.app.preview.view.mesh)).toBe('box');
-    await page.locator('#drop_mesh').click();
+    await page.locator('#mesh_select').selectOption('drop_mesh');
     expect(await page.evaluate(() => vik.app.preview.view.mesh)).toBe('drop_mesh');
 });
 
@@ -470,8 +473,8 @@ test('the skybox is hidden until it is asked for, and a graph can choose it and 
     // the next one has what the person chose
     await open('checkers.json');
     expect(await shown()).toEqual([true, false]);
-    await page.locator('#grid').click();
-    await page.locator('#cubemap').click();
+    await usePreviewSwitch(page, 'grid');
+    await usePreviewSwitch(page, 'cubemap');
     await open('hologram.json');
     expect(await shown()).toEqual([false, false]);
     await open('checkers.json');
@@ -480,7 +483,7 @@ test('the skybox is hidden until it is asked for, and a graph can choose it and 
     // the skybox is saved with the graph if it is seen
     const content = await page.evaluate(() => vik.app.document.getContent());
     expect([content.show_grid, content.show_skybox]).toEqual([false, true]);
-    await page.locator('#cubemap').click();
+    await usePreviewSwitch(page, 'cubemap');
     await page.evaluate((content) => vik.app.document.setContent(content), content);
     expect(await shown()).toEqual([false, true]);
 });

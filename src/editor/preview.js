@@ -194,6 +194,7 @@ export class Preview {
     setMesh(name) {
         ++this.#model_request;
         this.view.mesh = name;
+        this.#options.onChange();
     }
 
     // `name` is one of the show_... of the view

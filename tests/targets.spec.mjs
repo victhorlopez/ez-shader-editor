@@ -1,5 +1,5 @@
 // The renderer menu, and the code that is shown and exported for each renderer.
-import { test, expect, exportFile } from './editor.mjs';
+import { test, expect, exportFile, chooseKind, getKind } from './editor.mjs';
 
 const code = (page) => page.locator('#fragment_code, #material_code').textContent();
 
@@ -19,7 +19,7 @@ test('changing the renderer keeps the graph and the view', async ({ editor, page
     const view = await page.evaluate(() => JSON.stringify(vik.app.preview.view));
     for (const next of [others[renderer], renderer]) {
         const canvas = await page.locator('#preview_canvas').elementHandle();
-        await page.locator('#renderer_select').selectOption(next);
+        await chooseKind(page, next);
         await expect.poll(() => canvas.evaluate((element) => element.isConnected)).toBe(false);
         await expect(page.locator('#preview_canvas')).toHaveCount(1);
         const shader = await editor.expectCompiled();
@@ -33,10 +33,10 @@ test('changing the renderer keeps the graph and the view', async ({ editor, page
 test('the renderer is remembered', async ({ editor, page, renderer }) => {
     editor.changes_renderer = true;
     await editor.open('snow.json');
-    await page.locator('#renderer_select').selectOption(others[renderer]);
+    await chooseKind(page, others[renderer]);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('ez-shader-editor.export'))).toBe(others[renderer]);
     await page.goto('/?graph=snow.json');
-    await expect(page.locator('#renderer_select')).toHaveValue(others[renderer]);
+    await expect.poll(() => getKind(page)).toBe(others[renderer]);
     await expect(page.locator('#preview_canvas')).toBeVisible();
 });
 
@@ -52,7 +52,7 @@ test('the code that is shown and exported is the one of the renderer', async ({ 
     };
     await check(renderer);
     const before = await code(page);
-    await page.locator('#renderer_select').selectOption(others[renderer]);
+    await chooseKind(page, others[renderer]);
     await expect.poll(() => code(page)).not.toBe(before);
     await check(others[renderer]);
 });
@@ -88,10 +88,12 @@ test('an old link or choice of ez-render opens the node materials, that are the 
     test.skip(renderer !== 'three-nodes');
     await page.addInitScript(() => localStorage.setItem('ez-shader-editor.export', 'ez')); // chosen in an old version
     await page.goto('/?renderer=ez');
-    await expect(page.locator('#renderer_select')).toHaveValue('three-nodes');
-    expect(await page.locator('#renderer_select option').allTextContents()).toEqual(['Node material', 'Raw shader (expert)']);
+    await expect.poll(() => getKind(page)).toBe('three-nodes');
+    await page.locator('#export_code').click();
+    expect(await page.locator('#export_kind option').allTextContents()).toEqual(['Node material', 'Raw shader (expert)']);
+    await page.locator('#w2ui-popup').getByRole('button', { name: 'Close', exact: true }).click();
     await expect(page.locator('#material_select')).toBeVisible();
-    await page.locator('#renderer_select').selectOption('three');
+    await chooseKind(page, 'three');
     await expect(page.locator('#material_select')).toBeHidden();
 });
 
@@ -99,7 +101,7 @@ test('without node materials the raw shader is used', async ({ page, renderer })
     test.skip(renderer !== 'three-nodes');
     await page.route('**/three.webgpu.js', (route) => route.abort());
     await page.goto('/');
-    await expect(page.locator('#renderer_select')).toHaveValue('three');
+    await expect.poll(() => getKind(page)).toBe('three');
     await expect(page.locator('#preview_canvas')).toBeVisible();
 });
 
@@ -115,7 +117,7 @@ test('the patterns are the same in every target', async ({ editor, page, rendere
         cases.push({ type, slot, scale, properties });
     }
     const measure = async (id) => {
-        await page.locator('#renderer_select').selectOption(id);
+        await chooseKind(page, id);
         await expect.poll(() => page.evaluate(() => testGraph.shader_target.label && !!testGraph.shader_target.materials)).toBe(id === 'three-nodes');
         const values = [];
         for (const item of cases) {
@@ -221,7 +223,7 @@ test('Waves is the same in every target', async ({ editor, page, renderer }) => 
     editor.changes_renderer = true;
     await editor.open('empty_graph.json');
     const measure = async (id) => {
-        await page.locator('#renderer_select').selectOption(id);
+        await chooseKind(page, id);
         await expect.poll(() => page.evaluate(() => testGraph.shader_target.label && !!testGraph.shader_target.materials)).toBe(id === 'three-nodes');
         return { height: await readWaves(editor, page, 'height', { Variation: 1 }), crest: await readWaves(editor, page, 'crest', { Variation: 1 }), normal: await readWaves(editor, page, 'normal', { Variation: 1 }) };
     };

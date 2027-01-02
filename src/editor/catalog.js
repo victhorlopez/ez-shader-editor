@@ -7,6 +7,9 @@ const NO_HELP = { use: '', inputs: [], outputs: [], properties: {} };
 
 export const getHelp = (type) => LiteGraph.registered_node_types[type]?.help || NO_HELP;
 
+// Its page in the documentation, see docs-pages.mjs
+export const getDocsPage = (type) => `nodes/${type.split('/')[1].toLowerCase()}.html`;
+
 // The types for an agent. The palette does not have the output, because every graph has one already, and a Reroute is only to move links
 export function getTypes(kind) {
     return [ShaderGraph.getOutputType(kind), ...getPalette(kind).flatMap(({ nodes }) => nodes.map(({ id }) => id)).filter((id) => id !== 'tools/Reroute')];

@@ -1,6 +1,6 @@
 // The mesh of the person, a .glb or an .obj.
 import fs from 'node:fs';
-import { test, expect } from './editor.mjs';
+import { test, expect, useExport } from './editor.mjs';
 import { addModel, chooseModel, createGlb, square } from './glb.mjs';
 
 const obj = fs.readFileSync(new URL('../assets/meshes/suzanne_low.obj', import.meta.url));
@@ -94,14 +94,14 @@ test('the .glb files that can not be used say why, and nothing is asked to other
 
 test('a model is chosen, seen, and changed by another one', async ({ editor, page }) => {
     await editor.open('checkers.json');
-    await page.locator('#drop_mesh').scrollIntoViewIfNeeded();
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#drop_mesh').click()]);
+    await expect(page.locator('#mesh_select option[value=drop_mesh]')).toHaveCount(0);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#mesh_select').selectOption('open')]);
     await chooser.setFiles({ name: 'mine.GLB', mimeType: '', buffer: createGlb({ nodes: [{ mesh: 0 }], meshes: [square] }) });
     await expect.poll(() => page.evaluate(() => vik.app.preview.shows_model)).toBe(true);
     await editor.expectCompiled();
-    await page.locator('#box').click();
+    await page.locator('#mesh_select').selectOption('box');
     expect(await page.evaluate(() => vik.app.preview.shows_model)).toBe(false);
-    await page.locator('#drop_mesh').click(); // it is there, so nothing is asked
+    await page.locator('#mesh_select').selectOption('drop_mesh'); // it is there, so nothing is asked
     expect(await page.evaluate(() => vik.app.preview.shows_model)).toBe(true);
 
     // a broken one does not remove it
@@ -129,7 +129,7 @@ for (const [name, file, buffer] of [['.glb', 'mine.glb', createGlb({ nodes: [{ m
     test(`a graph can be saved with its ${name}`, async ({ editor, page }) => {
         await editor.open('checkers.json');
         await addModel(page, buffer, file);
-        await page.locator('#download_code').click();
+        await useExport(page, 'save_file');
         const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Download' }).getByRole('button', { name: 'Download' }).click()]);
         const saved = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
         expect(saved.model.type).toBe(name.slice(1));
@@ -138,7 +138,7 @@ for (const [name, file, buffer] of [['.glb', 'mine.glb', createGlb({ nodes: [{ m
         expect(await page.evaluate(() => 'model' in vik.app.document.getContent())).toBe(false);
 
         // without it
-        await page.locator('#download_code').click();
+        await useExport(page, 'save_file');
         await page.locator('#download_model').uncheck();
         const [other] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Download' }).getByRole('button', { name: 'Download' }).click()]);
         expect(JSON.parse(fs.readFileSync(await other.path(), 'utf8')).model).toBeUndefined();

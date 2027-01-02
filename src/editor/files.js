@@ -6,15 +6,23 @@ import { addCredits } from './credits.js';
 import { explain } from '../../libs/ez-gallery/src/messages.js';
 import { createExport, describeFormats } from './export/index.js';
 import { unpackModel } from './model.js';
+import { hasOnlyPostProcess } from './postprocess.js';
 import { readSaved, writeSaved } from './saved.js';
 import { clearLink, createLink, pack, unpack } from './share.js';
 
 const IMAGE_WIDTH = 280; // of the graphs that are saved in the browser
 
+// lava_rock.json => Lava rock
+function readTitle(file) {
+    const name = file.replace(/\.json$/i, '').replaceAll('_', ' ').trim();
+    return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 export class Files {
     missing_images = []; // names of the ones that were not in the link of the graph
     left_out = []; // names of the post-processes that a file from before had, and now there is only one
     saved_content = null; // the graph of the last visit, until the person says what to do with it
+    title = null; // of the graph that is open, if it is known
     saved_name = null; // of the graph that is open, if it is one of saved.js
     is_just_saved = false; // until the person closes the message
     request = 0; // changes when another graph is asked
@@ -40,7 +48,7 @@ export class Files {
         this.#preview = preview;
         this.#gallery = gallery;
         this.#options = options;
-        this.#autosave = new Autosave(() => document.getContent(), options.signal);
+        this.#autosave = new Autosave(() => ({ content: document.getContent(), title: this.title, saved_name: this.saved_name }), options.signal);
     }
 
     dispose() {
@@ -53,7 +61,7 @@ export class Files {
     // One of the files of the person. In these three, `only` is the name of the graph that is taken from it, or nothing for both
     openFile(file, only) {
         ++this.request;
-        return this.open(file.name, async () => JSON.parse(await file.text()), { only });
+        return this.open(file.name, async () => JSON.parse(await file.text()), { only, title: file.name.replace(/\.json$/i, '') });
     }
 
     // One of the files of the editor. The ones with only a post-process go over the material that is open
@@ -62,7 +70,7 @@ export class Files {
         await this.open(file, async () => {
             const data = await loadGraphFile(file);
             return request === this.request ? data : null; // another one was chosen in the meantime
-        }, { keeps_material: true, only });
+        }, { keeps_material: true, only, title: file.startsWith('empty_') ? null : readTitle(file) });
     }
 
     // Starts again: everything, or only the post-process
@@ -103,14 +111,16 @@ export class Files {
     }
 
     // Returns if it was opened. keeps_address is for the graph that is in the address of the page, and keeps_places for the ones
-    // that come back as the person left them. keeps_material and only are explained in setContent
-    async open(name, read, { keeps_address = false, keeps_places = false, keeps_material = false, only = null } = {}) {
+    // that come back as the person left them. `title` is its name, if it has one. keeps_material and only are explained in setContent
+    async open(name, read, { keeps_address = false, keeps_places = false, keeps_material = false, only = null, title = null } = {}) {
         try {
             const data = await read();
             if (!data) return false;
             this.left_out = this.#document.setContent(data, { keeps_places, keeps_material, only });
             this.missing_images = [];
             this.saved_name = null;
+            if (!only && !hasOnlyPostProcess(data)) this.title = title; // the material is the one that has the name
+            this.#autosave.forgetTab();
             if (!keeps_address) clearLink();
             this.#options.onChange();
             if (data.model && only !== 'postprocess') await this.#preview.addModel('The model of the graph', () => unpackModel(data.model));
@@ -138,15 +148,16 @@ export class Files {
     saveInBrowser(name) {
         const image = this.#preview.renderer ? this.#preview.capture(IMAGE_WIDTH, true).toDataURL('image/jpeg', 0.8) : null;
         writeSaved(name, this.#document.getContent(), image);
-        this.saved_name = name;
+        this.saved_name = this.title = name;
         this.is_just_saved = true;
+        this.#autosave.updateTab();
         this.#options.onChange();
     }
 
     // `only` is as in openFile
     async openSaved(name, only) {
         ++this.request;
-        const is_open = await this.open(name, () => readSaved(name), { keeps_places: true, only });
+        const is_open = await this.open(name, () => readSaved(name), { keeps_places: true, only, title: name });
         if (is_open && !only) this.saved_name = name; // with only a part of it, it is another graph
         return is_open;
     }
@@ -160,6 +171,19 @@ export class Files {
 
     readSaved() {
         this.saved_content = this.#autosave.read();
+    }
+
+    // What this tab had before going to another page and back. Returns if there was something, and it was opened
+    async reopen() {
+        const saved = this.#autosave.readTab();
+        if (!saved) return false;
+        const { content, title, saved_name } = saved;
+        if (!await this.open('The graph', () => content, { keeps_places: true, keeps_address: true, title })) return false;
+        this.saved_name = saved_name;
+        this.saved_content = null; // it is this one
+        this.#autosave.schedule(); // opening it forgets the copy, and the person can leave again
+        this.#options.onChange();
+        return true;
     }
 
     autosave() {

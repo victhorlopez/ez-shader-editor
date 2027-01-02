@@ -1,6 +1,6 @@
 // Uses the editor the way a person does: mouse, keyboard and panels.
 import fs from 'node:fs';
-import { test, expect } from './editor.mjs';
+import { test, expect, useExport, useMenu, usePreviewSwitch } from './editor.mjs';
 
 const color = 'constants/Color';
 const output = 'core/Output';
@@ -35,7 +35,7 @@ test('draws the textures of Snow', async ({ editor, page }) => {
     await editor.open('snow.json');
     expect(await editor.nodeTypes()).toHaveLength(14);
     await editor.expectCompiled();
-    await page.locator('#cubemap').click(); // hide the skybox, leaving a grey background
+    await usePreviewSwitch(page, 'cubemap'); // hide the skybox, leaving a grey background
     const [red, green, blue] = await editor.previewColor();
     expect(Math.min(red, green, blue) > 110 && blue >= red, `snow expected, got ${[red, green, blue]}`).toBe(true);
 });
@@ -63,21 +63,22 @@ test('a global property becomes a uniform', async ({ editor }) => {
     expect(fragment).toMatch(/uniform vec4 vec4_\d+;|vec4_\d+ = uniform\(/);
 });
 
-test('Live Update off waits for Apply', async ({ editor, page }) => {
+test('the bar says that Live Update is off, and turning it on compiles', async ({ editor, page }) => {
     await buildColorGraph(editor);
     const before = await editor.expectCompiled();
-    await page.locator('#live_update').click();
+    await useMenu(page, 'live_update');
     await editor.select(color);
     await setProperty(editor, 'color', '#00ff00');
     expect(await editor.shader()).toEqual(before);
-    await editor.apply();
+    await page.locator('#live_update_off').click();
+    await expect(page.locator('#live_update_off')).toHaveCount(0);
     expect((await editor.expectCompiled()).fragment).toMatch(/vec4\(0\.0+, ?1\.0+, ?0\.0+, 1\.0+\)/);
 });
 
 test('Live Update off also applies to connections', async ({ editor, page }) => {
     await buildColorGraph(editor);
     const before = await editor.expectCompiled();
-    await page.locator('#live_update').click();
+    await useMenu(page, 'live_update');
     await editor.dragOnGraph({ type: color, output: 0 }, { type: output, input: 2 });
     expect(await editor.shader()).toEqual(before);
     await editor.apply();
@@ -86,8 +87,8 @@ test('Live Update off also applies to connections', async ({ editor, page }) => 
 
 test('opening a graph with Live Update off still shows it', async ({ editor, page }) => {
     await editor.open();
-    await page.locator('#live_update').click();
-    await page.locator('#load_graph').click();
+    await useMenu(page, 'live_update');
+    await useMenu(page, 'load_graph');
     await page.locator('#popup-list #Reflection').click();
     await expect.poll(async () => (await editor.shader()).fragment).toMatch(/(texture(Cube)?|cubeTexture)\(u_\w+, reflected_vector\)/);
     await editor.expectCompiled();
@@ -103,7 +104,7 @@ test('Delete removes the selected node', async ({ editor, page }) => {
 
 test('Load menu opens a graph', async ({ editor, page }) => {
     await editor.open();
-    await page.locator('#load_graph').click();
+    await useMenu(page, 'load_graph');
     await page.locator('#popup-list #Reflection').click();
     await expect.poll(() => editor.nodeTypes()).toContain('texture/TextureSampleCube');
     await editor.expectCompiled();
@@ -117,7 +118,7 @@ test('Load menu shows an image of each graph', async ({ editor, page }) => {
         }
     }
     await editor.open();
-    await page.locator('#load_graph').click();
+    await useMenu(page, 'load_graph');
     const images = page.locator('#popup-list img');
     await expect(images).toHaveCount(names.length);
     const widths = await images.evaluateAll(async (images) => {
@@ -139,7 +140,7 @@ test('Load menu shows an image of each graph', async ({ editor, page }) => {
 test('Load menu works without the image of a graph', async ({ editor, page }) => {
     await editor.open();
     await page.route('**/thumbs/reflection.webp', (route) => route.abort());
-    await page.locator('#load_graph').click();
+    await useMenu(page, 'load_graph');
     const entry = page.locator('#popup-list #Reflection');
     await expect(entry.locator('img')).toHaveCount(0);
     const [square, name, card] = await Promise.all([entry.locator('.graph-image'), entry.getByText('Reflection'), entry].map((part) => part.boundingBox()));
@@ -151,15 +152,15 @@ test('Load menu works without the image of a graph', async ({ editor, page }) =>
 
 test('New starts an empty material', async ({ editor, page }) => {
     await editor.open();
-    await page.locator('#clean_graph').click();
+    await useMenu(page, 'clean_graph');
     await page.locator('#new_material').click();
     await expect.poll(() => editor.nodeTypes()).toEqual([output]);
     await editor.expectCompiled();
 });
 
-test('Download saves the graph', async ({ editor, page }) => {
+test('the window to export saves the graph', async ({ editor, page }) => {
     await editor.open('reflection.json');
-    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#download_code').click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), useExport(page, 'save_file')]);
     const saved = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
     expect(saved.nodes.map((node) => node.type).sort()).toEqual(await editor.nodeTypes());
     expect(saved.mesh).toBe('sphere');

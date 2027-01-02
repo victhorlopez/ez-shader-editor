@@ -1,7 +1,7 @@
 // A graph as a link, and what is opened from one. Also what is only to look at it: the exact colors and the lights.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { test, expect, canDraw, inParts } from './editor.mjs';
+import { test, expect, canDraw, inParts, useExport, useMenu, usePreviewSwitch } from './editor.mjs';
 
 const listed = JSON.parse(fs.readFileSync(new URL('../graphs/catalog/list.json', import.meta.url), 'utf8')).map(({ name }) => `${name.toLowerCase()}.json`);
 const empty = JSON.parse(fs.readFileSync(new URL('../graphs/empty_graph.json', import.meta.url), 'utf8'));
@@ -50,7 +50,7 @@ for (const [part, files] of inParts(listed, 4)) {
 test('Share copies the link, and it opens the graph in another page', async ({ editor, page, context, renderer, backend }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await editor.open('checkers.json');
-    await page.locator('#share').click();
+    await useExport(page, 'share');
     await expect(page.locator('#link_copied')).toBeVisible();
     const url = await page.evaluate(() => navigator.clipboard.readText());
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/#graph=[\w-]+$/);
@@ -74,7 +74,7 @@ test('Share copies the link, and it opens the graph in another page', async ({ e
 test('the Load window opens a link, or only its snippet', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     for (const [text, count] of [[`https://example.com/editor/?a=1#graph=${pack(withImage({ name: 'lava' }))}`, 2], [pack({ ...empty, format: 1 }), empty.nodes.length]]) {
-        await page.locator('#load_graph').click();
+        await useMenu(page, 'load_graph');
         await page.locator('#graph_link input').fill(text);
         await page.locator('#graph_link button').click();
         await expect.poll(() => page.evaluate(() => testGraph._nodes.length)).toBe(count);
@@ -115,7 +115,7 @@ for (const [part, cases] of inParts(broken, 5)) {
 test('a broken link in the window says it, and the message stays', async ({ editor, page }) => {
     await editor.open('checkers.json');
     // the window closes at the same time that the message appears
-    await page.locator('#load_graph').click();
+    await useMenu(page, 'load_graph');
     await page.locator('#graph_link input').fill('hello world!');
     await page.keyboard.press('Enter');
     await expect(alert(page)).toBeVisible();
@@ -174,7 +174,7 @@ test('Share says what is not in the link before copying it', async ({ editor, pa
         second.onDropFile(file('my photo.png'));
         vik.app.preview.view.mesh = 'drop_mesh';
     });
-    await page.locator('#share').click();
+    await useExport(page, 'share');
     const share = page.getByRole('dialog', { name: 'Share' });
     await expect(share.locator('li')).toHaveText(['lava', 'my photo']);
     await expect(share).toContainText('a sphere');
@@ -182,7 +182,7 @@ test('Share says what is not in the link before copying it', async ({ editor, pa
     await expect(share).toHaveCount(0);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('before');
 
-    await page.locator('#share').click();
+    await useExport(page, 'share');
     await share.getByRole('button', { name: 'Copy Link' }).click();
     await expect(page.locator('#link_copied')).toBeVisible();
     const content = unpack(await page.evaluate(() => navigator.clipboard.readText()));
@@ -195,7 +195,7 @@ test('Share says what is not in the link before copying it', async ({ editor, pa
 test('the link can be copied by hand if the browser does not let the page do it', async ({ editor, page }) => {
     await editor.open('checkers.json');
     await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
-    await page.locator('#share').click();
+    await useExport(page, 'share');
     await expect(page.locator('#share_link')).toHaveValue(/#graph=[\w-]+$/);
     await expect(page.locator('#link_copied')).toHaveCount(0);
 });
@@ -244,6 +244,8 @@ test('the mouse over a preview says its exact color', async ({ editor, page }) =
 test('the light and the environment can be turned off, only in the preview', async ({ editor, page, renderer }) => {
     await editor.open('empty_graph.json');
     if (renderer !== 'three-nodes') { // the raw shaders have their own light
+        await page.locator('#preview_menu').click();
+        await expect(page.locator('#grid')).toBeVisible();
         await expect(page.locator('#light')).toHaveCount(0);
         await expect(page.locator('#environment')).toHaveCount(0);
         return;
@@ -259,19 +261,19 @@ test('the light and the environment can be turned off, only in the preview', asy
         await editor.expectCompiled();
         const before = await getState();
         const both = await editor.previewColor();
-        await page.locator('#light').click();
-        await expect(page.locator('#light')).toHaveAttribute('aria-pressed', 'false');
+        await usePreviewSwitch(page, 'light');
+        expect(await page.evaluate(() => vik.app.preview.view.show_light)).toBe(false);
         // the environment gives no light to phong
         await expect.poll(isBlack).toBe(material === 'phong');
         const only_environment = await editor.previewColor();
         expect(only_environment).not.toEqual(both);
-        await page.locator('#environment').click();
+        await usePreviewSwitch(page, 'environment');
         await expect.poll(isBlack).toBe(true);
-        await page.locator('#light').click();
+        await usePreviewSwitch(page, 'light');
         await expect.poll(isBlack).toBe(false);
         if (material === 'standard') expect(await editor.previewColor()).not.toEqual(both);
         expect(await getState()).toEqual(before);
-        await page.locator('#environment').click();
+        await usePreviewSwitch(page, 'environment');
         await expect.poll(() => editor.previewColor()).toEqual(both);
     }
 });
