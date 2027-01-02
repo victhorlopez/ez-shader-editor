@@ -46,6 +46,7 @@ export const meshes = [
     { id: 'shaderball', icon: 'fa-dot-circle-o', label: 'Shader ball' },
     { id: 'box', icon: 'fa-cube', label: 'Cube' },
     { id: 'plane', icon: 'fa-square-o', label: 'Plane' },
+    { id: 'cloth', icon: 'fa-flag-o', label: 'Cloth, over a sphere' },
     { id: 'floor', icon: 'fa-minus', label: 'Floor', is_flat: true },
     { id: 'pool', icon: 'fa-tint', label: 'Pool, to see through water', is_flat: true },
     { id: 'torus', icon: 'fa-circle-o', label: 'Torus' },

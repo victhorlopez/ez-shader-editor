@@ -2,10 +2,10 @@
 import fs from 'node:fs';
 import { test, expect } from './editor.mjs';
 
-test('the shader ball can be chosen', async ({ editor, page }) => {
+for (const mesh of ['shaderball', 'cloth']) test(`the mesh ${mesh} can be chosen`, async ({ editor, page }) => {
     await editor.open('checkers.json');
-    await page.locator('#shaderball').click();
-    expect(await page.evaluate(() => vik.app.preview.view.mesh)).toBe('shaderball');
+    await page.locator(`#${mesh}`).click();
+    expect(await page.evaluate(() => vik.app.preview.view.mesh)).toBe(mesh);
     await editor.expectCompiled();
 });
 
@@ -30,4 +30,27 @@ test('images are not mirrored in the shader ball', () => {
         if ((s[0] * r[1] - r[0] * s[1] > 0) === is_front) right += area;
     }
     expect(right / total).toBeGreaterThan(0.85); // the original has some parts turned around
+});
+
+test('the cloth is as tall as the other meshes, and has no holes', () => {
+    const text = fs.readFileSync(new URL('../assets/meshes/cloth.obj', import.meta.url), 'utf8');
+    const read = (kind) => text.split(/\r?\n/).filter((line) => line.startsWith(`${kind} `)).map((line) => line.split(' ').slice(1));
+    const positions = read('v').flat().map(Number);
+    expect(positions.every(Number.isFinite)).toBe(true);
+    const heights = positions.filter((_, i) => i % 3 === 1);
+    expect(Math.max(...heights)).toBeCloseTo(0.5, 1);
+    expect(Math.min(...heights)).toBeCloseTo(-0.5, 1);
+    // each line between two faces is in both, in opposite directions: its two sides are joined, and all of it looks outside
+    const lines = new Set();
+    let repeated = 0; // an expect for each one would be very slow
+    for (const face of read('f')) {
+        const corners = face.map((corner) => corner.split('/')[0]);
+        corners.forEach((corner, i) => {
+            const line = `${corner} ${corners[(i + 1) % corners.length]}`;
+            if (lines.has(line)) ++repeated;
+            lines.add(line);
+        });
+    }
+    expect(repeated).toBe(0);
+    expect([...lines].filter((line) => !lines.has(line.split(' ').reverse().join(' ')))).toEqual([]);
 });
