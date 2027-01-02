@@ -459,7 +459,7 @@ test('the author and the license are shown over the preview, and are in the expo
     expect(page_file.text.startsWith('<!DOCTYPE html>\n<!--\n    Author: Ana alert(1) alert(2) -script\n    License: bmine/b\n')).toBe(true);
 });
 
-test('a graph can hide the grid and the skybox', async ({ editor, page }) => {
+test('the skybox is hidden until it is asked for, and a graph can choose it and the grid', async ({ editor, page }) => {
     const shown = () => page.evaluate(() => [vik.app.preview.view.show_grid, vik.app.preview.view.show_skybox]);
     const open = async (name) => {
         await page.evaluate((name) => vik.app.files.openGraph(name), name);
@@ -468,13 +468,22 @@ test('a graph can hide the grid and the skybox', async ({ editor, page }) => {
     await editor.open('hologram.json');
     expect(await shown()).toEqual([false, false]);
     const saved = await page.evaluate(() => JSON.parse(decodeURIComponent(vik.app.files.saveGraph().url.split(',').slice(1).join(','))));
-    expect([saved.show_grid, saved.show_skybox]).toEqual([false, false]);
+    expect([saved.show_grid, saved.show_skybox]).toEqual([false, undefined]); // only what is not the usual
 
     // the next one has what the person chose
     await open('checkers.json');
-    expect(await shown()).toEqual([true, true]);
+    expect(await shown()).toEqual([true, false]);
     await usePreviewSwitch(page, 'grid');
+    await usePreviewSwitch(page, 'cubemap');
     await open('hologram.json');
+    expect(await shown()).toEqual([false, false]);
     await open('checkers.json');
+    expect(await shown()).toEqual([false, true]);
+
+    // the skybox is saved with the graph if it is seen
+    const content = await page.evaluate(() => vik.app.document.getContent());
+    expect([content.show_grid, content.show_skybox]).toEqual([false, true]);
+    await usePreviewSwitch(page, 'cubemap');
+    await page.evaluate((content) => vik.app.document.setContent(content), content);
     expect(await shown()).toEqual([false, true]);
 });

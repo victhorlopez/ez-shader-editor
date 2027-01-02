@@ -300,7 +300,7 @@ test('the color space of an image can be chosen', async ({ editor, page }) => {
 for (const graph of ['water.json', 'glass.json']) {
     test(`${graph} is as bright as in the raw shader`, async ({ editor, page }) => {
         await editor.open(graph);
-        await page.evaluate(() => { vik.app.preview.view.show_grid = false; }); // the raw shader only refracts the skybox
+        await page.evaluate(() => { Object.assign(vik.app.preview.view, { show_grid: false, show_skybox: true }); }); // the raw shader only refracts the skybox
         const brightness = async () => sum(await editor.previewColor(120)); // the water moves, so a small part of it is not enough
         await waitForMaterial(page);
         const nodes = await brightness();

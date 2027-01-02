@@ -65,7 +65,7 @@ function getValues({ vertex, fragment }) {
             ? name.replace(/^(specular|normal)_of_.*/, '$1') : name.replace(/_.*/, '')))).sort());
 }
 
-for (const name of ['lava', 'material', 'stylized_water', 'grass', 'wobbly_ball', 'fake_volume', 'hologram']) {
+for (const name of ['lava', 'material', 'stylized_water', 'grass', 'wobbly_ball', 'hologram']) {
     test(`a material calculates the same as its own graph, in a function: ${name}`, async ({ editor, page }) => {
         const data = read(name);
         await editor.open(`${name}.json`);

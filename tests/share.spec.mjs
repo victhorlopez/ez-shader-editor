@@ -253,7 +253,6 @@ test('the light and the environment can be turned off, only in the preview', asy
     await page.evaluate(() => {
         vik.app.preview.setMesh('sphere');
         vik.app.preview.toggle('show_grid');
-        vik.app.preview.toggle('show_skybox');
     });
     const getState = () => page.evaluate(() => [decodeURIComponent(vik.app.exportShader().url), JSON.stringify(vik.app.document.getContent())]);
     const isBlack = async () => (await editor.previewColor()).every((value) => value < 3);
