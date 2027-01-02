@@ -1,4 +1,5 @@
-// Makes the images of the Load menu, graphs/thumbs/*.webp, with the editor itself.
+// Makes the images of the Load menu, graphs/thumbs/*.webp, and the ones of the page of each sample in the gallery,
+// graphs/thumbs/large/*.webp, with the editor itself.
 //
 //   npm run thumbnails                 all the graphs of graphs/catalog/list.json
 //   npm run thumbnails -- lava ocean   only these ones
@@ -10,7 +11,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
-const size = 256;
+const sizes = { '': 256, 'large/': 512 };
 const port = Number(process.env.PORT) || 4183; // not the one of the tests
 const origin = `http://127.0.0.1:${port}`;
 const graphs = new URL('graphs/', import.meta.url);
@@ -55,21 +56,24 @@ async function capture(browser, name) {
         await page.evaluate(() => { vik.app.preview.view.show_grid = vik.app.preview.view.show_skybox = false; });
         await page.waitForLoadState('networkidle');
         await page.waitForTimeout(1000); // the textures are given to the material, and the animated ones start to move
-        const { image, error } = await page.evaluate((size) => new Promise((resolve) => requestAnimationFrame(() => {
+        const { images, error } = await page.evaluate((sizes) => new Promise((resolve) => requestAnimationFrame(() => {
             vik.app.preview.render(); // it can only be read just after it is drawn
             const source = document.getElementById('preview_canvas');
             const side = Math.min(source.width, source.height);
-            const copy = document.createElement('canvas');
-            copy.width = copy.height = size;
-            const context = copy.getContext('2d');
-            context.imageSmoothingQuality = 'high';
-            context.drawImage(source, (source.width - side) / 2, (source.height - side) / 2, side, side, 0, 0, size, size);
-            resolve({ image: copy.toDataURL('image/webp', 0.8), error: vik.app.compiler.material_error });
-        })), size);
+            const images = Object.entries(sizes).map(([folder, size]) => {
+                const copy = document.createElement('canvas');
+                copy.width = copy.height = size;
+                const context = copy.getContext('2d');
+                context.imageSmoothingQuality = 'high';
+                context.drawImage(source, (source.width - side) / 2, (source.height - side) / 2, side, side, 0, 0, size, size);
+                return [folder, copy.toDataURL('image/webp', 0.8)];
+            });
+            resolve({ images, error: side < Math.max(...Object.values(sizes)) ? `the preview has only ${side} pixels` : vik.app.compiler.material_error });
+        })), sizes);
         if (error) errors.push(error);
         if (errors.length) throw new Error(`${name}: ${errors.join('\n')}`);
-        fs.writeFileSync(new URL(`${name}.webp`, thumbs), Buffer.from(image.split(',')[1], 'base64'));
-        console.log(`written     graphs/thumbs/${name}.webp`);
+        for (const [folder, image] of images) fs.writeFileSync(new URL(`${folder}${name}.webp`, thumbs), Buffer.from(image.split(',')[1], 'base64'));
+        console.log(`written     graphs/thumbs/${name}.webp and the large one`);
     } finally {
         await page.close();
     }
@@ -82,7 +86,7 @@ let browser;
 try {
     await waitForServer(server);
     browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
-    fs.mkdirSync(thumbs, { recursive: true });
+    fs.mkdirSync(new URL('large/', thumbs), { recursive: true });
     const pending = asked.length ? asked : listed;
     await Promise.all(Array.from({ length: 4 }, async () => { // some at the same time, as in the tests
         while (pending.length) await capture(browser, pending.shift());

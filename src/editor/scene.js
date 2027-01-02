@@ -47,6 +47,7 @@ export const meshes = [
     { id: 'shaderball', label: 'Shader ball' },
     { id: 'box', label: 'Cube' },
     { id: 'plane', label: 'Plane' },
+    { id: 'cloth', label: 'Cloth, over a sphere' },
     { id: 'floor', label: 'Floor', is_flat: true },
     { id: 'pool', label: 'Pool, to see through water', is_flat: true, is_hidden: true },
     { id: 'torus', label: 'Torus' },
