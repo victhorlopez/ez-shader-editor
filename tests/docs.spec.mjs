@@ -24,6 +24,7 @@ test('every node of the palettes has its page, and Node Details opens it', async
     await page.evaluate(() => vik.app.inspector.select(vik.app.graph.findNodesByType('core/Output')[0]));
     const address = await page.locator('#node_help a').evaluate(({ href }) => href);
     expect((await page.request.get(address)).ok()).toBe(true);
+    await page.locator('#main_menu').click();
     expect((await page.request.get(await page.locator('#docs').evaluate(({ href }) => href))).ok()).toBe(true);
 });
 

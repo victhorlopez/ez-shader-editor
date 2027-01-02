@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { test, expect, canDraw, only_node_materials } from './editor.mjs';
+import { test, expect, canDraw, only_node_materials, useMenu } from './editor.mjs';
 
 // The images inside the nodes.
 // Adds nodes, {name: [type, properties]}, and links, [from, slot, to, slot]. Returns their ids by name.
@@ -101,12 +101,12 @@ test('the button hides all of them, and it is remembered', async ({ editor, page
     await editor.open('checkers.json');
     const count = () => page.evaluate(() => testGraph._nodes.filter((node) => vik.app.previews.getImage(node)).length);
     await expect.poll(count).toBeGreaterThan(3);
-    await page.locator('#node_previews').click();
+    await useMenu(page, 'node_previews');
     await expect.poll(count).toBe(0);
     expect(await page.evaluate(() => testGraph._nodes.every((node) => !node.preview_height))).toBe(true);
     await editor.open('checkers.json');
     expect(await count()).toBe(0);
-    await page.locator('#node_previews').click();
+    await useMenu(page, 'node_previews');
     await expect.poll(count).toBeGreaterThan(3);
 });
 

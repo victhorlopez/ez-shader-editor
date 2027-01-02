@@ -4,7 +4,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
-import { test, expect, exportFile } from './editor.mjs';
+import { test, expect, exportFile, getKind } from './editor.mjs';
 import { addModel, createGlb, square } from './glb.mjs';
 
 // With the index at the end, like any program that opens a .zip
@@ -248,7 +248,7 @@ test('the kind can be changed in the popup', async ({ editor, page, renderer }) 
     await expect(page.locator('#export_files')).toContainText(names[renderer]);
     await page.locator('#export_kind').selectOption(other);
     await expect(page.locator('#export_files')).toContainText(names[other]);
-    await expect(page.locator('#renderer_select')).toHaveValue(other);
+    await expect.poll(() => getKind(page)).toBe(other);
 });
 
 // Builds an exported npm project, with the packages of this one

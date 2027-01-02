@@ -4,7 +4,7 @@ import { test, expect } from './editor.mjs';
 
 for (const mesh of ['shaderball', 'cloth']) test(`the mesh ${mesh} can be chosen`, async ({ editor, page }) => {
     await editor.open('checkers.json');
-    await page.locator(`#${mesh}`).click();
+    await page.locator('#mesh_select').selectOption(mesh);
     expect(await page.evaluate(() => vik.app.preview.view.mesh)).toBe(mesh);
     await editor.expectCompiled();
 });
@@ -30,6 +30,17 @@ test('images are not mirrored in the shader ball', () => {
         if ((s[0] * r[1] - r[0] * s[1] > 0) === is_front) right += area;
     }
     expect(right / total).toBeGreaterThan(0.85); // the original has some parts turned around
+});
+
+test('the list has the usual meshes, and the other ones only while a graph uses them', async ({ editor, page }) => {
+    const list = () => page.locator('#mesh_select option').evaluateAll((options) => options.map(({ value }) => value));
+    const usual = ['sphere', 'shaderball', 'box', 'plane', 'cloth', 'floor', 'torus', 'lee', 'open'];
+    await editor.open('empty_graph.json');
+    expect(await list()).toEqual(usual);
+    await page.evaluate(() => vik.app.files.openGraph('diamond.json'));
+    await expect(page.locator('#mesh_select')).toHaveValue('gem');
+    await page.locator('#mesh_select').selectOption('sphere');
+    await expect.poll(list).toEqual(usual);
 });
 
 test('the cloth is as tall as the other meshes, and has no holes', () => {

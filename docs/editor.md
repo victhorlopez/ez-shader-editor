@@ -2,9 +2,9 @@
 
 ## Your own model
 
-The arrow over the preview opens a `.glb` or an `.obj`, up to 50 MB, and they can also be dropped there. A `.glb` is joined in only one mesh, in the pose that it has without animations, centered and as big as the other meshes. Only its shape is used, not its materials. It has to be without compression (Draco or Meshopt), and with everything inside of the file.
+"Open your model...", at the end of the list of meshes over the preview, opens a `.glb` or an `.obj`, up to 50 MB, and they can also be dropped there. A `.glb` is joined in only one mesh, in the pose that it has without animations, centered and as big as the other meshes. Only its shape is used, not its materials. It has to be without compression (Draco or Meshopt), and with everything inside of the file.
 
-The exported scene has the file of the model. Download asks if it has to be inside of the graph. Undo, the links and the graph that is kept in the browser do not have it.
+The exported scene has the file of the model. "Graph file", in Export, asks if it has to be inside of the graph. Undo, the links and the graph that is kept in the browser do not have it.
 
 ## Patterns
 
@@ -78,9 +78,9 @@ The buttons over the graph, and their keys:
 
 Ctrl+Z undoes and Ctrl+Shift+Z (or Ctrl+Y) does it again, up to 100 steps, also the properties, the light and opening another graph. `src/editor/history.js` looks at the whole graph after anything that could change it, so new features do not have to do anything for this.
 
-The Save button (Ctrl+S) keeps the graph in the browser with a name, and Load shows these graphs above the examples, where they can also be deleted. They are in the `localStorage` of the page, that has about 5 MB, and they are lost if the data of the browser is deleted: use Download to have a file. Your own model is not in them. `src/editor/saved.js` has how.
+Save, in the menu (Ctrl+S, or a click on the name of the graph), keeps the graph in the browser with a name, and Load shows these graphs above the examples, where they can also be deleted. They are in the `localStorage` of the page, that has about 5 MB, and they are lost if the data of the browser is deleted: use "Graph file" in Export to have a file. Your own model is not in them. `src/editor/saved.js` has how.
 
-The last graph that was changed is also kept in the browser. In the next visit a message offers to restore it.
+The last graph that was changed is also kept in the browser. In the next visit a message offers to restore it. Each tab also has its own copy, with its address: going back to the editor from another page, or loading it again, opens the graph as it was. `src/editor/autosave.js` has how.
 
 Each saved graph has its `format`, a whole number that is in `src/editor/format.js`:
 
@@ -91,9 +91,9 @@ Each saved graph has its `format`, a whole number that is in `src/editor/format.
 
 ## Sharing a graph
 
-The Share button copies a link with the whole graph inside. Opening it, or pasting it in the Load window, opens the graph. It is the JSON of the graph, compressed and in base64, after the `#` of the address: no server keeps it, and its `format` says if this editor can open it. `src/editor/share.js` has how.
+"Copy link", in Export, copies a link with the whole graph inside. Opening it, or pasting it in the Load window, opens the graph. It is the JSON of the graph, compressed and in base64, after the `#` of the address: no server keeps it, and its `format` says if this editor can open it. `src/editor/share.js` has how.
 
- * Images: only the ones that come with the editor, those of `list.txt`. Share says which ones are not in the link before copying it, and who opens it sees them as a plain texture. The addresses inside a link are never used.
+ * Images: only the ones that come with the editor, those of `list.txt`. It says which ones are not in the link before copying it, and who opens it sees them as a plain texture. The addresses inside a link are never used.
  * Your model is not in the link either, it opens with Lee.
 
 ## Publishing in the gallery
@@ -107,11 +107,11 @@ The Publish button shares the graph in the gallery, with an image of the preview
 
 ## Looking at the values
 
-The mouse over the preview of a node says the exact color of that pixel, from 0 to 255, as it is seen on the screen. `Material` and `MaterialMix` show the whole material on a sphere, with the light of the scene. `SceneDistance` and `SceneDepth`, with `From camera`, go from black, near, to white, far: only in their own image, what they give are still units of the scene. In node materials, the two buttons over the preview with a light bulb and a cloud turn off the light and the environment. They do not change the graph or the file that is exported.
+The mouse over the preview of a node says the exact color of that pixel, from 0 to 255, as it is seen on the screen. `Material` and `MaterialMix` show the whole material on a sphere, with the light of the scene. `SceneDistance` and `SceneDepth`, with `From camera`, go from black, near, to white, far: only in their own image, what they give are still units of the scene. In node materials, the settings of the preview can turn off the light and the environment. They do not change the graph or the file that is exported.
 
 ## The light
 
-The environment is what the material reflects. It is in Properties, Environment. `studio`, `sunset` and `overcast` also have a `.hdr`, with the real strength of their lights, so metals, glass and car paint look much better. It is loaded only when it is chosen. The raw shader can't use it, and has a normal image of the same place.
+The environment is what the material reflects. It is in the settings of the preview, the button with a gear. `studio`, `sunset` and `overcast` also have a `.hdr`, with the real strength of their lights, so metals, glass and car paint look much better. It is loaded only when it is chosen. The raw shader can't use it, and has a normal image of the same place.
 
 `environment_intensity` and `environment_rotation` are how strong it is and where it looks at, in degrees. `tone_mapping` keeps the detail of what is brighter than white. It is `None` by default, so the colors are the exact ones of the graph. They are saved with the graph, and the exported scene and React project have them. They only work with node materials.
 

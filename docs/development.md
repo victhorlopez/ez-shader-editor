@@ -2,7 +2,7 @@
 
 ## Renderers and targets
 
-Each option of "Export as" is a renderer, that draws the preview, with its target, that is how its code is written.
+Each "Kind" of the window to export is a renderer, that draws the preview, with its target, that is how its code is written.
 `?backend=webgl` draws the node materials without WebGPU.
 
 Each node shows an image of its value: a square, or a sphere if it depends on the mesh or the camera. What depends on `SceneDepth` is drawn in the scene of the preview, seen by its camera. In the editor the numbers and colors of the nodes are uniforms, so they can be changed without compiling again, and other changes are compiled while the previous result is still seen. The code that is shown and exported has the numbers as they are. The eye in its title hides it, and that is saved with the graph. The Previews button hides all of them.
@@ -80,7 +80,7 @@ They are the graphs listed in `graphs/catalog/list.json`. Each one has:
  * `tags`: any other words to find it with the search.
  * `description`: one sentence, for `materials.html` and `README.md`. `npm run build` makes the page and the list of the readme, so do not edit them there. Commit the readme with the example.
 
-A material can also have its own post-process, like `Nebula`: save it with Download, with both graphs. For an example that is only a post-process, save only what is in `post_process`.
+A material can also have its own post-process, like `Nebula`: save it with "Graph file" in Export, with both graphs. For an example that is only a post-process, save only what is in `post_process`.
 
 Do not write there what the graph already says: its type (Physical, Standard...) and if it is animated, transparent, displaced... `npm run build` reads that from the graph and writes everything in `graphs/catalog/catalog.json`, so build again after changing an example.
 

@@ -14,7 +14,6 @@ import { Details } from './panels/Details.jsx';
 import { Palette } from './panels/Palette.jsx';
 import { Credits, PreviewButtons } from './panels/Preview.jsx';
 import { Properties } from './panels/Properties.jsx';
-import { Menu } from './phone/Menu.jsx';
 import { PhoneFrame } from './phone/PhoneFrame.jsx';
 import { usePhone } from './phone/usePhone.js';
 import { PopupProvider, usePopup } from './popups/PopupProvider.jsx';
@@ -92,7 +91,7 @@ function Layout({ editor, agent }) {
         {phone ? <PhoneFrame layout={phone} /> : <DesktopFrame layout={desktop} />}
 
         <Panel {...layout.panels.preview} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.preview.addModelFile(event.dataTransfer.files[0]); }}>
-            {phone ? <Menu id="phone_mesh" icon="fa-cube" title="Mesh and scene" className="mesh-menu"><PreviewButtons /></Menu> : <PreviewButtons />}
+            <PreviewButtons />
             <Credits />
             <MaterialError />
             <div ref={preview} className="h-full w-full" />

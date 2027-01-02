@@ -93,9 +93,10 @@ function Option({ type, name, id, label, help, checked, disabled, onChange }) {
 }
 
 /**
- * The files of a format, to look at them, copy them or send them somewhere
+ * The files of a format, to look at them, copy them or send them somewhere. onSaveGraph and onShare are for the graph, not for its code:
+ * they are called when this is closed, because they can open another window
  */
-export function Export({ onClosed }) {
+export function Export({ onSaveGraph, onShare, onClosed }) {
     const editor = useEditor();
     const formats = editor.getExportFormats();
     const [options, setOptions] = useState(readOptions);
@@ -168,8 +169,9 @@ export function Export({ onClosed }) {
         <button id="export_copy" disabled={is_writing || !file || !!file.blob} onClick={copy}>{is_copied ? 'Copied' : 'Copy Code'}</button>
         {' '}<button onClick={close}>Close</button>
     </>}>
-        <div id="export" className="absolute inset-x-0 top-[32px] bottom-[42px] flex">
-            <div className="scroll-thin w-[220px] shrink-0 overflow-auto border-r border-[#252c39] p-[10px]">
+        {(close) => <div id="export" className="absolute inset-x-0 top-[32px] bottom-[42px] flex">
+            <div className="flex w-[220px] shrink-0 flex-col border-r border-[#252c39]">
+                <div className="scroll-thin min-h-0 grow overflow-auto p-[10px]">
                 <label className="mb-[8px] block border-b border-line pb-[10px]">Kind
                     <select id="export_kind" className="mt-[4px] w-full bg-button" value={renderer_id ?? ''} onChange={(event) => editor.preview.chooseRenderer(event.target.value)}>
                         {editor.preview.getRenderers().map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
@@ -190,6 +192,11 @@ export function Export({ onClosed }) {
                     </label>;
                 })}
                 {places.filter(([, { help }]) => help).map(([id, { help }]) => <div key={id} className="mt-[8px] border-t border-line pt-[8px] text-[11px] leading-[130%] text-text">{help}</div>)}
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-[6px] border-t border-line p-[10px] text-[11px]"><span className="w-full">The graph, to open it again in the editor</span>
+                    <button type="button" id="save_file" title="A .json file" className="grow cursor-pointer rounded-[3px] p-[5px]" onClick={() => { close(); onSaveGraph(); }}><i className="fa fa-download" /> Graph file</button>
+                    <button type="button" id="share" className="grow cursor-pointer rounded-[3px] p-[5px]" onClick={() => { close(); onShare(); }}><i className="fa fa-link" /> Copy link</button>
+                </div>
             </div>
             <div className="flex min-w-0 grow flex-col">
                 {Object.keys(kinds).filter((kind) => errors[kind]).map((kind) => <div key={kind} role="alert" className="bg-[#3a1c1c] px-[8px] py-[5px] text-[11px] text-[#f0b0b0]">The {kinds[kind]} does not compile, so what is exported will not work</div>)}
@@ -202,6 +209,6 @@ export function Export({ onClosed }) {
                 </div>
                 <div className={`scroll-thin min-h-0 grow overflow-auto text-[11px] transition-opacity ${is_writing ? 'opacity-50' : ''}`}>{file && <FileView file={file} />}</div>
             </div>
-        </div>
+        </div>}
     </Popup>;
 }

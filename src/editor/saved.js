@@ -39,8 +39,8 @@ export function writeSaved(name, content, image) {
     } catch (error) {
         console.warn('The graph could not be saved in the browser', error);
         throw new Error(error.name === 'QuotaExceededError'
-            ? 'There is no space left in the browser. Delete some of the saved graphs in Load, or use Download.'
-            : 'The browser does not let the page save anything. Use Download.', { cause: error });
+            ? 'There is no space left in the browser. Delete some of the saved graphs in Load, or use Graph file in Export.'
+            : 'The browser does not let the page save anything. Use Graph file in Export.', { cause: error });
     }
 }
 
