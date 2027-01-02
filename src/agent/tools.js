@@ -71,7 +71,7 @@ function getState(editor, graph) {
 }
 
 function needPostProcess(editor, graph) {
-    if (graph === editor.graphs.postprocess && !editor.has_postprocess) throw new ToolError('Only node materials can have a post-process, and the editor is showing a raw shader. The person can change it in "Export as"');
+    if (graph === editor.graphs.postprocess && !editor.has_postprocess) throw new ToolError('Only node materials can have a post-process, and the editor is showing a raw shader. The person can change it in "Kind", in the window of Export');
 }
 
 const readGroups = (graph) => (graph._groups.length ? { groups: describeGroups(graph, getNodeName) } : {});
@@ -288,7 +288,7 @@ export const tools = [
     {
         name: 'save_graph',
         title: 'Read the file of the graph',
-        description: 'The whole graph as the JSON of the button Download, to write it in a .json file that the button Load opens. It is long: only use it if you can write files and the person wants one. To keep it or send it share_link is shorter, and to understand the graph get_graph is better.',
+        description: 'The whole graph as the JSON of "Graph file" in Export, to write it in a .json file that Load, in the menu, opens. It is long: only use it if you can write files and the person wants one. To keep it or send it share_link is shorter, and to understand the graph get_graph is better.',
         input: object({}),
         reads: true,
         run(_, editor) {

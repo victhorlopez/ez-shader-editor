@@ -1,5 +1,5 @@
 // The preview is only drawn when something changes
-import { test, expect, inParts } from './editor.mjs';
+import { test, expect, inParts, usePreviewSwitch } from './editor.mjs';
 
 // Counts what is drawn from now on
 const count = (page) => page.evaluate(() => {
@@ -82,7 +82,7 @@ test('a post-process that does not move is not drawn again, until a number of it
     });
     await expect.poll(() => page.evaluate(() => window.draws)).toBeGreaterThan(0);
     await waitForIdle(page);
-    await page.locator('#postprocess').click();
+    await usePreviewSwitch(page, 'postprocess');
     await expect.poll(() => page.evaluate(() => window.draws)).toBeGreaterThan(0);
 
     // the grain of this one moves

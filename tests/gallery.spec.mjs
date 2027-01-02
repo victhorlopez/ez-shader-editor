@@ -49,7 +49,7 @@ const send = (page) => dialog(page).getByRole('button', { name: 'Publish' }).cli
 
 test('without a gallery there is no button, and its links say it', async ({ editor, page }) => {
     await editor.open('gold.json');
-    await expect(page.locator('#share')).toBeVisible();
+    await expect(page.locator('#export_code')).toBeVisible();
     await expect(page.locator('#publish')).toHaveCount(0);
 });
 

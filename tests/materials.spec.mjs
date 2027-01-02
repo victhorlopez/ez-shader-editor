@@ -1,6 +1,6 @@
 // The node materials that are exported, used in a scene without the editor: it has to be the lights of the scene that light them.
 import fs from 'node:fs';
-import { test, expect, exportFile, waitForMaterial } from './editor.mjs';
+import { test, expect, exportFile, waitForMaterial, chooseKind, useExport, usePreviewSwitch } from './editor.mjs';
 
 test.beforeEach(({ renderer }) => test.skip(renderer !== 'three-nodes'));
 
@@ -154,7 +154,7 @@ test('the material is saved with the graph', async ({ editor, page }) => {
     await editor.open('lee.json');
     await expect(page.locator('#material_select')).toHaveValue('subsurface');
     await page.locator('#material_select').selectOption('physical');
-    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#download_code').click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), useExport(page, 'save_file')]);
     const saved = fs.readFileSync(await download.path(), 'utf8');
     expect(JSON.parse(saved).material).toBe('physical');
     await page.route('**/graphs/leaf.json', (route) => route.fulfill({ body: saved }));
@@ -175,7 +175,7 @@ test('the inputs of Output depend on the material', async ({ editor, page }) => 
     await page.locator('#material_select').selectOption('standard');
     expect(await used()).toContain('roughness');
     expect(await used()).not.toContain('gloss');
-    await page.locator('#renderer_select').selectOption('three');
+    await chooseKind(page, 'three');
     await expect.poll(used).toHaveLength(10); // with `material`
 });
 
@@ -304,7 +304,7 @@ for (const graph of ['water.json', 'glass.json']) {
         const brightness = async () => sum(await editor.previewColor(120)); // the water moves, so a small part of it is not enough
         await waitForMaterial(page);
         const nodes = await brightness();
-        await page.locator('#renderer_select').selectOption('three');
+        await chooseKind(page, 'three');
         await expect(page.locator('#fragment_code')).toHaveCount(1);
         await waitForMaterial(page);
         const raw = await brightness();
@@ -359,7 +359,7 @@ test('the refraction of Stylized_water shows what is below only where there is l
     expect(fragment).toMatch(/material\.transmissionNode = /);
     expect(fragment).toMatch(/material\.thicknessNode = /);
     expect(fragment).not.toContain('backdropNode'); // the transmission is the one of three.js
-    await page.locator('#cubemap').click();
+    await usePreviewSwitch(page, 'cubemap');
     const [red, green, blue] = await editor.previewColor(60);
     expect(blue, `${[red, green, blue]}`).toBeGreaterThan(red);
 });

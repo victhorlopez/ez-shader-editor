@@ -1,6 +1,6 @@
 // Opening and saving graphs, Undo and Redo, and what is kept in the browser.
 import fs from 'node:fs';
-import { test, expect, canDraw, inParts, waitForHistory as settle } from './editor.mjs';
+import { test, expect, canDraw, inParts, waitForHistory as settle, useMenu } from './editor.mjs';
 
 const graphs = fs.readdirSync(new URL('../graphs', import.meta.url)).filter((file) => file.endsWith('.json'));
 const undo = '#undo', redo = '#redo';
@@ -143,7 +143,7 @@ test('New can be undone', async ({ editor, page }) => {
     await editor.open('lava.json');
     await settle(page);
     const before = await content(page);
-    await page.locator('#clean_graph').click();
+    await useMenu(page, 'clean_graph');
     await page.locator('#new_material').click();
     await expect.poll(() => editor.nodeTypes()).toEqual(['core/Output']);
     await expect(page.locator('#w2ui-popup')).toHaveCount(0);
@@ -262,6 +262,42 @@ test('the last graph can be restored in the next visit', async ({ editor, page }
     await page.locator('#saved_graph').getByRole('button', { name: 'Close' }).click();
     await editor.open('lava.json');
     await expect(page.locator('#saved_graph')).toHaveCount(0);
+});
+
+// It loads the page, because the browser says how the person came to it
+test('the graph is there after going to another page and back', async ({ page, renderer, backend, baseURL }) => {
+    const address = `/?renderer=${renderer}${backend ? `&backend=${backend}` : ''}&graph=`;
+    const ready = async () => {
+        await expect.poll(() => page.evaluate(() => !!window.vik?.app.started)).toBe(true);
+        await page.evaluate(() => vik.app.started);
+    };
+    const count = () => page.evaluate(() => vik.app.graphs.material._nodes.length);
+    await page.goto(`${address}lava.json`);
+    await ready();
+    const before = await count();
+    await page.evaluate(() => vik.app.graph.remove(vik.app.graph._nodes.find(({ type }) => type !== 'core/Output')));
+    await settle(page);
+    for (const leave of [async () => { await page.goto('/about.html'); await page.goBack(); }, () => page.reload()]) {
+        await leave();
+        await ready();
+        expect(await count()).toBe(before - 1);
+        await expect(page.locator('#graph_name')).toHaveText('Lava');
+        await expect(page.locator('#saved_graph')).toHaveCount(0);
+    }
+
+    // a link is another thing, and the last graph can still be restored
+    await page.goto('/about.html');
+    await page.goto(`${address}lava.json`);
+    await ready();
+    expect(await count()).toBe(before);
+    await expect(page.locator('#saved_graph')).toBeVisible();
+
+    // and what belongs to another tab never comes here
+    const other = await page.context().newPage();
+    await other.goto(new URL(`${address}gold.json`, baseURL).href);
+    await other.reload();
+    await expect(other.locator('#graph_name')).toHaveText('Gold');
+    await other.close();
 });
 
 test('opening an example is not something to restore', async ({ editor, page }) => {

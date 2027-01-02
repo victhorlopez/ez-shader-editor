@@ -32,7 +32,7 @@ export function Save({ onClosed }) {
                     className="mt-[6px] box-border w-full rounded-[3px] border border-line bg-back px-[6px] py-[4px] text-light" /></label>
             {error ? <div role="alert" className="text-bright">{error}</div>
                 : is_replacing && <div id="save_replaces">There is already one with this name, and it will be replaced.</div>}
-            <div className="text-text">It is only in this browser, and it is lost if you delete its data. Load has it. To keep it in a file, use Download.</div>
+            <div className="text-text">It is only in this browser, and it is lost if you delete its data. Load has it. To keep it in a file, use Graph file in Export.</div>
             {preview.shows_model && <div>Your model is not saved with it, the graph opens with Lee.</div>}
         </form>}
     </Popup>;

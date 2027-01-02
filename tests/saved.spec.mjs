@@ -1,19 +1,19 @@
 // The graphs that the person saves in the browser.
-import { test, expect } from './editor.mjs';
+import { test, expect, useMenu } from './editor.mjs';
 
 const content = (page) => page.evaluate(() => JSON.parse(JSON.stringify(vik.app.document.getContent())));
 const types = (page) => page.evaluate(() => ['material', 'postprocess'].map((name) => vik.app.graphs[name]._nodes.map(({ type }) => type).sort()));
 const dialog = (page) => page.getByRole('dialog', { name: 'Save in the Browser' });
 const cards = (page) => page.locator('#saved_graphs li');
 const names = (page) => cards(page).evaluateAll((items) => items.map((item) => item.dataset.name));
-const load = (page) => page.locator('#load_graph').click();
+const load = (page) => useMenu(page, 'load_graph');
 const closeWindow = async (page) => {
     await page.locator('#w2ui-popup .title-button').click();
     await expect(page.locator('#w2ui-popup')).toHaveCount(0);
 };
 
 async function save(page, name) {
-    await page.locator('#save_graph').click();
+    await useMenu(page, 'save_graph');
     await dialog(page).getByRole('textbox').fill(name);
     await page.keyboard.press('Enter');
     await expect(dialog(page)).toHaveCount(0);
@@ -50,7 +50,7 @@ test('the same name replaces it, and another graph does not have the name', asyn
     const [lava] = await types(page);
     await save(page, 'One');
     await page.evaluate(() => vik.app.files.openGraph('glass.json'));
-    await page.locator('#save_graph').click();
+    await useMenu(page, 'save_graph');
     await expect(dialog(page).getByRole('textbox')).toHaveValue('');
     await expect(dialog(page).getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
     await dialog(page).getByRole('textbox').fill('One');
@@ -120,7 +120,7 @@ test('without space it says it, and what was saved stays', async ({ editor, page
             } catch { /* now with less */ }
         }
     });
-    await page.locator('#save_graph').click();
+    await useMenu(page, 'save_graph');
     await dialog(page).getByRole('textbox').fill('Two');
     await page.keyboard.press('Enter');
     await expect(dialog(page).getByRole('alert')).toContainText('no space left');

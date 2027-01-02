@@ -6,7 +6,7 @@ const isFinger = ({ pointerType }) => pointerType === 'touch' || pointerType ===
  */
 export function followMouse(onMove, onEnd) {
     const controller = new AbortController();
-    const listen = (name, handler, only = () => true) => window.addEventListener(name, (event) => { if (only(event)) handler(event); }, { signal: controller.signal });
+    const listen = (name, handler, only = () => true) => window.addEventListener(name, (event) => { if (only(event)) handler(event); }, { signal: controller.signal, capture: true }); // the graph stops what happens over it
     const move = (event) => {
         event.preventDefault();
         onMove(event);

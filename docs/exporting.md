@@ -2,7 +2,7 @@
 
 ## Using the materials in three.js
 
-The Export button opens a window with the files for [three.js](https://threejs.org), to look at them, copy them or download them. If there are several they go in a `.zip`. The kind is the one of "Export as", the arrow at the right of the button, and the preview uses the same code.
+The Export button opens a window with the files for [three.js](https://threejs.org), to look at them, copy them or download them. If there are several they go in a `.zip`. The preview uses the same code as the "Kind" that is chosen there. The window also has the file of the graph and its link, to open it again in the editor.
 
  * **Material** is only the material, to use it in your own scene. With `Images`, `textures.js` has their addresses: `createMaterial(await loadTextures(urls))`.
  * **React component** is the material for [React Three Fiber](https://r3f.docs.pmnd.rs) 9: `<mesh><sphereGeometry /><GraphMaterial /></mesh>`. Node materials need `WebGPURenderer` in the `gl` of `<Canvas>`. With `npm project`, `App.jsx` and `stage.js` are an example of it.

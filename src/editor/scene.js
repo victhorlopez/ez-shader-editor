@@ -25,7 +25,7 @@ export const settings = [
     { name: 'depth_write', is_flag: true, value: true },
     { name: 'alpha_threshold', group: 'Material', value: 0.5, min: 0, max: 1, agent: 'for the alpha clip of Output' },
 
-    { name: 'environment_name', group: 'Environment', value: 'default' },
+    { name: 'environment_name', value: 'default' },
     { name: 'environment_intensity', group: 'Environment', value: 1, min: 0, max: 3, needs_lighting: true,
         agent: 'how strong the light and the reflections of the environment are, 1 is the normal. Only for node materials, like the next two' },
     { name: 'environment_rotation', group: 'Environment', value: 0, min: 0, max: 360, needs_lighting: true, agent: 'degrees around the vertical axis, to move the reflections' },
@@ -40,19 +40,20 @@ export const default_scene_properties = getValues(settings.filter(({ is_flag }) 
 // These never come from the graph that was open before
 export const default_environment_properties = getValues(settings.filter(({ needs_lighting }) => needs_lighting));
 
-// Each renderer has to have all of them. `is_flat` is for the ones on the floor, that are only seen from above
+// Each renderer has to have all of them. `is_flat` is for the ones on the floor, that are only seen from above. The ones with `is_hidden`
+// are for a few examples: they are only in the list of the preview while a graph uses them
 export const meshes = [
-    { id: 'sphere', icon: 'fa-globe', label: 'Sphere' },
-    { id: 'shaderball', icon: 'fa-dot-circle-o', label: 'Shader ball' },
-    { id: 'box', icon: 'fa-cube', label: 'Cube' },
-    { id: 'plane', icon: 'fa-square-o', label: 'Plane' },
-    { id: 'floor', icon: 'fa-minus', label: 'Floor', is_flat: true },
-    { id: 'pool', icon: 'fa-tint', label: 'Pool, to see through water', is_flat: true },
-    { id: 'torus', icon: 'fa-circle-o', label: 'Torus' },
-    { id: 'lee', icon: 'fa-user', label: 'Lee' },
-    { id: 'suzanne', icon: 'fa-smile-o', label: 'Suzanne' },
-    { id: 'grass', icon: 'fa-leaf', label: 'Blade of grass' },
-    { id: 'gem', icon: 'fa-diamond', label: 'Cut stone' },
+    { id: 'sphere', label: 'Sphere' },
+    { id: 'shaderball', label: 'Shader ball' },
+    { id: 'box', label: 'Cube' },
+    { id: 'plane', label: 'Plane' },
+    { id: 'floor', label: 'Floor', is_flat: true },
+    { id: 'pool', label: 'Pool, to see through water', is_flat: true, is_hidden: true },
+    { id: 'torus', label: 'Torus' },
+    { id: 'lee', label: 'Lee' },
+    { id: 'suzanne', label: 'Suzanne', is_hidden: true },
+    { id: 'grass', label: 'Blade of grass', is_hidden: true },
+    { id: 'gem', label: 'Cut stone', is_hidden: true },
 ];
 export const default_mesh = 'lee';
 export const model_mesh = 'drop_mesh'; // the one of the person, see model.js

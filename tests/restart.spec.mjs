@@ -1,5 +1,5 @@
 // The tests share a page, where the editor starts again for each one (see SharedPage in editor.mjs). It has to be the same as loading it.
-import { test, expect } from './editor.mjs';
+import { test, expect, useMenu } from './editor.mjs';
 
 // What is seen and what is saved
 function look(page) {
@@ -58,7 +58,7 @@ test('starting again is the same as loading the page', async ({ editor, page, sh
         await vik.agent.run('get_graph');
     });
     expect(await page.evaluate(() => vik.app.preview.shows_model)).toBe(true);
-    await page.locator('#clean_graph').click(); // a popup is left open
+    await useMenu(page, 'clean_graph'); // a popup is left open
     await shared.clean(page.viewportSize());
     expect(shared.must_load).toBe(false);
 

@@ -237,8 +237,8 @@ export class Editor {
         if (signal.aborted) return;
         const returned = this.gallery.takeReturned();
         const has_opened = returned ? await this.files.open('Your graph', () => returned, { keeps_places: true })
-            : hasLink() ? await this.files.openLink(location.hash)
-                : params.has('creation') && await this.#openCreation(params.get('creation'));
+            : await this.files.reopen() || (hasLink() ? await this.files.openLink(location.hash)
+                : params.has('creation') && await this.#openCreation(params.get('creation')));
         // with a link that is broken there is also something to see
         if (!has_opened && !signal.aborted) await this.files.openGraph(params.get('graph') || 'reactor_core.json');
         if (signal.aborted) return;

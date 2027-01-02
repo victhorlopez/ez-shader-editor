@@ -1,9 +1,9 @@
 import { followMouse, onPress } from '../followMouse.js';
 import { Splitter } from '../layout/Splitter.jsx';
-import { TopBar } from '../panels/TopBar.jsx';
+import { MainMenu } from '../panels/MainMenu.jsx';
+import { LiveUpdateOff } from '../panels/TopBar.jsx';
 import { useCommands } from '../useCommands.js';
 import { useEditor } from '../useEditor.js';
-import { Menu } from './Menu.jsx';
 
 const tabs = [
     { id: 'Palette', icon: 'fa-plus', title: 'Add' },
@@ -19,17 +19,15 @@ function Button({ icon, title, ...props }) {
     return <button type="button" className="phone-button" title={title} aria-label={title} {...props}><i className={`fa ${icon}`} /></button>;
 }
 
-// What is used all the time. The menu has the bar of the big screens, so nothing is missing here
+// What is used all the time. The menu has the rest of the bar of the big screens, so nothing is missing here
 function Bar() {
-    const [load, undo, redo, share] = useCommands(['load_graph', 'undo', 'redo', 'share']);
+    const [undo, redo, export_code] = useCommands(['undo', 'redo', 'export_code']);
     return <div id="phone_bar">
-        <Button id="phone_load" icon="fa-folder-open-o" title="Load" onClick={load.run} />
+        <MainMenu className="phone-button" others={['use_agent', 'publish']} />
+        <LiveUpdateOff />
         <Button id="phone_undo" icon="fa-undo" title="Undo" disabled={undo.is_disabled} onClick={undo.run} />
         <Button id="phone_redo" icon="fa-repeat" title="Redo" disabled={redo.is_disabled} onClick={redo.run} />
-        <Button id="phone_share" icon="fa-link" title="Share" onClick={share.run} />
-        <Menu id="phone_more" icon="fa-ellipsis-h" title="More" closes_on_use>
-            <TopBar />
-        </Menu>
+        <Button id="phone_export" icon={export_code.icon} title="Export" onClick={export_code.run} />
     </div>;
 }
 

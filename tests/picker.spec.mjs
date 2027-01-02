@@ -1,7 +1,7 @@
 // The search and the filters of the examples.
 import fs from 'node:fs';
 import { readCatalog } from '../catalog.mjs';
-import { test, expect } from './editor.mjs';
+import { test, expect, useMenu } from './editor.mjs';
 
 const catalog = readCatalog();
 const getNames = (examples) => examples.map(({ name }) => name);
@@ -10,7 +10,7 @@ const filters = (page) => page.locator('#graph_filters');
 
 async function openMenu(editor, page) {
     await editor.open();
-    await page.locator('#load_graph').click();
+    await useMenu(page, 'load_graph');
     await expect.poll(() => shown(page)).toEqual(getNames(catalog));
 }
 
@@ -80,7 +80,7 @@ test('the demos are hidden when choosing a material', async ({ editor, page }) =
 test.describe('what is replaced', () => {
     const part = (page, name) => page.locator('#graph_parts').getByRole('checkbox', { name, exact: true });
     const card = (page, name) => page.locator(`#popup-list #${name}`);
-    const load = (page) => page.locator('#load_graph').click();
+    const load = (page) => useMenu(page, 'load_graph');
     const types = (page) => page.evaluate(() => ['material', 'postprocess'].map((name) => vik.app.graphs[name]._nodes.map(({ type }) => type).sort()));
     const active = (page) => page.evaluate(() => vik.app.graphs.active_name);
     const saved = (page) => page.evaluate(() => JSON.parse(JSON.stringify(vik.app.document.getContent())));
