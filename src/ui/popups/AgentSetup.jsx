@@ -35,7 +35,7 @@ export function AgentSetup({ onClosed }) {
             <ol key={id} className="my-[10px] pl-[22px]">{agent.steps.map((step) => <Step key={step.text} {...step} />)}</ol>
             <ul className="my-[10px] pl-[22px] text-text">
                 {agent.notes.map((note) => <li key={note}>{note}</li>)}
-                <li>To continue a graph that is open here, press Share and give the link to the agent.</li>
+                <li>To continue a graph that is open here, press Copy link in Export and give it to the agent.</li>
             </ul>
         </div>
     </Popup>;

@@ -1,5 +1,5 @@
 // The graph that changes the image of the whole scene, next to the one of the material
-import { test, expect, waitForHistory, waitForPreviews } from './editor.mjs';
+import { test, expect, waitForHistory, waitForPreviews, useMenu, usePreviewSwitch } from './editor.mjs';
 
 test.beforeEach(({ renderer }) => test.skip(renderer !== 'three-nodes', 'only the node materials can draw them'));
 
@@ -46,7 +46,10 @@ test('the tabs show the two graphs in the same canvas, each one with its nodes a
     await look(page, 'before');
     expect((await types(page)).postprocess).toEqual(untouched);
     expect(await page.evaluate(() => vik.app.compiler.has_effect), 'it is not drawn while it changes nothing').toBe(false);
+    await page.locator('#preview_menu').click();
+    await expect(page.locator('#grid')).toBeVisible();
     await expect(page.locator('#postprocess')).toHaveCount(0);
+    await page.keyboard.press('Escape');
     const place = () => page.evaluate(() => {
         const { ds, selected_nodes, graph } = vik.app.graph_view.canvas;
         return [ds.scale, ...ds.offset, Object.keys(selected_nodes), graph === vik.app.graph];
@@ -99,7 +102,9 @@ test('both graphs can be changed, and both are seen', async ({ editor, page }) =
     await tab(page, 'Post-FX Graph').click();
     await number(0);
     await expect.poll(() => editor.previewColor()).toEqual([0, 0, 0]);
+    await page.locator('#preview_menu').click();
     await expect(page.locator('#postprocess')).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.evaluate(() => vik.app.graph.remove(vik.app.graph.findNodesByType('constants/Number')[0]));
     await number(0, 'math/OneMinus');
     await expect.poll(() => editor.previewColor()).toEqual([0, 0, 0]);
@@ -149,11 +154,11 @@ test('New starts everything again, or only the post-process', async ({ editor, p
     await editor.open('lee.json');
     const { material } = await types(page);
     await openExample(page, 'outline.json');
-    await page.locator('#clean_graph').click();
+    await useMenu(page, 'clean_graph');
     await page.locator('#new_postprocess').click();
     await expect.poll(() => types(page)).toEqual({ material, postprocess: untouched });
     await openExample(page, 'outline.json');
-    await page.locator('#clean_graph').click();
+    await useMenu(page, 'clean_graph');
     await page.locator('#new_material').click();
     await expect.poll(() => types(page)).toEqual({ material: ['core/Output'], postprocess: untouched });
     expect(await page.evaluate(() => vik.app.document.kind)).toBe('material');
@@ -191,10 +196,10 @@ test('each example changes the image, and can be turned off', async ({ editor, p
         await editor.expectCompiled();
         await look(page, name);
         expect(await compare(page, 'material', name), name).toBeGreaterThan(0.2);
-        await page.locator('#postprocess').click();
+        await usePreviewSwitch(page, 'postprocess');
         await look(page, 'off');
         expect(await compare(page, 'material', 'off'), `${name} without it`).toBeLessThan(0.05);
-        await page.locator('#postprocess').click();
+        await usePreviewSwitch(page, 'postprocess');
     }
 });
 

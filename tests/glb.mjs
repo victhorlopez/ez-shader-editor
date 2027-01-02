@@ -53,8 +53,7 @@ export function createGlb({ nodes, meshes, roots, ...others }) {
 }
 
 export async function chooseModel(page, name, buffer) {
-    await page.locator('#open_mesh').scrollIntoViewIfNeeded();
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#open_mesh').click()]);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#mesh_select').selectOption('open')]);
     await chooser.setFiles({ name, mimeType: 'application/octet-stream', buffer });
 }
 

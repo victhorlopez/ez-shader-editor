@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { saveFile } from '../saveFile.js';
 import { useEditor } from '../useEditor.js';
 import { Popup } from './Popup.jsx';
 
@@ -8,12 +9,7 @@ export function Download({ onClosed }) {
     const [has_model, setModel] = useState(true);
 
     async function save() {
-        const { name, url } = await editor.files.saveGraphFile(has_model);
-        const link = document.createElement('a');
-        link.download = name;
-        link.href = url;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        saveFile(await editor.files.saveGraphFile(has_model));
     }
 
     return <Popup title="Download" width={450} height={220} onClosed={onClosed} footer={(close) => <>

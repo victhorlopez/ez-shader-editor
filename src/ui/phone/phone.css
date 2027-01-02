@@ -76,82 +76,14 @@
     white-space: nowrap;
 }
 
-/* ---- The menus, with the buttons of the big screens in a grid */
+/* ---- Over the preview */
 
-.phone .phone-menu {
-    position: absolute;
-    z-index: 123;
-    border: 1px solid var(--color-line);
-    border-radius: 6px;
-    background: var(--color-panel);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
-}
-
-.phone #phone_bar .phone-menu {
-    top: 48px;
-    right: 6px;
-    width: min(330px, calc(100vw - 12px));
-    max-height: calc(100vh - 56px);
-    overflow: auto;
-}
-.phone .phone-menu > div:has(#top-buttons) {
-    position: static;
-    height: auto;
-}
-.phone #top-buttons {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1px;
-    margin: 0;
-}
-.phone #top-buttons > div {
-    width: auto;
-    height: 58px;
-    padding-top: 6px;
-    border: 0;
-    font-size: 13px;
-}
-.phone #top-buttons > div:has(#renderer_select) {
-    flex-direction: column;
-    justify-content: flex-start;
-    padding-top: 10px;
-}
-.phone #top-buttons > div:has(#renderer_select)::after {
-    content: 'Export as';
-}
-.phone #top-buttons i {
-    margin-bottom: 4px;
-    font-size: 18px;
-}
-
-.phone .mesh-menu {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    z-index: 1;
-}
-.phone .mesh-menu > .phone-button {
-    border-radius: 6px;
-    background: rgba(34, 34, 34, 0.7);
-}
-.phone .mesh-menu .phone-menu {
-    top: 48px;
-    right: 0;
-}
-.phone .mesh-menu #mesh-changer {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(6, 44px);
-}
-.phone #mesh-changer > div {
-    float: none;
-    margin: 0;
-}
-.phone #mesh-changer a {
-    display: grid;
+.phone .preview-button {
     height: 40px;
-    place-items: center;
-    font-size: 20px;
+    font-size: 16px;
+}
+.phone button.preview-button {
+    width: 44px;
 }
 
 /* ---- The panels */

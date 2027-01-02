@@ -45,7 +45,7 @@ export function applyScene(editor, { mesh, material, light_color, light_directio
     const { document: { scene_properties }, preview: { view } } = editor;
     const choose = (value, choices, name) => readValue({ type: 'choice', choices }, value, name);
     if (material !== undefined) {
-        if (!editor.compiler.material_types) throw new ToolError('Only node materials have a kind, and the editor is showing a raw shader. The person can change it in "Export as"');
+        if (!editor.compiler.material_types) throw new ToolError('Only node materials have a kind, and the editor is showing a raw shader. The person can change it in "Kind", in the window of Export');
         editor.graphs.material.material = choose(material, editor.compiler.material_types.map(({ id }) => id), 'material');
     }
     if (light_color !== undefined) scene_properties.color = readColor(light_color, 'light_color');
@@ -58,7 +58,7 @@ export function applyScene(editor, { mesh, material, light_color, light_directio
         if (value === undefined) continue;
         const setting = listed.find((setting) => setting.name === name);
         if (!setting) throw new ToolError(`set_scene has nothing called "${name}"`);
-        if (setting.needs_lighting && !editor.preview.has_lighting) throw new ToolError(`${name} is only for node materials, and the editor is showing a raw shader. The person can change it in "Export as"`);
+        if (setting.needs_lighting && !editor.preview.has_lighting) throw new ToolError(`${name} is only for node materials, and the editor is showing a raw shader. The person can change it in "Kind", in the window of Export`);
         const object = getObject(editor, setting);
         object[name] = readValue(describe(object, name, setting), value, name);
     }

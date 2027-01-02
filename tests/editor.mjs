@@ -175,8 +175,9 @@ class Editor {
         }, [graph === 'empty_graph.json', has_images]);
     }
 
+    // Compiles now, also without the live update
     apply() {
-        return this.page.locator('#apply').click();
+        return this.page.evaluate(() => { vik.app.compiler.compile(true); });
     }
 
     // The app shows a plain material when the generated shader does not compile. A node material has only one code.
@@ -268,6 +269,30 @@ class Editor {
     property(name) {
         return this.page.locator('#Details li.cr').filter({ has: this.page.getByText(name, { exact: true }) });
     }
+}
+
+// One of the commands of the menu
+export async function useMenu(page, id) {
+    await page.locator('#main_menu').click();
+    await page.locator(`#main_menu_content #${id}`).click();
+}
+
+// One of the switches in the settings of the preview
+export async function usePreviewSwitch(page, id) {
+    await page.locator('#preview_menu').click();
+    await page.locator(`#preview_settings #${id}`).click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#preview_settings')).toHaveCount(0);
+}
+
+// The same as the list "Kind" of the window to export
+export const chooseKind = (page, id) => page.evaluate((id) => { vik.app.preview.chooseRenderer(id); }, id);
+export const getKind = (page) => page.evaluate(() => vik.app.preview.renderer_id);
+
+// What is in the window to export that is not code: save_file, share
+export async function useExport(page, id) {
+    await page.locator('#export_code').click();
+    await page.locator(`#export #${id}`).click();
 }
 
 // Chooses what to export, and saves the file. Only the code of the material, without `choices`
