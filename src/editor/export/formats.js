@@ -41,6 +41,9 @@ export const choices = {
 const text = (path, text) => text ? [{ path, text }] : [];
 
 // The modules of the preview that are around the material, in the order that they need
+// The raw shaders have their own light: for them the environment is only the skybox
+const usesEnvironment = ({ renderer, view }, { environment }) => environment && !!(renderer.has_lighting || view.show_skybox);
+
 async function createStage({ shader, renderer, view }, assets, { has_environment, is_hdr }) {
     const { modules, file } = await renderer.getMesh(view);
     const mesh_url = file === null ? null : await assets.add(file.path, new Blob([file.data], { type: file.type }));
@@ -108,7 +111,8 @@ const react_material = {
     choices: { images: {}, vite: {}, postprocess: { with: 'vite' }, environment: { with: 'vite' }, controls: { with: 'vite' }, graph: {}, single: {} },
     is_project: true,
     async create(source, options, assets) {
-        const { images, environment, vite, single } = options;
+        const { images, vite, single } = options;
+        const environment = usesEnvironment(source, options);
         const { file, renderer } = source;
         const component = react.writeComponent(source);
         const effects = getEffects(source, options);
@@ -129,7 +133,8 @@ const react_postprocess = {
     choices: { images: {}, vite: {}, environment: { with: 'vite' }, controls: { with: 'vite' }, graph: {}, single: {} },
     is_project: true,
     async create(source, options, assets) {
-        const { images, environment, vite, single } = options;
+        const { images, vite, single } = options;
+        const environment = usesEnvironment(source, options);
         const { file, renderer } = source;
         const effect = getEffectFile(source);
         const component = react.writeEffectComponent(effect);
@@ -149,7 +154,8 @@ const scene = {
     choices: { images: {}, postprocess: {}, environment: {}, controls: {}, vite: {}, graph: {}, single: {} },
     is_project: true,
     async create(source, options, assets) {
-        const { images, environment, controls, vite, single } = options;
+        const { images, controls, vite, single } = options;
+        const environment = usesEnvironment(source, options);
         const { file, renderer } = source;
         const { three_version } = renderer;
         const effects = getEffects(source, options);

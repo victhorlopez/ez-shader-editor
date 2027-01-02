@@ -9,6 +9,7 @@ import { default_flags, default_mesh, getEnvironment, model_mesh } from './scene
 import { getSize } from './size.js';
 
 const default_environment = 'miramar_large';
+const default_background = { show_grid: true, show_skybox: false }; // a graph only saves what is not like this
 const SETTLE = 1000; // milliseconds that it is still drawn after a change: three.js loads some images of its effects later, and does not say it
 
 export class Preview {
@@ -17,8 +18,7 @@ export class Preview {
         mesh: default_mesh,
         camera: null, // [x, y, z] of where it starts, for the graphs that have to be seen from another place
         flags: { ...default_flags },
-        show_grid: true,
-        show_skybox: true,
+        ...default_background,
         show_postprocess: true,
         show_light: true, // these three are only to look at the material: they are not saved, and not all the renderers have them
         show_environment: true,
@@ -33,7 +33,7 @@ export class Preview {
     #kept; // {id, renderer} of the editor that was here before
     #request = 0; // changes when another renderer is chosen
     #pixel_ratio = window.devicePixelRatio;
-    #background = { show_grid: true, show_skybox: true }; // what the person chose, for the graphs that do not say it
+    #background = { ...default_background }; // what the person chose, for the graphs that do not say it
     #model = null; // the mesh of the person, see model.js
     #model_request = 0; // changes when the mesh has to be another one
     #element = null; // where the canvas of the renderer is
@@ -169,7 +169,7 @@ export class Preview {
         const { mesh, camera, flags } = this.view;
         const content = { mesh };
         if (camera) content.camera = camera;
-        for (const name of Object.keys(this.#background)) if (!this.view[name]) content[name] = false;
+        for (const [name, usual] of Object.entries(default_background)) if (this.view[name] !== usual) content[name] = this.view[name];
         content.node_flags = flags;
         return content;
     }
@@ -180,7 +180,7 @@ export class Preview {
         this.view.mesh = typeof content.mesh === 'string' ? content.mesh : this.view.mesh;
         if (this.view.mesh === model_mesh && !this.#model) this.view.mesh = default_mesh; // it was of another visit
         this.view.camera = readCamera(content);
-        // a graph can hide the grid and the skybox
+        // a graph can show or hide the grid and the skybox
         for (const [name, chosen] of Object.entries(this.#background)) this.view[name] = typeof content[name] === 'boolean' ? content[name] : chosen;
     }
 

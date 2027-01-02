@@ -60,7 +60,7 @@ for (const [part, names] of inParts(Object.keys(changes), 4)) test(`it is not dr
 });
 
 test('what uses the time is always drawn', async ({ editor, page }) => {
-    await editor.open('animated_material.json');
+    await editor.open('lava.json');
     await count(page);
     await page.waitForTimeout(1500); // more than what it is drawn after a change
     expect(await page.evaluate(async () => {
