@@ -253,6 +253,8 @@ Each material is one of the types of three.js, chosen in the Output node:
 
 ## Documentation
 
+- [Every node](https://nodeshaders.com/docs/nodes/), with its inputs, outputs, properties and examples
+- [Getting started](docs/start.md)
 - [Exporting materials and post-processes](docs/exporting.md)
 - [Using the editor](docs/editor.md): patterns, water, volumes, materials inside other graphs, instances and light
 - [Making materials with an AI agent](docs/agents.md)

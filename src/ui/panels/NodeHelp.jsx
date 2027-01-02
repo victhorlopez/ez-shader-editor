@@ -1,5 +1,5 @@
 import { LiteGraph } from '../../editor/libraries.js';
-import { getHelp, getInputName, getOutputName, isValue } from '../../editor/catalog.js';
+import { getDocsPage, getHelp, getInputName, getOutputName, isValue } from '../../editor/catalog.js';
 
 function List({ title, rows }) {
     if (!rows.length) return null;
@@ -26,5 +26,6 @@ export function NodeHelp({ node }) {
         <List title="Inputs" rows={slots(node.inputs, inputs, getInputName)} />
         <List title="Outputs" rows={slots(node.outputs, outputs, getOutputName).filter((row, i) => isValue(node.outputs[i]))} />
         <List title="What can be changed" rows={Object.entries(properties).filter(([name]) => name in node.properties)} />
+        <p className="mt-[8px] mb-0"><a href={`../docs/${getDocsPage(node.type)}`} target="_blank" className="text-accent">More in the documentation</a></p>
     </div>;
 }

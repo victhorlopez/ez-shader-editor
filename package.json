@@ -7,6 +7,7 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "vite build --watch",
+    "docs": "node docs-pages.mjs",
     "thumbnails": "node thumbnails.mjs",
     "lint": "eslint .",
     "test": "npm run build && npm run lint && npm test --prefix libs/ez-node-shaderlib && playwright test"
@@ -19,6 +20,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
+    "marked": "^18.4.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",

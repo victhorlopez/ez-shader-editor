@@ -5,6 +5,7 @@ playwright-report/
 # Made by npm run build. The other files of the external folders are not.
 /graphs/catalog/catalog.json
 /materials.html
+/docs-html/
 /js/editor.bundle.js
 /js/gallery.*.bundle.js
 /css/editor.css
