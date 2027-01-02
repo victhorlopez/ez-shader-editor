@@ -100,7 +100,7 @@ The Share button copies a link with the whole graph inside. Opening it, or pasti
 
 The Publish button shares the graph in the gallery, with an image of the preview. It needs sign-in, and the graph waits in the tab while the person is in the page of GitHub or Google. `?creation=` with the id of a material opens it.
 
- * The code that talks to the backend is the one of [ez-gallery](https://github.com/victhorlopez/ez-gallery), in `libs/`. Its `src/settings.js` says where the backend is, and without one the button is not there. `src/editor/gallery.js` has the rest.
+ * The code that talks to the backend is the one of [ez-gallery](https://github.com/nodeshaders/ez-gallery), in `libs/`. Its `src/settings.js` says where the backend is, and without one the button is not there. `src/editor/gallery.js` has the rest.
  * The graph keeps in `creation` the id of the material that it was opened from. So publishing it again is another version if it is of the same person, and a remix if it is not. The remix has the address of the other one in `based_on`.
  * As in a link, it only has the images and the models that come with the editor. With others it can't be published.
  * To try it in your computer, start `ez-backend` and then `npm run dev:backend` in `ez-gallery`, with `EDITOR_DIR` in the folder of this editor.

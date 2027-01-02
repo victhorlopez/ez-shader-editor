@@ -36,5 +36,5 @@ test('materials.html has every example without JavaScript, and its links and ima
     const list = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
     expect(list.itemListElement).toHaveLength(catalog.length);
     for (const { url } of list.itemListElement) expect(ids).toContain(new URL(url).hash.slice(1));
-    expect(html).toContain('<link rel="canonical" href="https://victhorlopez.github.io/editor/materials.html"/>');
+    expect(html).toContain('<link rel="canonical" href="https://nodeshaders.com/editor/materials.html"/>');
 });
