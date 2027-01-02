@@ -141,8 +141,8 @@ test('images and examples are used by name', async ({ editor, page }) => {
 
 test('the scene is changed', async ({ editor, page, renderer }) => {
     await editor.open('empty_graph.json');
-    const { scene } = await run(page, 'set_scene', { mesh: 'box', light_color: '#ff0000', light_direction: [0, 1, 0], environment: 'stormydays_large', show_grid: false, blending: true });
-    expect(scene).toMatchObject({ mesh: 'box', light_color: '#ff0000', light_direction: [0, 1, 0], environment: 'stormydays_large', show_grid: false, blending: true });
+    const { scene } = await run(page, 'set_scene', { mesh: 'box', light_color: '#ff0000', light_direction: [0, 1, 0], environment: 'overcast', show_grid: false, blending: true });
+    expect(scene).toMatchObject({ mesh: 'box', light_color: '#ff0000', light_direction: [0, 1, 0], environment: 'overcast', show_grid: false, blending: true });
     expect((await run(page, 'set_scene', { light_direction: [0, 0, 0] })).error).toContain('light_direction');
     expect((await run(page, 'set_scene', { mesh: 'house' })).error).toContain('suzanne');
     const { error, scene: { material } = {} } = await run(page, 'set_scene', { material: 'toon' });

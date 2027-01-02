@@ -177,7 +177,7 @@ test('Share says what is not in the link before copying it', async ({ editor, pa
     await useExport(page, 'share');
     const share = page.getByRole('dialog', { name: 'Share' });
     await expect(share.locator('li')).toHaveText(['lava', 'my photo']);
-    await expect(share).toContainText('Lee');
+    await expect(share).toContainText('a sphere');
     await share.getByRole('button', { name: 'Cancel' }).click();
     await expect(share).toHaveCount(0);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('before');
@@ -186,7 +186,7 @@ test('Share says what is not in the link before copying it', async ({ editor, pa
     await share.getByRole('button', { name: 'Copy Link' }).click();
     await expect(page.locator('#link_copied')).toBeVisible();
     const content = unpack(await page.evaluate(() => navigator.clipboard.readText()));
-    expect(content.mesh).toBe('lee');
+    expect(content.mesh).toBe('sphere');
     // the one of the editor would be seen instead of it
     expect(content.nodes.filter(({ type }) => type.startsWith('texture/')).map(({ properties }) => [properties.name, properties.texture_url])).toEqual([['lava_2', ''], ['my photo', '']]);
     expect(await page.evaluate(() => [vik.app.preview.view.mesh, testGraph.findNodesByType('texture/TextureSample')[0].properties.name])).toEqual(['drop_mesh', 'lava']); // here it is the same

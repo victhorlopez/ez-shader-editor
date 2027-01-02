@@ -1,4 +1,5 @@
 // What a saved graph is, in files, links and the browser. Everything that is opened goes through readContent.
+import { getCurrentUrl } from './assets.js';
 import { LiteGraph } from './libraries.js';
 
 /**
@@ -36,6 +37,7 @@ export function readContent(data) {
     const read = (graph) => {
         if (!isObject(graph) || !Array.isArray(graph.nodes) || !graph.nodes.every(isObject)) throw new Error('It is not a graph');
         for (let from = format; from < FORMAT; ++from) upgrades[from](graph);
+        for (const { properties } of graph.nodes) if (typeof properties?.texture_url === 'string') properties.texture_url = getCurrentUrl(properties.texture_url);
         for (const { type } of graph.nodes) if (!Object.hasOwn(LiteGraph.registered_node_types, type)) unknown.add(String(type));
         for (const material of Object.values(graph.materials || {})) read(material?.graph);
         if (graph.postprocess !== undefined && !Array.isArray(graph.postprocess)) throw new Error('Its post-processes are not valid');

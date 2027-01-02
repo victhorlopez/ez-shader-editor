@@ -8,6 +8,8 @@ A post-process has its own, in ScreenOutput.
 
 The `.hdr` environments are from [Poly Haven](https://polyhaven.com), that gives them to everyone with the license [CC0](https://polyhaven.com/license): `studio` is [studio_small_08](https://polyhaven.com/a/studio_small_08), `sunset` is [venice_sunset](https://polyhaven.com/a/venice_sunset) and `overcast` is [overcast_soil_puresky](https://polyhaven.com/a/overcast_soil_puresky). `studio` and `overcast` are half as bright as the original ones.
 
+These ones are also from Poly Haven, with the same license: the skies `cloudy`, that is [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), and `night`, that is [qwantani_night_puresky](https://polyhaven.com/a/qwantani_night_puresky), and the textures `snow`, from [snow_02](https://polyhaven.com/a/snow_02), and `cobbles`, from [mossy_cobblestone](https://polyhaven.com/a/mossy_cobblestone).
+
 `Car_paint` and `Carbon_fiber` are based on the [clearcoat example](https://github.com/mrdoob/three.js/blob/master/examples/webgpu_clearcoat.html) of three.js. `carbon.png` and `carbon_normal.png` come from its repository, and `flakes_normal.png` was made with the algorithm of its [FlakesTexture](https://github.com/mrdoob/three.js/blob/master/examples/jsm/textures/FlakesTexture.js). This is its license:
 
 > The MIT License

@@ -1,7 +1,7 @@
 const material = new THREE.MeshPhongNodeMaterial();
 const u_ocean_waves_normal2_texture = textures.u_ocean_waves_normal2_texture || new THREE.Texture();
-const u_violentdays_large_texture = textures.u_violentdays_large_texture || new THREE.CubeTexture();
 const u_cube_default_texture = textures.u_cube_default_texture || new THREE.CubeTexture();
+const u_sunset_texture = textures.u_sunset_texture || new THREE.CubeTexture();
 const u_time = time;
 const v_coord = uv();
 const v_pos = positionWorld;
@@ -20,7 +20,7 @@ const color_Waves_normals = vec4(mul(TBN, sub(mul(texture(u_ocean_waves_normal2_
 normal = normalize(color_Waves_normals.xyz);
 const reflected_vector = reflect(view_dir, normal);
 const float_Specular = float(0.000).toVar();
-const color_Second_sky = cubeTexture(u_violentdays_large_texture, reflected_vector);
+const color_Second_sky = cubeTexture(u_sunset_texture, reflected_vector);
 const color_First_sky = cubeTexture(u_cube_default_texture, reflected_vector);
 const panner_39 = add(v_coord, mul(vec2(1.000, 1.000), u_time));
 const fract_40 = fract(panner_39);

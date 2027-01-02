@@ -1,10 +1,10 @@
 [
-    { "name": "Lee", "kind": "material", "category": "Organic", "tags": ["skin", "head", "portrait"], "description": "Human skin with light that passes through it, from photos of the color, the normals and the shine." },
+    { "name": "Snow", "kind": "material", "category": "Stone & ground", "tags": ["cold", "winter", "ice"], "description": "Snow with blue light that passes through it, from photos of the color, the normals and the shine." },
     { "name": "Reflection", "kind": "material", "category": "Paint & plastic", "tags": ["shiny", "sky", "environment"], "description": "A shiny blue surface that reflects the sky of a cubemap." },
     { "name": "Stylized_water", "kind": "material", "category": "Glass & liquid", "tags": ["sea", "pool", "foam", "caustics", "procedural"], "description": "Clear water with foam at the shore, caustics and refraction, that gets darker where it is deep. It uses no images." },
     { "name": "Glass", "kind": "material", "category": "Glass & liquid", "tags": ["clear", "fresnel"], "description": "Transparent glass that bends what is behind it and reflects more at its edges." },
     { "name": "Lava", "kind": "material", "category": "Stone & ground", "tags": ["fire", "hot"], "description": "Flowing lava, where the hottest parts become white." },
-    { "name": "Rim_lighting", "kind": "material", "category": "Stylized", "tags": ["skin", "head", "fresnel"], "description": "Skin with a bright blue outline of light, made with a Fresnel effect." },
+    { "name": "Rim_lighting", "kind": "material", "category": "Stylized", "tags": ["stones", "moss", "fresnel"], "description": "Mossy stones with a bright blue outline of light, made with a Fresnel effect." },
     { "name": "Leaf", "kind": "material", "category": "Organic", "tags": ["plant", "foliage"], "description": "A leaf cut out of a flat plane with the transparency of its image." },
     { "name": "Lava_rock", "kind": "material", "category": "Stone & ground", "tags": ["bricks", "fire", "hot", "moss"], "description": "Stones with moving lava in the cracks between them, made by mixing two other materials with a mask." },
     { "name": "Wobbly_ball", "kind": "material", "category": "Effects", "tags": ["jelly", "procedural"], "description": "A soft ball that wobbles like jelly, by moving its vertices with a sine wave." },

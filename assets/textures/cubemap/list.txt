@@ -1,8 +1,5 @@
-grimmnight_large.jpg
-miramar_large.jpg
-interstellar_large.jpg
-stormydays_large.jpg
-violentdays_large.jpg
+cloudy.jpg
+night.jpg
 studio.jpg
 sunset.jpg
 overcast.jpg

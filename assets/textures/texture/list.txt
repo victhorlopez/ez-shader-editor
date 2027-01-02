@@ -1,6 +1,9 @@
-lee.jpg
-lee_normal.jpg
-lee_spec.jpg
+snow.jpg
+snow_normal.jpg
+snow_spec.jpg
+cobbles.jpg
+cobbles_normal.jpg
+cobbles_spec.jpg
 grass.jpg
 ancientbrick_albedo.jpg
 ancientbrick_height.jpg

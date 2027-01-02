@@ -34,7 +34,7 @@ test('images are not mirrored in the shader ball', () => {
 
 test('the list has the usual meshes, and the other ones only while a graph uses them', async ({ editor, page }) => {
     const list = () => page.locator('#mesh_select option').evaluateAll((options) => options.map(({ value }) => value));
-    const usual = ['sphere', 'shaderball', 'box', 'plane', 'cloth', 'floor', 'torus', 'lee', 'open'];
+    const usual = ['sphere', 'shaderball', 'box', 'plane', 'cloth', 'floor', 'torus', 'open'];
     await editor.open('empty_graph.json');
     expect(await list()).toEqual(usual);
     await page.evaluate(() => vik.app.files.openGraph('diamond.json'));

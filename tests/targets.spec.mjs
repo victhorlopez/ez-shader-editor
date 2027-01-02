@@ -32,17 +32,17 @@ test('changing the renderer keeps the graph and the view', async ({ editor, page
 
 test('the renderer is remembered', async ({ editor, page, renderer }) => {
     editor.changes_renderer = true;
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await chooseKind(page, others[renderer]);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('ez-shader-editor.export'))).toBe(others[renderer]);
-    await page.goto('/?graph=lee.json');
+    await page.goto('/?graph=snow.json');
     await expect.poll(() => getKind(page)).toBe(others[renderer]);
     await expect(page.locator('#preview_canvas')).toBeVisible();
 });
 
 test('the code that is shown and exported is the one of the renderer', async ({ editor, page, renderer }) => {
     editor.changes_renderer = true;
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     const check = async (current) => {
         expect(await code(page)).toBe((await editor.shader()).fragment);
         const file = await exportShader(page);
@@ -57,7 +57,7 @@ test('the code that is shown and exported is the one of the renderer', async ({ 
     await check(others[renderer]);
 });
 
-for (const graph of ['lee.json', 'glass.json', 'leaf.json']) {
+for (const graph of ['snow.json', 'glass.json', 'leaf.json']) {
     test(`Export for three.js, ${graph}`, async ({ editor, page, renderer }) => {
         test.skip(renderer !== 'three');
         await editor.open(graph);

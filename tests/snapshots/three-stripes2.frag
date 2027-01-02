@@ -10,8 +10,8 @@ uniform vec3 u_light_dir;
 uniform vec4 u_light_color;
 uniform float u_alpha_threshold;
 uniform sampler2D u_ocean_waves_normal2_texture;
-uniform samplerCube u_violentdays_large_texture;
 uniform samplerCube u_cube_default_texture;
+uniform samplerCube u_sunset_texture;
 
 mat3 computeTBN(){
       vec3 dp1 = dFdx( v_pos );
@@ -49,7 +49,7 @@ void main() {
       float float_Specular = 0.000;
       vec3 pixel_normal_ws = normal;
       vec3 reflected_vector = reflect(view_dir,pixel_normal_ws);
-      vec4 color_Second_sky = texture(u_violentdays_large_texture, reflected_vector);
+      vec4 color_Second_sky = texture(u_sunset_texture, reflected_vector);
       vec4 color_First_sky = texture(u_cube_default_texture, reflected_vector);
       float float_44 = mul_Stripes.x;
       vec4 mix_47 = mix(color_First_sky,color_Second_sky,float_44);
