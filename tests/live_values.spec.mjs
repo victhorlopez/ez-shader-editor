@@ -1,8 +1,6 @@
 // The numbers of the nodes are uniforms in the editor, so nothing is compiled when they change. What is exported has them as they are.
 import { test, expect, waitForPreviews } from './editor.mjs';
 
-test.beforeEach(({ renderer }) => test.skip(renderer === 'ez', 'it always compiles'));
-
 // Counts the programs that are compiled from now on
 const countPrograms = (page) => page.evaluate(() => {
     delete vik.start; // the page has to be loaded again after this, see SharedPage in editor.mjs

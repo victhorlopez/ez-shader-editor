@@ -441,7 +441,6 @@ test.describe('on a screen with scaling', () => {
 });
 
 test('the preview uses all the pixels of the screen', async ({ browser, baseURL, renderer }) => {
-    test.skip(renderer === 'ez');
     const page = await browser.newPage({ baseURL, deviceScaleFactor: 2 });
     await page.route((url) => url.hostname !== '127.0.0.1', (route) => route.abort());
     await page.goto(`/?renderer=${renderer}&graph=empty_graph.json`);

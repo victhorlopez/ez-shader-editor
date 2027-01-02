@@ -259,8 +259,7 @@ test('the mouse works the same after a finger', async ({ editor, page }) => {
 });
 
 for (const scale of [1, 0.6]) {
-    test(`a tap on a preview shows its color, until the view moves, with scale ${scale}`, async ({ editor, page, renderer }) => {
-        test.skip(renderer === 'ez', 'it has no previews');
+    test(`a tap on a preview shows its color, until the view moves, with scale ${scale}`, async ({ editor, page }) => {
         const fingers = await openSmall(editor, page, scale);
         await page.evaluate(() => {
             const node = LiteGraph.createNode('coordinates/TextureCoords');

@@ -162,7 +162,7 @@ test('the preview is described', async ({ editor, page }) => {
     await expect(page.locator('#agent_actions img')).toHaveCount(1);
 });
 
-test('the value of any node is read', async ({ editor, page, renderer }) => {
+test('the value of any node is read', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await run(page, 'edit_graph', { changes: [
         { do: 'add', name: 'UV', type: 'coordinates/TextureCoords' },
@@ -174,10 +174,6 @@ test('the value of any node is read', async ({ editor, page, renderer }) => {
     await page.evaluate(() => vik.app.togglePreviews?.()); // they do not have to be seen
     const nodes = ['Half', 'Parts.x', 'Parts.y', 'Hard', 'Alone'];
     const result = await run(page, 'look_at_nodes', { nodes });
-    if (renderer === 'ez') {
-        expect(result.error).toContain('can\'t draw');
-        return;
-    }
     const [half, x, y, hard, alone] = result.values;
     expect(half).toMatchObject({ node: 'Half', type: 'float', same_everywhere: true });
     expect(half.value.average).toBeCloseTo(0.5, 1);
@@ -197,8 +193,7 @@ test('the value of any node is read', async ({ editor, page, renderer }) => {
 
 // their images are still being made then, and with WebGPU they share what is compiled
 for (const part of [1, 2, 3, 4]) {
-    test(`the nodes can be read just after a change, part ${part}`, async ({ editor, page, renderer }) => {
-        test.skip(renderer === 'ez', 'it has no previews');
+    test(`the nodes can be read just after a change, part ${part}`, async ({ editor, page }) => {
         await editor.open('empty_graph.json');
         const wrong = [];
         for (let n = part; n <= 24; n += 4) {
@@ -223,8 +218,7 @@ for (const part of [1, 2, 3, 4]) {
     });
 }
 
-test('reading the nodes does not change the preview or the graph', async ({ editor, page, renderer }) => {
-    test.skip(renderer === 'ez', 'it has no previews');
+test('reading the nodes does not change the preview or the graph', async ({ editor, page }) => {
     await editor.open('lava.json');
     const before = await getContent(page);
     const color = await editor.previewColor();
@@ -354,13 +348,9 @@ const SIDES = [
     { do: 'connect', from: 'Color', to: 'Output.emission' },
 ];
 
-test('the preview is seen from other sides, and the person does not notice it', async ({ editor, page, renderer }) => {
+test('the preview is seen from other sides, and the person does not notice it', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await run(page, 'set_scene', { mesh: 'sphere' });
-    if (renderer === 'ez') {
-        expect((await run(page, 'look_at_preview', { view: 'back' })).error).toContain('renderer');
-        return;
-    }
     const made = await run(page, 'edit_graph', { changes: [{ do: 'add', name: 'Black', type: 'constants/Color', properties: { color: '#000000' } }, { do: 'connect', from: 'Black', to: 'Output.albedo' }, ...SIDES] });
     expect(made.error).toBeUndefined();
     const before = await editor.previewColor();

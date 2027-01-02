@@ -143,10 +143,9 @@ export class Preview {
         return this.setRenderer(id);
     }
 
-    // The ones for the menu: without the hidden ones, unless the address asks for one
+    // The ones for the menu
     getRenderers() {
-        const asked = new URLSearchParams(document.location.search).get('renderer');
-        return Object.entries(renderers).filter(([id, { hidden }]) => !hidden || id === asked).map(([id, { label }]) => ({ id, label }));
+        return Object.entries(renderers).map(([id, { label }]) => ({ id, label }));
     }
 
     // if the light and the environment can be turned off: the raw shaders have their own light
