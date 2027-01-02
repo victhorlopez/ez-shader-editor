@@ -110,7 +110,7 @@ function stopTime(page) {
 const all = { format: 'scene', single: false, images: true, vite: false, environment: true, controls: true };
 
 // with images, a cubemap, a mesh made with code, copies of it, and the pool
-for (const graph of ['lee.json', 'reflection.json', 'instancing_grid.json', 'mossy_bricks.json', 'stylized_water.json']) {
+for (const graph of ['snow.json', 'reflection.json', 'instancing_grid.json', 'mossy_bricks.json', 'stylized_water.json']) {
     test(`the scene of ${graph} looks like the preview`, async ({ editor, page, context }) => {
         await editor.open(graph);
         await stopTime(page);
@@ -161,7 +161,7 @@ test('the raw shader exports the normal image of the .hdr', async ({ editor, pag
 });
 
 test('a scene can be only one file', async ({ editor, page, context }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await editor.expectCompiled();
     const preview = await takePreview(page);
     const { name, data } = await exportFile(page, { ...all, single: true });
@@ -192,7 +192,7 @@ test('the scene runs with the skybox and without it', async ({ editor, page, con
 });
 
 test('without images or environment the scene also runs', async ({ editor, page, context }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     const files = unzip((await exportFile(page, { ...all, images: false, environment: false, controls: false })).data);
     expect(Object.keys(files).filter((name) => name.startsWith('textures/'))).toEqual([]);
     expect(files['main.js'].toString()).not.toContain('OrbitControls');
@@ -200,26 +200,26 @@ test('without images or environment the scene also runs', async ({ editor, page,
 });
 
 test('the material has its images, in files or inside of it', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     const { name, data } = await exportFile(page, { images: true, graph: true, single: false });
     expect(name).toBe('material.zip');
     const files = unzip(data);
-    expect(files['textures/lee.jpg'].equals(fs.readFileSync('assets/textures/texture/lee.jpg'))).toBe(true);
+    expect(files['textures/snow.jpg'].equals(fs.readFileSync('assets/textures/texture/snow.jpg'))).toBe(true);
     expect(JSON.parse(files['graph.json']).nodes.length).toBeGreaterThan(1);
-    expect(files['textures.js'].toString()).toContain("u_lee_texture: new URL('./textures/lee.jpg', import.meta.url).href");
+    expect(files['textures.js'].toString()).toContain("u_snow_texture: new URL('./textures/snow.jpg', import.meta.url).href");
     const single = await exportFile(page, { images: true, single: true });
     expect(single.name).toMatch(/^(material|shader)\.three\.js$/);
     const loaded = await page.evaluate(async (content) => {
         const module = await import(URL.createObjectURL(new Blob([content], { type: 'text/javascript' })));
         const textures = await module.loadTextures(module.urls);
         module.createMaterial(textures);
-        return textures.u_lee_texture.image.width;
+        return textures.u_snow_texture.image.width;
     }, single.data.toString());
     expect(loaded).toBeGreaterThan(1);
 });
 
 test('the popup shows the files, and remembers the choices', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await page.locator('#export_code').click();
     await expect(page.locator('#export_environment')).toHaveCount(0);
     await page.locator('#export_format_scene').check();
@@ -227,7 +227,7 @@ test('the popup shows the files, and remembers the choices', async ({ editor, pa
     const tab = (name) => page.locator('#export_files').getByRole('tab', { name, exact: true });
     await tab('package.json').click();
     await expect(page.locator('#export_text')).toContainText('"vite"');
-    await tab('textures/lee.jpg').click();
+    await tab('textures/snow.jpg').click();
     await expect(page.locator('#export img')).toBeVisible();
     await expect(page.locator('#export_copy')).toBeDisabled();
     await page.locator('#export_single').check();
@@ -241,7 +241,7 @@ test('the popup shows the files, and remembers the choices', async ({ editor, pa
 
 test('the kind can be changed in the popup', async ({ editor, page, renderer }) => {
     editor.changes_renderer = true;
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await page.locator('#export_code').click();
     const names = { three: 'shader.three.js', 'three-nodes': 'material.three.js' };
     const other = renderer === 'three' ? 'three-nodes' : 'three';
@@ -282,7 +282,7 @@ for (const single of [false, true]) {
     });
 }
 
-for (const graph of ['lee.json', 'instancing_grid.json', 'stylized_water.json']) {
+for (const graph of ['snow.json', 'instancing_grid.json', 'stylized_water.json']) {
     test(`the React component of ${graph} looks like the preview`, async ({ editor, page, context }) => {
         await editor.open(graph);
         await stopTime(page);
@@ -308,7 +308,7 @@ test('the React project has the light and the tone mapping', async ({ editor, pa
 });
 
 test('the React component alone is only the material', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     const files = unzip((await exportFile(page, { format: 'react', images: true, vite: false })).data);
     expect(Object.keys(files)).not.toContain('App.jsx');
     expect(files['textures.js'].toString()).not.toContain('environment_urls');
@@ -316,7 +316,7 @@ test('the React component alone is only the material', async ({ editor, page }) 
 });
 
 test('StackBlitz gets a project that is only text', async ({ editor, page, context }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     let body = null;
     await context.route('https://stackblitz.com/**', (route) => {
         body = route.request().postDataBuffer().toString();
@@ -368,7 +368,7 @@ test.describe('the .glb', () => {
     test.beforeEach(({ renderer }) => test.skip(renderer !== 'three-nodes'));
 
     // a mesh with normal maps, a pattern in the coordinates of a sphere, and the position in the world
-    for (const [graph, mesh, limit] of [['lee.json', null, 4], ['mossy_bricks.json', null, 4], ['mossy_bricks.json', 'sphere', 4], ['material.json', 'torus', 4]]) {
+    for (const [graph, mesh, limit] of [['snow.json', null, 4], ['mossy_bricks.json', null, 4], ['mossy_bricks.json', 'sphere', 4], ['material.json', 'torus', 4]]) {
         test(`${graph} looks like the preview, ${mesh || 'with its mesh'}`, async ({ editor, page }) => {
             await editor.open(graph);
             await stopTime(page);
@@ -382,7 +382,7 @@ test.describe('the .glb', () => {
             }, mesh);
             await editor.expectCompiled();
             const preview = await takePreview(page);
-            const { name, data } = await exportFile(page, { format: 'glb', size: graph === 'lee.json' ? '2048' : '1024' });
+            const { name, data } = await exportFile(page, { format: 'glb', size: graph === 'snow.json' ? '2048' : '1024' });
             expect(name).toBe('model.glb');
             expect(data.toString('latin1', 0, 4)).toBe('glTF');
             const model = await openGlb(page, data, preview.size);
@@ -440,7 +440,7 @@ test.describe('the .glb', () => {
 
 test('the .glb is only for node materials', async ({ editor, page, renderer }) => {
     test.skip(renderer !== 'three');
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await page.locator('#export_code').click();
     await expect(page.locator('#export_format_glb')).toBeDisabled();
 });
@@ -493,7 +493,7 @@ test('a post-process without a material under it has the grey one', async ({ edi
 for (const format of ['scene', 'react']) {
     test(`the ${format} of a material can have its post-process`, async ({ editor, page, context, renderer }) => {
         onlyNodes(renderer);
-        await editor.open('lee.json');
+        await editor.open('snow.json');
         await page.evaluate(() => vik.app.files.openGraph('outline.json'));
         await editor.expectCompiled();
         const both = await takeBoth(page);
@@ -543,7 +543,7 @@ function addTint(page) {
             graph.add(node);
             return node;
         });
-        Object.assign(image.properties, { name: 'lee', texture_url: 'assets/textures/texture/lee.jpg' });
+        Object.assign(image.properties, { name: 'snow', texture_url: 'assets/textures/texture/snow.jpg' });
         number.properties.value = 0.5;
         number.properties.is_global = true;
         number.properties.global_name = 'amount';
@@ -674,7 +674,7 @@ for (const single of [false, true]) {
         await editor.expectCompiled();
         const { name, data } = await exportFile(page, { format: 'postprocess', images: true, single });
         const files = single ? { [name]: data } : unzip(data);
-        expect(Object.keys(files)).toEqual(single ? ['postprocess.js'] : ['postprocess.js', 'textures.js', 'textures/lee.jpg']);
+        expect(Object.keys(files)).toEqual(single ? ['postprocess.js'] : ['postprocess.js', 'textures.js', 'textures/snow.jpg']);
         const draw = (amount) => run(context, { ...others(`import { postProcess_urls } from './${single ? 'postprocess' : 'textures'}.js';
             const create = async (renderer, scene, camera) => {
                 const textures = await file.loadPostProcessTextures(postProcess_urls);

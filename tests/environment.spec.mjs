@@ -27,7 +27,7 @@ test.describe('node materials', () => {
         page.on('request', (request) => request.url().endsWith('.hdr') && loaded.push(request.url().split('/').pop()));
         await editor.open('wood.json');
         expect(loaded).toEqual([]);
-        for (const name of ['studio', 'miramar_large', 'studio']) await choose(page, name);
+        for (const name of ['studio', 'cloudy', 'studio']) await choose(page, name);
         expect(loaded).toEqual(['studio.hdr']);
     });
 
@@ -83,7 +83,7 @@ test.describe('node materials', () => {
 test('a graph that does not say it has the normal light, and wrong values are ignored', async ({ editor, page }) => {
     await editor.open('wood.json');
     await set(page, { environment_intensity: 2, environment_rotation: 45, tone_mapping: 'AgX' });
-    await page.evaluate(async () => vik.app.document.setContent(await (await fetch('graphs/lee.json')).json()));
+    await page.evaluate(async () => vik.app.document.setContent(await (await fetch('graphs/snow.json')).json()));
     expect(await page.evaluate(() => vik.app.preview.view.environment)).toEqual({ intensity: 1, rotation: 0, tone_mapping: 'None' });
     await set(page, { environment_intensity: -3, environment_rotation: null, tone_mapping: 'Other' });
     expect(await page.evaluate(() => vik.app.preview.view.environment)).toEqual({ intensity: 0, rotation: 0, tone_mapping: 'None' });
@@ -100,4 +100,21 @@ test('an agent can change it, only with node materials', async ({ editor, page, 
         expect(result.error).toContain('only for node materials');
         expect((await run({ environment: 'sunset' })).scene.environment).toBe('sunset');
     }
+});
+
+test('a graph with a sky or a mesh that was replaced is opened with another one', async ({ editor, page }) => {
+    await editor.open('glass.json');
+    const result = await page.evaluate(async () => {
+        const graph = await (await fetch('graphs/glass.json')).json();
+        graph.mesh = 'lee';
+        graph.scene_properties.environment_name = 'stormydays_large';
+        const image = graph.nodes.find(({ properties }) => properties?.texture_url);
+        Object.assign(image.properties, { name: 'violentdays_large', texture_url: 'assets/textures/cubemap/violentdays_large.jpg' });
+        vik.app.document.setContent(graph);
+        await vik.app.settle();
+        const { nodes, mesh } = vik.app.document.getContent();
+        return { mesh, url: nodes.find(({ id }) => id === image.id).properties.texture_url, error: vik.app.compiler.material_error };
+    });
+    expect(result).toEqual({ mesh: 'sphere', url: 'assets/textures/cubemap/sunset.jpg', error: null });
+    await expect.poll(() => page.evaluate(() => vik.app.textures.environment)).toBe('cloudy');
 });

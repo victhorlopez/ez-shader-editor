@@ -50,12 +50,11 @@ export const meshes = [
     { id: 'floor', icon: 'fa-minus', label: 'Floor', is_flat: true },
     { id: 'pool', icon: 'fa-tint', label: 'Pool, to see through water', is_flat: true },
     { id: 'torus', icon: 'fa-circle-o', label: 'Torus' },
-    { id: 'lee', icon: 'fa-user', label: 'Lee' },
     { id: 'suzanne', icon: 'fa-smile-o', label: 'Suzanne' },
     { id: 'grass', icon: 'fa-leaf', label: 'Blade of grass' },
     { id: 'gem', icon: 'fa-diamond', label: 'Cut stone' },
 ];
-export const default_mesh = 'lee';
+export const default_mesh = 'sphere';
 export const model_mesh = 'drop_mesh'; // the one of the person, see model.js
 
 // How the environment is seen, for the renderers. The properties can come from the file of someone else

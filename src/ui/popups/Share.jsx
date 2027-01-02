@@ -18,7 +18,7 @@ export function Share({ link, is_left, onCopy, onClosed }) {
                 These images are not in the link, because they do not come with the editor. They will be seen as a plain texture:
                 <ul className="m-0 mt-[4px] pl-[18px]">{missing.map((name) => <li key={name} className="wrap-anywhere">{name}</li>)}</ul>
             </div>}
-            {has_mesh && <div>Your mesh is not in the link, it will be seen with Lee.</div>}
+            {has_mesh && <div>Your mesh is not in the link, it will be seen on a sphere.</div>}
             {is_left && <label>The browser did not let the page copy the link. Copy it from here:
                 <input id="share_link" readOnly autoFocus value={url} onFocus={({ target }) => target.select()}
                     className="mt-[6px] box-border w-full rounded-[3px] border border-line bg-back px-[6px] py-[4px] text-light" /></label>}

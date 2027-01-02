@@ -23,7 +23,7 @@ How it is made, in `src/editor/export`:
     import * as THREE from 'three/webgpu';
     import { createMaterial, loadTextures } from './material.three.js';
 
-    const material = createMaterial(await loadTextures({ u_lee_texture: 'lee.jpg' }));
+    const material = createMaterial(await loadTextures({ u_snow_texture: 'snow.jpg' }));
     scene.add(new THREE.Mesh(geometry, material));
 
 Colors are calculated in linear light, like in three.js and most editors, so the same graph can look different as a raw shader. Images that are colors have to be converted, and the ones with data, like masks or roughness, can't be. The `color_space` property of the texture nodes says which one it is: Auto finds it in the connections, and Color and Data choose it.

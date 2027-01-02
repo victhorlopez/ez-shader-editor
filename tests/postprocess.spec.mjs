@@ -42,7 +42,7 @@ async function connectToOutput(page, type, slot = 0) {
 }
 
 test('the tabs show the two graphs in the same canvas, each one with its nodes and its place', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await look(page, 'before');
     expect((await types(page)).postprocess).toEqual(untouched);
     expect(await page.evaluate(() => vik.app.compiler.has_effect), 'it is not drawn while it changes nothing').toBe(false);
@@ -131,7 +131,7 @@ test('nodes with the same number in both graphs have their own image', async ({ 
 });
 
 test('an error says in which graph it is, also from the other tab', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await tab(page, 'Post-FX Graph').click();
     await connectToOutput(page, 'coordinates/PixelNormalWS');
     const mark = page.getByLabel('It has an error');
@@ -146,7 +146,7 @@ test('an error says in which graph it is, also from the other tab', async ({ edi
 });
 
 test('New starts everything again, or only the post-process', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     const { material } = await types(page);
     await openExample(page, 'outline.json');
     await page.locator('#clean_graph').click();
@@ -184,7 +184,7 @@ test('the image is the one of the scene, and not upside down', async ({ editor, 
 });
 
 test('each example changes the image, and can be turned off', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await look(page, 'material');
     for (const name of EFFECTS) {
         await openExample(page, `${name.toLowerCase()}.json`); // over the same material
@@ -226,12 +226,12 @@ test('an example goes over the material that is open, and a material starts with
     await editor.open('lava.json');
     await page.evaluate(() => { vik.app.preview.setMesh('torus'); });
     const before = await content(page);
-    await openExample(page, 'outline.json'); // it has Lee
+    await openExample(page, 'outline.json'); // it has the cobbles
     const after = await content(page);
     expect({ ...after, post_process: null }).toEqual({ ...before, post_process: null });
     expect((await types(page)).postprocess).toContain('postprocess/SceneDistance');
     expect(await page.evaluate(() => vik.app.document.kind)).toBe('postprocess');
-    await openExample(page, 'lee.json');
+    await openExample(page, 'snow.json');
     expect((await types(page)).postprocess).toEqual(untouched);
     expect(await page.evaluate(() => vik.app.document.kind)).toBe('material');
     // at the start there is none, so it is the one of the file
@@ -248,7 +248,7 @@ test('both graphs are in the file, the link, what is saved in the browser and Un
     expect(saved).toMatchObject({ format: 2, post_process: { kind: 'postprocess' } });
     expect(saved.kind).toBeUndefined();
     const { url } = await page.evaluate(() => vik.app.files.createLink());
-    await openExample(page, 'lee.json');
+    await openExample(page, 'snow.json');
     expect(await page.evaluate((url) => vik.app.files.openLink(url), url)).toBe(true);
     const getNodes = ({ nodes, post_process }) => [nodes, post_process.nodes].map((nodes) => nodes.map(({ id, type, properties }) => [id, type, properties]).sort(([a], [b]) => a - b));
     expect(getNodes(await content(page))).toEqual(getNodes(saved));
@@ -261,7 +261,7 @@ test('both graphs are in the file, the link, what is saved in the browser and Un
 });
 
 test('Undo has the changes of both graphs, and goes to the one that changes', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await waitForHistory(page);
     const add = async () => {
         await page.evaluate(() => { vik.app.graph_view.addNode('math/Mix'); });
@@ -292,9 +292,9 @@ test('the files from before have the two graphs now', async ({ editor, page }) =
     await editor.open('lava.json');
     const old = await page.evaluate(async () => {
         const read = async (name) => (await fetch(`graphs/${name}.json`)).json();
-        const [lee, outline, pixelate, vignette] = await Promise.all(['lee', 'outline', 'pixelate', 'vignette'].map(read));
+        const [snow, outline, pixelate, vignette] = await Promise.all(['snow', 'outline', 'pixelate', 'vignette'].map(read));
         const copy = (name, { subject, ...graph }, is_on) => ({ name, source: name, graph, is_on });
-        return { outline, list: { ...lee, format: 1, postprocess: [copy('Pixelate', pixelate, false), copy('Outline', outline, true), copy('Vignette', vignette, true)] } };
+        return { outline, list: { ...snow, format: 1, postprocess: [copy('Pixelate', pixelate, false), copy('Outline', outline, true), copy('Vignette', vignette, true)] } };
     });
     // a post-process with its material: a file of the person is all of it
     await page.evaluate((data) => vik.app.files.openFile(new File([JSON.stringify(data)], 'outline.json')), old.outline);
@@ -311,7 +311,7 @@ test('the files from before have the two graphs now', async ({ editor, page }) =
 });
 
 test('a file with a graph that is not valid changes nothing', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     await openExample(page, 'outline.json');
     const before = await content(page);
     for (const wrong of [{ post_process: { nodes: 'x' } }, { post_process: undefined, postprocess: [{ graph: { nodes: 'x' } }] }, { post_process: null }]) {
@@ -639,7 +639,7 @@ test('the light of the scene is also the one of the grey material', async ({ edi
 });
 
 test('an agent can change each graph, also the one that is not seen', async ({ editor, page }) => {
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     const run = (name, input = {}) => page.evaluate(async ([name, input]) => (await vik.agent.run(name, input)).result, [name, input]);
     const graph = 'postprocess';
     const { material } = await types(page);

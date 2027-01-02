@@ -30,7 +30,7 @@ function look(page) {
 
 test('starting again is the same as loading the page', async ({ editor, page, shared }) => {
     shared.must_load = true;
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     const loaded = await look(page);
 
     // changes everything that a test can change
@@ -62,7 +62,7 @@ test('starting again is the same as loading the page', async ({ editor, page, sh
     await shared.clean(page.viewportSize());
     expect(shared.must_load).toBe(false);
 
-    await editor.open('lee.json');
+    await editor.open('snow.json');
     const started = await look(page);
     expect(started.state).toEqual(loaded.state);
     const difference = started.pixels.reduce((sum, value, i) => sum + Math.abs(value - loaded.pixels[i]), 0) / started.pixels.length;

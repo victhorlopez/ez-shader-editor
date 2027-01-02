@@ -151,7 +151,7 @@ for (const [name, file, buffer] of [['.glb', 'mine.glb', createGlb({ nodes: [{ m
         }, content);
         await editor.open('empty_graph.json');
         await drop({ ...saved, model: undefined });
-        await expect.poll(() => page.evaluate(() => vik.app.preview.view.mesh)).toBe('lee');
+        await expect.poll(() => page.evaluate(() => vik.app.preview.view.mesh)).toBe('sphere');
         await drop(saved);
         await expect.poll(() => page.evaluate(() => vik.app.preview.shows_model)).toBe(true);
         expect(await page.evaluate(() => vik.app.history.can_undo)).toBe(true);

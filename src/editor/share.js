@@ -5,7 +5,7 @@
  * The images are not inside. A graph only says the name of the ones that come with the editor, and when it is opened they are
  * looked for in the list. An address that somebody wrote in a snippet is never used.
  */
-import { paths } from './assets.js';
+import { getCurrentName, paths } from './assets.js';
 import { default_mesh, model_mesh } from './scene.js';
 
 const MAX_TEXT = 1e6; // characters of a snippet. The ones of the examples have less than 10 000
@@ -88,8 +88,9 @@ export function putImages(content, images) {
     const missing = new Set();
     forEachImage(content, (image) => {
         const name = typeof image.name === 'string' ? image.name : '';
-        const url = is_environment(name) ? '' : findImage(images, name);
+        const url = is_environment(name) ? '' : findImage(images, getCurrentName(name));
         image.texture_url = url || '';
+        if (url) image.name = getCurrentName(name);
         if (name && url === null) missing.add(name);
     });
     if (content.mesh === model_mesh) content.mesh = default_mesh;

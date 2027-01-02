@@ -2,9 +2,47 @@
 
 The code of this project uses the MIT License, in `LICENSE`. These parts were made by others and keep their own licenses.
 
-The meshes, textures and cubemaps come from the links in the Assets section of the readme. They are not covered by the MIT License of this project, and keep the terms of their authors. The shader ball has its own section here.
-
 Some example graphs are based on the work of others. Their address is in `based_on`, inside the file of the graph.
+
+## Meshes, textures and skies
+
+They are not covered by the MIT License of this project, and keep the terms of their authors.
+
+- **All the skies, `snow*.jpg` and `cobbles*.jpg`:** from [Poly Haven](https://polyhaven.com), with the license CC0. See `docs/credits.md`.
+- **`lava.jpg`, `carbon.png` and `carbon_normal.png`:** from the examples of three.js, with its license, below. `flakes_normal.png` was made with its algorithm.
+- **Shader ball:** it has its own section, below.
+
+The license of these ones has not been found yet. Do not use them out of this project: `ancientbrick_albedo.jpg`, `ancientbrick_height.jpg`, `ancientbrick_normal.jpg`, `cloud.png`, `grass.jpg`, `leaf.png`, `noise.png`, `ocean_waves_normal1.jpg`, `ocean_waves_normal2.jpg`, `perlin_noise.jpg`, `perlin_noise.png`, `suzanne_high.obj`, `suzanne_low.obj` and `torus.obj`. The Assets section of the readme has the pages where they were found.
+
+## three-shadenodeloader
+
+https://github.com/donmccurdy/three-shadenodeloader
+
+The examples Checkers, Dissolve, Grass, Hologram, Instancing_grid and Wireframe are based on it.
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2019 Don McCurdy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
 
 ## Shader Ball of MaterialX
 

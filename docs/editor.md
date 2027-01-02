@@ -94,7 +94,7 @@ Each saved graph has its `format`, a whole number that is in `src/editor/format.
 The Share button copies a link with the whole graph inside. Opening it, or pasting it in the Load window, opens the graph. It is the JSON of the graph, compressed and in base64, after the `#` of the address: no server keeps it, and its `format` says if this editor can open it. `src/editor/share.js` has how.
 
  * Images: only the ones that come with the editor, those of `list.txt`. Share says which ones are not in the link before copying it, and who opens it sees them as a plain texture. The addresses inside a link are never used.
- * Your model is not in the link either, it opens with Lee.
+ * Your model is not in the link either, it opens with a sphere.
 
 ## Publishing in the gallery
 

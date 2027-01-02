@@ -287,9 +287,9 @@ test('the environment is chosen in a popup', async ({ editor, page }) => {
     await visible(page, 'Properties').first().click();
     await row(page, '#Properties', 'environment').click();
     await expect(page.getByText('Load Cubemap')).toBeVisible();
-    await page.locator('#popup-list').getByText('grimmnight_large.jpg').click();
-    await expect(row(page, '#Properties', 'environment_name').locator('input')).toHaveValue('grimmnight_large');
-    expect(await page.evaluate(() => vik.app.document.scene_properties.environment_name)).toBe('grimmnight_large');
+    await page.locator('#popup-list').getByText('night.jpg').click();
+    await expect(row(page, '#Properties', 'environment_name').locator('input')).toHaveValue('night');
+    expect(await page.evaluate(() => vik.app.document.scene_properties.environment_name)).toBe('night');
 });
 
 test('a popup can be moved, and closes outside of it', async ({ editor, page }) => {
