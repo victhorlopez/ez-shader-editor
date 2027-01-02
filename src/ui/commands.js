@@ -64,6 +64,7 @@ const list = [
     },
     { id: 'docs', label: 'Docs', icon: 'fa-book', title: 'The guides, and what each node does', href: '../docs/', target: '_blank' },
     { id: 'contact', label: 'Contact', icon: 'fa-linkedin-square', href: 'https://www.linkedin.com/in/victhorlopez/' },
+    { id: 'cookies', label: 'Cookies', icon: 'fa-sliders', title: 'Accept or reject the cookies of Google Analytics', run: () => window.askCookies?.() }, // js/consent.js
 
     // ---- Its nodes
     {
@@ -120,7 +121,7 @@ const list = [
 
 // Where the buttons are, in order
 export const top_bar = ['use_agent', 'publish', 'export_code'];
-export const main_menu = ['clean_graph', 'load_graph', 'save_graph', 'live_update', 'node_previews', 'docs', 'about', 'contact'];
+export const main_menu = ['clean_graph', 'load_graph', 'save_graph', 'live_update', 'node_previews', 'docs', 'about', 'contact', 'cookies'];
 export const graph_tools = ['undo', 'redo', 'zoom_fit', 'arrange', 'all_links', 'find_node'];
 export const touch_tools = ['select_nodes', 'copy_nodes', 'paste_nodes', 'clone_nodes', 'delete_nodes'];
 export const preview_switches = ['grid', 'cubemap', 'light', 'environment', 'postprocess'];

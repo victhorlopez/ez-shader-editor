@@ -21,13 +21,8 @@
         .open { display: inline-block; padding: 8px 16px; border-radius: 4px; background: #1b6d94; color: #fff; text-decoration: none; }
     </style>
 
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-TDDP7WC326"></script>
-    <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-TDDP7WC326');
-    </script>
+    <!-- it asks before it loads Google Analytics -->
+    <script defer src="js/consent.js"></script>
 </head>
 <body>
 <p><a class="open" href="./">Open the editor</a></p>
@@ -86,6 +81,7 @@
     <li><a href="https://threejs.org" target="_blank" rel="noreferrer">three.js</a>: some textures of its examples, with the MIT License.</li>
     <li><a href="https://github.com/AcademySoftwareFoundation/MaterialX/tree/main/resources/Geometry" target="_blank" rel="noreferrer">MaterialX</a>: the shader ball.</li>
 </ul>
+<p><button type="button" data-cookies>Cookies</button></p>
 </main>
 </body>
 </html>

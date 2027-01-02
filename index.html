@@ -41,13 +41,8 @@
     <!-- made from src/ with: npm run build -->
     <script type="module" src="js/editor.bundle.js"></script>
 
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-TDDP7WC326"></script>
-    <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-TDDP7WC326');
-    </script>
+    <!-- it asks before it loads Google Analytics -->
+    <script defer src="js/consent.js"></script>
 
 </head>
 <body>
