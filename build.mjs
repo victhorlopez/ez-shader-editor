@@ -40,14 +40,6 @@ const libraries = [
         repo: 'ez-gallery',
         files: {},
     },
-    {
-        repo: 'ez-render',
-        build: true,
-        files: {
-            'dist/ez.render.js': 'js/external/ez.render.js',
-            'external/gl-matrix.js': 'js/external/gl-matrix.js',
-        },
-    },
 ];
 
 // The addons import each other with relative paths, so they keep their folders

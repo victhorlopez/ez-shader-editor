@@ -108,21 +108,18 @@ test('generates shaders without the editor', async ({ page }) => {
         });
         color.connect(0, sin, 0);
         sin.connect(0, output, 0);
-        return [['webgl', 'webgl', ''], ['three', 'webgl2', '#version 300 es\n']].map(([target, context, header]) => {
-            const shader = graph.generateShader(EZShaderLib.targets[target]);
-            const gl = document.createElement('canvas').getContext(context);
-            gl.getExtension('OES_standard_derivatives');
-            const program = gl.createProgram();
-            for (const [type, code] of [[gl.VERTEX_SHADER, shader.vertex_code], [gl.FRAGMENT_SHADER, shader.fragment_code]]) {
-                const part = gl.createShader(type);
-                gl.shaderSource(part, header + code);
-                gl.compileShader(part);
-                gl.attachShader(program, part);
-            }
-            gl.linkProgram(program);
-            return gl.getProgramParameter(program, gl.LINK_STATUS) && shader.fragment_code.includes('sin(');
-        });
+        const shader = graph.generateShader(EZShaderLib.targets.three);
+        const gl = document.createElement('canvas').getContext('webgl2');
+        const program = gl.createProgram();
+        for (const [type, code] of [[gl.VERTEX_SHADER, shader.vertex_code], [gl.FRAGMENT_SHADER, shader.fragment_code]]) {
+            const part = gl.createShader(type);
+            gl.shaderSource(part, '#version 300 es\n' + code);
+            gl.compileShader(part);
+            gl.attachShader(program, part);
+        }
+        gl.linkProgram(program);
+        return gl.getProgramParameter(program, gl.LINK_STATUS) && shader.fragment_code.includes('sin(');
     });
     expect(errors).toEqual([]);
-    expect(linked).toEqual([true, true]);
+    expect(linked).toBe(true);
 });

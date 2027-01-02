@@ -99,7 +99,7 @@ const broken = [
 ];
 
 for (const [part, cases] of inParts(broken, 5)) {
-    test(`a link that is broken, too big or newer does not change the graph, part ${part}`, async ({ editor, page, renderer }) => {
+    test(`a link that is broken, too big or newer does not change the graph, part ${part}`, async ({ editor, page }) => {
         await editor.open('checkers.json');
         const before = await page.evaluate(() => JSON.stringify(vik.app.document.getContent()));
         for (const [text, message] of cases) {
@@ -200,8 +200,7 @@ test('the link can be copied by hand if the browser does not let the page do it'
     await expect(page.locator('#link_copied')).toHaveCount(0);
 });
 
-test('the mouse over a preview says its exact color', async ({ editor, page, renderer }) => {
-    test.skip(renderer === 'ez', 'it has no previews');
+test('the mouse over a preview says its exact color', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const id = await page.evaluate(() => {
         const color = LiteGraph.createNode('constants/Color'), copy = LiteGraph.createNode('math/Mul');

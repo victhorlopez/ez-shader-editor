@@ -2,10 +2,6 @@
 	path = libs/litegraph.js
 	url = https://github.com/jagenjo/litegraph.js.git
 	branch = master
-[submodule "ez-render"]
-	path = libs/ez-render
-	url = https://github.com/nodeshaders/ez-render.git
-	branch = master
 [submodule "ez-node-shaderlib"]
 	path = libs/ez-node-shaderlib
 	url = https://github.com/nodeshaders/ez-node-shaderlib.git

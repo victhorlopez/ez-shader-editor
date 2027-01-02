@@ -8,8 +8,8 @@ async function exportShader(page, options) {
     return { name, content: data.toString() };
 }
 
-const others = { ez: 'three', three: 'three-nodes', 'three-nodes': 'three' };
-const names = { ez: 'shader.webgl.js', three: 'shader.three.js', 'three-nodes': 'material.three.js' };
+const others = { three: 'three-nodes', 'three-nodes': 'three' };
+const names = { three: 'shader.three.js', 'three-nodes': 'material.three.js' };
 
 test('changing the renderer keeps the graph and the view', async ({ editor, page, renderer }) => {
     editor.changes_renderer = true;
@@ -57,20 +57,6 @@ test('the code that is shown and exported is the one of the renderer', async ({ 
     await check(others[renderer]);
 });
 
-test('Export for WebGL', async ({ editor, page, renderer }) => {
-    test.skip(renderer !== 'ez');
-    await editor.open('lee.json');
-    const file = await exportShader(page);
-    expect(file.name).toBe('shader.webgl.js');
-    const shader = await page.evaluate(async (content) => {
-        const module = await import(URL.createObjectURL(new Blob([content], { type: 'text/javascript' })));
-        return { fragment: module.fragmentShader, textures: module.textures, light: module.uniforms.u_light_dir };
-    }, file.content);
-    expect(shader.fragment).toBe(await code(page));
-    expect(shader.textures.u_lee_texture).toEqual({ name: 'lee', cube: false });
-    expect(shader.light).toEqual([1, 1, 1]);
-});
-
 for (const graph of ['lee.json', 'glass.json', 'leaf.json']) {
     test(`Export for three.js, ${graph}`, async ({ editor, page, renderer }) => {
         test.skip(renderer !== 'three');
@@ -98,10 +84,10 @@ for (const graph of ['lee.json', 'glass.json', 'leaf.json']) {
     });
 }
 
-test('ez-render is hidden, and node materials are the default', async ({ page, renderer }) => {
+test('an old link or choice of ez-render opens the node materials, that are the default', async ({ page, renderer }) => {
     test.skip(renderer !== 'three-nodes');
-    await page.addInitScript(() => localStorage.setItem('ez-shader-editor.renderer', 'ez')); // chosen in an old version
-    await page.goto('/');
+    await page.addInitScript(() => localStorage.setItem('ez-shader-editor.export', 'ez')); // chosen in an old version
+    await page.goto('/?renderer=ez');
     await expect(page.locator('#renderer_select')).toHaveValue('three-nodes');
     expect(await page.locator('#renderer_select option').allTextContents()).toEqual(['Node material', 'Raw shader (expert)']);
     await expect(page.locator('#material_select')).toBeVisible();
@@ -446,8 +432,7 @@ test('each cell of a solid Voronoi has its number', async ({ editor, page }) => 
     expect(colors).toBeGreaterThan(5);
 });
 
-test('InsidePosition is under the surface', async ({ editor, page, renderer }) => {
-    test.skip(renderer === 'ez', 'it does not show the values of the nodes');
+test('InsidePosition is under the surface', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await page.evaluate(() => {
         vik.app.preview.view.mesh = 'sphere';

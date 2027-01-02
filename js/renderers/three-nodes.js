@@ -86,8 +86,7 @@ class ThreeNodesRenderer extends ThreePreview {
             delete this.textures[`${name} ${color}`];
         }
         delete this.sources[name];
-        if (source instanceof ArrayBuffer) console.warn(`${name}: .dds images only work with ez-render`);
-        else if (source) this.sources[name] = { image: source, cube: !!cube };
+        if (source) this.sources[name] = { image: source, cube: !!cube };
         if (name === this.environment) this.updateEnvironment();
         if (this.getShader()?.samplers.some((sampler) => this.getName(sampler.name) === name)) this.resetMaterial();
         if (this.post.shaders.some(({ samplers }) => samplers.some((sampler) => this.getName(sampler.name) === name))) this.post.reset();

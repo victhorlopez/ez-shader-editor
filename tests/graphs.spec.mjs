@@ -15,7 +15,7 @@ for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.json'
         expect(await page.evaluate(() => testGraph._nodes.filter((node) => node.has_errors).map((node) => node.type))).toEqual([]);
         const shader = await editor.expectCompiled();
         // Each renderer has its own version of the code
-        const name = (renderer === 'ez' ? '' : `${renderer}-`) + file.replace('.json', '');
+        const name = `${renderer}-${file.replace('.json', '')}`;
         if (renderer === 'three-nodes') {
             expect(shader.fragment).toMatchSnapshot(`${name}.js`);
         } else {

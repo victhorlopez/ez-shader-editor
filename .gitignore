@@ -11,6 +11,4 @@ playwright-report/
 /css/external/litegraph.css
 /js/external/three/
 /js/external/litegraph.js
-/js/external/gl-matrix.js
 /js/external/ez-node-shaderlib.*.js
-/js/external/ez.render.js

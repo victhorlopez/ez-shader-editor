@@ -295,7 +295,7 @@ export async function exportFile(page, choices = {}) {
 }
 
 export const test = base.extend({
-    renderer: ['ez', { option: true }],
+    renderer: ['three-nodes', { option: true }],
     backend: ['', { option: true }],
     shared: [async ({ browser }, use) => {
         const shared = new SharedPage(browser);
@@ -315,10 +315,6 @@ export const test = base.extend({
         await use(editor);
         if (editor.changes_renderer) shared.must_load = true; // the libraries of the other one are loaded
         if (editor.errors.some((error) => error.startsWith('page error'))) shared.must_load = true;
-        // Only ez-render can use litegl: with another renderer it must not even be loaded.
-        if (renderer !== 'ez' && !editor.changes_renderer) {
-            expect(await page.evaluate(() => [typeof GL, typeof EZ, typeof gl])).toEqual(['undefined', 'undefined', 'undefined']);
-        }
         expect(editor.errors, 'errors reported by the page').toEqual([]);
     },
 });

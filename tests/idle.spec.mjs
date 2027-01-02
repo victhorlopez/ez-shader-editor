@@ -1,8 +1,6 @@
 // The preview is only drawn when something changes
 import { test, expect, inParts } from './editor.mjs';
 
-test.beforeEach(({ renderer }) => test.skip(renderer === 'ez', 'it is always drawn'));
-
 // Counts what is drawn from now on
 const count = (page) => page.evaluate(() => {
     const { renderer } = vik.app.preview;

@@ -3,8 +3,6 @@ import fs from 'node:fs';
 import { test, expect } from './editor.mjs';
 import { addModel, chooseModel, createGlb, square } from './glb.mjs';
 
-test.beforeEach(({ renderer }) => test.skip(renderer === 'ez', 'it only reads .obj'));
-
 const obj = fs.readFileSync(new URL('../assets/meshes/suzanne_low.obj', import.meta.url));
 const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 

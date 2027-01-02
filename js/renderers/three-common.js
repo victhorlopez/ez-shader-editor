@@ -12,7 +12,7 @@ import { createPool } from './meshes/pool.js';
 import { parseGeometry } from './meshes/obj.js';
 
 // The ones made with code. Export gives the file of the one that is seen, so each one is a module that can be used alone.
-// They have the same shapes and texture coordinates as ez-render.
+// Saved graphs depend on their shapes and texture coordinates.
 const meshes = {
     sphere: { file: 'sphere.js', ...sphere },
     box: { file: 'box.js', ...box },

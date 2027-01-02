@@ -1,9 +1,7 @@
 import fs from 'node:fs';
 import { test, expect, canDraw, only_node_materials } from './editor.mjs';
 
-// The images inside the nodes. ez-render does not draw them.
-test.beforeEach(({ renderer }) => test.skip(renderer === 'ez', 'it has no previews'));
-
+// The images inside the nodes.
 // Adds nodes, {name: [type, properties]}, and links, [from, slot, to, slot]. Returns their ids by name.
 function build(page, nodes, links) {
     return page.evaluate(([nodes, links]) => {
