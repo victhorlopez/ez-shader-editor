@@ -112,7 +112,7 @@ test('Load menu opens a graph', async ({ editor, page }) => {
 test('Load menu shows an image of each graph', async ({ editor, page }) => {
     const names = JSON.parse(fs.readFileSync(new URL('../graphs/catalog/list.json', import.meta.url), 'utf8')).map(({ name }) => name);
     for (const name of names) {
-        for (const file of [`${name}.json`, `thumbs/${name}.jpg`]) {
+        for (const file of [`${name}.json`, `thumbs/${name}.webp`]) {
             expect(fs.existsSync(new URL(`../graphs/${file.toLowerCase()}`, import.meta.url)), `graphs/${file.toLowerCase()} should exist`).toBe(true);
         }
     }
@@ -138,7 +138,7 @@ test('Load menu shows an image of each graph', async ({ editor, page }) => {
 
 test('Load menu works without the image of a graph', async ({ editor, page }) => {
     await editor.open();
-    await page.route('**/thumbs/reflection.jpg', (route) => route.abort());
+    await page.route('**/thumbs/reflection.webp', (route) => route.abort());
     await page.locator('#load_graph').click();
     const entry = page.locator('#popup-list #Reflection');
     await expect(entry.locator('img')).toHaveCount(0);

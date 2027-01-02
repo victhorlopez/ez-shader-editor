@@ -96,6 +96,15 @@ The Share button copies a link with the whole graph inside. Opening it, or pasti
  * Images: only the ones that come with the editor, those of `list.txt`. Share says which ones are not in the link before copying it, and who opens it sees them as a plain texture. The addresses inside a link are never used.
  * Your model is not in the link either, it opens with Lee.
 
+## Publishing in the gallery
+
+The Publish button shares the graph in the gallery, with an image of the preview. It needs sign-in, and the graph waits in the tab while the person is in the page of GitHub or Google. `?creation=` with the id of a material opens it.
+
+ * The code that talks to the backend is the one of [ez-gallery](https://github.com/victhorlopez/ez-gallery), in `libs/`. Its `src/settings.js` says where the backend is, and without one the button is not there. `src/editor/gallery.js` has the rest.
+ * The graph keeps in `creation` the id of the material that it was opened from. So publishing it again is another version if it is of the same person, and a remix if it is not. The remix has the address of the other one in `based_on`.
+ * As in a link, it only has the images and the models that come with the editor. With others it can't be published.
+ * To try it in your computer, start `ez-backend` and then `npm run dev:backend` in `ez-gallery`, with `EDITOR_DIR` in the folder of this editor.
+
 ## Looking at the values
 
 The mouse over the preview of a node says the exact color of that pixel, from 0 to 255, as it is seen on the screen. `Material` and `MaterialMix` show the whole material on a sphere, with the light of the scene. `SceneDistance` and `SceneDepth`, with `From camera`, go from black, near, to white, far: only in their own image, what they give are still units of the scene. In node materials, the two buttons over the preview with a light bulb and a cloud turn off the light and the environment. They do not change the graph or the file that is exported.

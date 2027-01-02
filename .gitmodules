@@ -10,3 +10,7 @@
 	path = libs/ez-node-shaderlib
 	url = https://github.com/victhorlopez/ez-node-shaderlib.git
 	branch = main
+[submodule "libs/ez-gallery"]
+	path = libs/ez-gallery
+	url = https://github.com/victhorlopez/ez-gallery.git
+	branch = main

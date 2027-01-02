@@ -61,10 +61,12 @@ function findImage(images, name) {
 const is_environment = (name) => name === 'cube_default'; // the one that is chosen in the properties
 
 /**
+ * Takes out of a graph what can't go with it to another person, that gets only the names of the images
+ *
  * @param {Object} content what getContent of the editor returns, it is changed
- * @return {Promise<Object>} snippet, and what it does not have: missing, names of images, and has_mesh if the mesh was a file
+ * @return {Object} what was lost: missing, names of images, and has_mesh if the mesh was a file
  */
-export async function pack(content, images) {
+export function takeImages(content, images) {
     const missing = new Set();
     forEachImage(content, (image) => {
         const { name, texture_url } = image;
@@ -77,7 +79,27 @@ export async function pack(content, images) {
     });
     const has_mesh = content.mesh === model_mesh;
     if (has_mesh) content.mesh = default_mesh;
-    return { snippet: await compress(JSON.stringify(content)), missing: [...missing], has_mesh };
+    return { missing: [...missing], has_mesh };
+}
+
+// The other way: gives their addresses to the images of a graph that comes from someone else, and never uses the ones that it has.
+// Returns the names of the ones that the editor does not have
+export function putImages(content, images) {
+    const missing = new Set();
+    forEachImage(content, (image) => {
+        const name = typeof image.name === 'string' ? image.name : '';
+        const url = is_environment(name) ? '' : findImage(images, name);
+        image.texture_url = url || '';
+        if (name && url === null) missing.add(name);
+    });
+    if (content.mesh === model_mesh) content.mesh = default_mesh;
+    return [...missing];
+}
+
+// The graph as text, with what takeImages returns: {snippet, missing, has_mesh}. content is changed
+export async function pack(content, images) {
+    const lost = takeImages(content, images);
+    return { snippet: await compress(JSON.stringify(content)), ...lost };
 }
 
 /**
@@ -102,15 +124,7 @@ export async function unpack(text, images) {
         throw new Error('it is not complete, or it is not the link of a graph');
     }
     if (!content || typeof content !== 'object') throw new Error('it is not a graph');
-    const missing = new Set();
-    forEachImage(content, (image) => {
-        const name = typeof image.name === 'string' ? image.name : '';
-        const url = is_environment(name) ? '' : findImage(images, name);
-        image.texture_url = url || '';
-        if (name && url === null) missing.add(name);
-    });
-    if (content.mesh === model_mesh) content.mesh = default_mesh;
-    return { content, missing: [...missing] };
+    return { content, missing: putImages(content, images) };
 }
 
 // The link of a snippet, without what this page has in its address

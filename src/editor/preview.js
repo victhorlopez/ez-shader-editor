@@ -292,6 +292,18 @@ export class Preview {
         this.render();
         return copy;
     }
+
+    // A clean copy in a square, that can be bigger than what the person sees. Nothing is seen on the screen in the meantime
+    captureSquare(size) {
+        const { clientWidth, clientHeight } = this.renderer.canvas;
+        this.renderer.resize(size, size);
+        try {
+            return this.capture(size, true);
+        } finally {
+            this.renderer.resize(clientWidth, clientHeight);
+            this.render();
+        }
+    }
 }
 
 function readCamera({ camera }) {

@@ -2,7 +2,7 @@
 import globals from 'globals';
 
 export default [
-    { ignores: ['js/editor.bundle.js', 'js/external/', 'libs/', 'test-results/', 'playwright-report/'] },
+    { ignores: ['js/*.bundle.js', 'js/external/', 'libs/', 'test-results/', 'playwright-report/'] },
     {
         files: ['src/**/*.{js,jsx}', 'js/renderers/**/*.js'],
         languageOptions: { globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },

@@ -38,7 +38,7 @@ function Example({ example, has_parts, onClick }) {
         className={`overflow-hidden border border-title bg-button ${onClick ? 'cursor-pointer hover:border-accent hover:bg-[#3a3a3a]' : 'cursor-not-allowed opacity-30'}`} onClick={onClick}>
         {/* the background is what is seen if there is no image */}
         <div className="graph-image relative aspect-square bg-line">
-            {has_image && <img src={`${paths.graph}thumbs/${name.toLowerCase()}.jpg`} alt="" loading="lazy" className="block h-full w-full" onError={() => setHasImage(false)} />}
+            {has_image && <img src={`${paths.graph}thumbs/${name.toLowerCase()}.webp`} alt="" loading="lazy" className="block h-full w-full" onError={() => setHasImage(false)} />}
             {has_parts && <span className="parts absolute top-[4px] left-[4px] rounded-[3px] bg-black/60 px-[5px] text-[10px] leading-[16px] text-light">{graphs.map((name) => part_labels[name]).join(' + ')}</span>}
             {!(has_parts && material === 'post-process') && <span className="absolute right-[4px] bottom-[4px] rounded-[3px] bg-black/60 px-[5px] text-[10px] leading-[16px] text-light">{capitalize(material)}</span>}
         </div>

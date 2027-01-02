@@ -46,6 +46,10 @@ const list = [
     { id: 'export_code', label: 'Export', icon: 'fa-file-code-o', run: ({ popups }) => popups.open('export') },
     { id: 'share', label: 'Share', icon: 'fa-link', run: ({ share }) => share.start() },
     {
+        id: 'publish', label: 'Publish', icon: 'fa-globe', title: 'Share it in the gallery',
+        is_hidden: ({ editor }) => !editor.gallery.is_available, run: ({ popups }) => popups.open('publish'),
+    },
+    {
         id: 'use_agent', label: 'AI Agent', icon: 'fa-magic', title: 'Make a material with ChatGPT, Claude or another agent',
         is_on: ({ agent }) => agent.actions.length > 0, run: ({ popups }) => popups.open('agent'),
     },
@@ -124,7 +128,7 @@ const list = [
 ];
 
 // Where the buttons are, in order
-export const top_bar = ['load_graph', 'save_graph', 'download_code', 'export_code', 'share', 'use_agent', 'live_update', 'apply', 'node_previews', 'clean_graph',
+export const top_bar = ['load_graph', 'save_graph', 'download_code', 'export_code', 'share', 'publish', 'use_agent', 'live_update', 'apply', 'node_previews', 'clean_graph',
     'change_layout', 'about', 'contact'];
 export const graph_tools = ['undo', 'redo', 'zoom_fit', 'arrange', 'all_links', 'find_node'];
 export const touch_tools = ['select_nodes', 'copy_nodes', 'paste_nodes', 'clone_nodes', 'delete_nodes'];

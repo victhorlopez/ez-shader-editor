@@ -10,6 +10,9 @@ function Button({ id, icon, title, is_on, onClick }) {
     </div>;
 }
 
+// The addresses of a text as links, and the rest as it is
+const linkAddresses = (text) => text.split(/(\s+)/).map((part, i) => (/^https?:\/\//i.test(part) ? <Link key={i} url={part}>{part}</Link> : part));
+
 const Link = ({ url, children }) => <a href={url} target="_blank" rel="noopener noreferrer" className="text-accent hover:text-bright">{children}</a>;
 
 // Who made the graph, its license and whose work it is based on. Graphs are files that people share, so only the addresses of web pages are links.
@@ -23,7 +26,7 @@ export function Credits() {
             {[
                 author && <span key="author">by {author}</span>,
                 license && <span key="license">{license.url ? <Link url={license.url}>{license.label}</Link> : license.label}</span>,
-                based_on && <span key="based_on">based on: {/^https?:\/\//i.test(based_on) ? <Link url={based_on}>{based_on}</Link> : based_on}</span>,
+                based_on && <span key="based_on">based on: {linkAddresses(based_on)}</span>,
             ].filter(Boolean).flatMap((part, i) => (i ? [' · ', part] : graph === 'postprocess' ? ['Post-FX ', part] : [part]))}
         </div>)}
     </div>;

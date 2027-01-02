@@ -31,6 +31,10 @@ const notices = [
         text: () => 'An AI agent is using the editor', action: { label: 'See what it does', run: ({ layout }) => layout.show('Agent') },
     },
     { id: 'graph_saved', is_shown: ({ editor }) => editor.files.is_just_saved, text: ({ editor }) => `“${editor.files.saved_name}” is saved in this browser`, close: ({ editor }) => editor.files.forgetJustSaved() },
+    {
+        id: 'published', is_shown: ({ editor }) => editor.gallery.published, text: ({ editor }) => `“${editor.gallery.published.title}” is in the gallery`,
+        action: { label: 'See it', run: ({ editor }) => window.open(editor.gallery.getAddress(editor.gallery.published.id)) }, close: ({ editor }) => editor.gallery.forgetPublished(),
+    },
     { id: 'link_copied', is_shown: ({ share }) => share.is_copied, text: () => 'The link of the graph is copied', close: ({ share }) => share.forget() },
 ];
 

@@ -3,6 +3,7 @@ import { loadGraphFile } from './assets.js';
 import { Autosave } from './autosave.js';
 import { Copies } from './copies.js';
 import { addCredits } from './credits.js';
+import { explain } from '../../libs/ez-gallery/src/messages.js';
 import { createExport, describeFormats } from './export/index.js';
 import { unpackModel } from './model.js';
 import { readSaved, writeSaved } from './saved.js';
@@ -19,6 +20,7 @@ export class Files {
     request = 0; // changes when another graph is asked
     #document;
     #preview;
+    #gallery;
     #options;
     #autosave;
     #copies = new Copies();
@@ -26,15 +28,17 @@ export class Files {
     /**
      * @param {GraphDocument} document
      * @param {Preview} preview
+     * @param {Gallery} gallery
      * @param {Object} options
      *   getImages()       names of the files of the editor, by kind
      *   onChange()        there is something new to show
      *   onError(message)
      *   signal            says when to stop
      */
-    constructor(document, preview, options) {
+    constructor(document, preview, gallery, options) {
         this.#document = document;
         this.#preview = preview;
+        this.#gallery = gallery;
         this.#options = options;
         this.#autosave = new Autosave(() => document.getContent(), options.signal);
     }
@@ -75,11 +79,27 @@ export class Files {
             missing = names;
             return request === this.request ? content : null;
         }, { keeps_address: text === location.hash, only });
-        if (is_open && missing.length) {
-            this.missing_images = missing;
-            this.#options.onChange();
-        }
+        if (is_open) this.#sayMissing(missing);
         return is_open;
+    }
+
+    // A material of the gallery. Returns if it was opened
+    async openCreation(id) {
+        const request = ++this.request;
+        let missing = [];
+        const is_open = await this.open('The material', async () => {
+            const read = await this.#gallery.read(id).catch((error) => { throw error.code ? new Error(explain(error)) : error; });
+            missing = read.missing;
+            return request === this.request ? read.content : null;
+        });
+        if (is_open) this.#sayMissing(missing);
+        return is_open;
+    }
+
+    #sayMissing(names) {
+        if (!names.length) return;
+        this.missing_images = names;
+        this.#options.onChange();
     }
 
     // Returns if it was opened. keeps_address is for the graph that is in the address of the page, and keeps_places for the ones

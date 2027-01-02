@@ -1,4 +1,4 @@
-// Makes the images of the Load menu, graphs/thumbs/*.jpg, with the editor itself.
+// Makes the images of the Load menu, graphs/thumbs/*.webp, with the editor itself.
 //
 //   npm run thumbnails                 all the graphs of graphs/catalog/list.json
 //   npm run thumbnails -- lava ocean   only these ones
@@ -64,12 +64,12 @@ async function capture(browser, name) {
             const context = copy.getContext('2d');
             context.imageSmoothingQuality = 'high';
             context.drawImage(source, (source.width - side) / 2, (source.height - side) / 2, side, side, 0, 0, size, size);
-            resolve({ image: copy.toDataURL('image/jpeg', 0.85), error: vik.app.compiler.material_error });
+            resolve({ image: copy.toDataURL('image/webp', 0.8), error: vik.app.compiler.material_error });
         })), size);
         if (error) errors.push(error);
         if (errors.length) throw new Error(`${name}: ${errors.join('\n')}`);
-        fs.writeFileSync(new URL(`${name}.jpg`, thumbs), Buffer.from(image.split(',')[1], 'base64'));
-        console.log(`written     graphs/thumbs/${name}.jpg`);
+        fs.writeFileSync(new URL(`${name}.webp`, thumbs), Buffer.from(image.split(',')[1], 'base64'));
+        console.log(`written     graphs/thumbs/${name}.webp`);
     } finally {
         await page.close();
     }

@@ -8,6 +8,7 @@ export class GraphDocument {
     // The light, for the graphs that do not have their own
     default_scene_properties = { ...default_scene_properties };
     scene_properties = this.default_scene_properties;
+    creation = null; // id in the gallery of what the material was when it was opened, so it is known where it comes from
     #graphs;
     #parts;
 
@@ -44,6 +45,7 @@ export class GraphDocument {
         Object.assign(content, preview.getContent());
         content.scene_properties = this.scene_properties;
         content.post_process = postprocess.serialize();
+        if (this.creation) content.creation = this.creation;
         return content;
     }
 
@@ -83,6 +85,7 @@ export class GraphDocument {
         compiler.hold(() => {
             preview.setFlags(content);
             this.#setSceneProperties(content);
+            this.creation = typeof content.creation === 'string' && /^[\da-f-]{36}$/i.test(content.creation) ? content.creation : null; // files can have anything
             view.forgetLink();
             for (const [name, data] of [['material', { ...content, kind: 'material' }], ['postprocess', post_process]]) {
                 const graph = this.#graphs[name];

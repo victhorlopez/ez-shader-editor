@@ -3,6 +3,7 @@ import { loadList, paths } from './assets.js';
 import { Compiler } from './compiler.js';
 import { GraphDocument } from './document.js';
 import { Files } from './files.js';
+import { Gallery } from './gallery.js';
 import { GraphView } from './graph-view.js';
 import { Graphs } from './graphs.js';
 import { History } from './history.js';
@@ -23,6 +24,8 @@ import { Textures } from './textures.js';
  *   error  a message to show
  *   pick   a node wants an image: {kind, properties}, to give to setTexture
  *   graph  a Material node wants a graph: {node}, to give to materials.set or materials.setFromFile
+ *   sign_in  a material of the gallery was asked, and it needs to know who the person is
+ *   publish  the person came back from the sign-in, to publish the graph
  *   file   a material came from a file, and it is going to be read again: {node}, to give to materials.updateFromFile
  *
  * The work is done by its parts, and whoever needs one uses it directly, like editor.files.openLink(). They do not know the
@@ -39,6 +42,7 @@ import { Textures } from './textures.js';
  *   textures    textures.js    the images that the graph uses
  *   document    document.js    all that is saved, to write it and to read it
  *   files       files.js       open and save: files, links, the browser, the last visit and the copies
+ *   gallery     gallery.js     the materials that people share, to open them and to publish this one
  *   history     history.js     undo and redo
  */
 export class Editor {
@@ -126,7 +130,8 @@ export class Editor {
             getImages,
             show: (name) => this.showGraph(name),
         });
-        this.files = new Files(this.document, this.preview, { getImages, onChange, onError, signal });
+        this.gallery = new Gallery(this.document, this.preview, { getImages, onChange, settle: () => this.settle() });
+        this.files = new Files(this.document, this.preview, this.gallery, { getImages, onChange, onError, signal });
 
         for (const graph of graphs.all) {
             graph.onUpdateExecutionOrder = () => this.compiler.compile(false, true, graph);
@@ -230,11 +235,27 @@ export class Editor {
         await this.preview.setRenderer(known(params.get('renderer'), renderers) || readChoice('export', renderers) || 'three-nodes');
         await lists; // the graph can use them
         if (signal.aborted) return;
+        const returned = this.gallery.takeReturned();
+        const has_opened = returned ? await this.files.open('Your graph', () => returned, { keeps_places: true })
+            : hasLink() ? await this.files.openLink(location.hash)
+                : params.has('creation') && await this.#openCreation(params.get('creation'));
         // with a link that is broken there is also something to see
-        if (!hasLink() || !await this.files.openLink(location.hash)) await this.files.openGraph(params.get('graph') || 'reactor_core.json');
+        if (!has_opened && !signal.aborted) await this.files.openGraph(params.get('graph') || 'reactor_core.json');
         if (signal.aborted) return;
         this.history.start(signal);
+        if (returned) this.#handlers.publish?.();
         window.addEventListener('hashchange', () => { if (hasLink()) this.files.openLink(location.hash); }, { signal });
+    }
+
+    async #openCreation(id) {
+        if (!this.gallery.is_available) {
+            this.#handlers.error?.('The gallery is not available');
+            return false;
+        }
+        const person = await this.gallery.getApi().then((api) => api.getPerson()).catch(() => null);
+        if (person) return this.files.openCreation(id);
+        this.#handlers.sign_in?.();
+        return false;
     }
 
     // ---- What needs several parts

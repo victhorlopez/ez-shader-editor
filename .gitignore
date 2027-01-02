@@ -6,6 +6,7 @@ playwright-report/
 /graphs/catalog/catalog.json
 /materials.html
 /js/editor.bundle.js
+/js/gallery.*.bundle.js
 /css/editor.css
 /css/external/litegraph.css
 /js/external/three/
