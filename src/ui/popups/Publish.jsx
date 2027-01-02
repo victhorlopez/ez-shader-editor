@@ -8,7 +8,7 @@ const say = (error) => {
     if (!error.code) console.error(error);
     return explain(error);
 };
-const field = 'mt-[6px] box-border w-full rounded-[3px] border border-line bg-back px-[6px] py-[4px] text-light';
+const field = 'mt-[6px] w-full';
 
 /**
  * The buttons to sign in, that go to another page and come back here
@@ -22,22 +22,22 @@ function SignInButtons({ address, keeps_graph, onSignedIn }) {
     const [error, setError] = useState('');
     const signIn = (provider) => gallery.signIn(provider, { address, keeps_graph }).then(() => gallery.is_local && onSignedIn(), (error) => setError(say(error)));
     return <>
-        <div className="flex justify-center gap-[10px]">
-            {gallery.is_local ? <button type="button" onClick={() => signIn()}>Sign in as the test person</button> : <>
-                <button type="button" onClick={() => signIn('github')}>Continue with GitHub</button>
-                <button type="button" onClick={() => signIn('google')}>Continue with Google</button>
+        <div className="flex gap-[10px]">
+            {gallery.is_local ? <button type="button" className="btn flex-1" onClick={() => signIn()}>Sign in as the test person</button> : <>
+                <button type="button" className="btn flex-1" onClick={() => signIn('github')}>Continue with GitHub</button>
+                <button type="button" className="btn flex-1" onClick={() => signIn('google')}>Continue with Google</button>
             </>}
         </div>
-        {error && <div role="alert" className="text-bright">{error}</div>}
+        {error && <div role="alert" className="text-danger">{error}</div>}
         <div className="text-text">Others only see the name of your profile, that you can change. Not your email or your real name.</div>
     </>;
 }
 
-const body = 'mt-[44px] mb-[48px] flex flex-col gap-[12px] px-[10px]';
+const body = 'flex flex-col gap-[12px] px-[18px] pt-[2px] pb-[18px]';
 
 // For a material of the gallery that was going to be opened
 export function SignIn({ onClosed }) {
-    return <Popup title="Sign In" width={450} height={240} onClosed={onClosed} footer={(close) => <button onClick={close}>Not Now</button>}>
+    return <Popup title="Sign in" width={450} height={240} onClosed={onClosed} footer={(close) => <button className="btn btn-quiet" onClick={close}>Not now</button>}>
         <div className={body}>
             <div>To open the materials of the gallery you have to sign in.</div>
             <SignInButtons address={location.href} onSignedIn={() => location.reload()} />
@@ -53,7 +53,7 @@ function Image({ blob }) {
         setUrl(url);
         return () => URL.revokeObjectURL(url);
     }, [blob]);
-    return url && <img src={url} alt="How its card is seen" className="h-[140px] w-[140px] shrink-0 rounded-[3px] bg-line object-cover" />;
+    return url && <img src={url} alt="How its card is seen" className="h-[140px] w-[140px] shrink-0 rounded-control bg-hover object-cover" />;
 }
 
 function Form({ person, origin, image, close }) {
@@ -120,7 +120,7 @@ function Form({ person, origin, image, close }) {
             <div className="text-text">{licenses[license]?.help} {is_update ? 'It can’t change, because others could be using it.' : fixed_license ? 'A remix keeps the license of its origin.' : ''}</div>
             <label><input type="checkbox" required /> I made it, or its license lets me share it</label>
         </fieldset>
-        {error && <div role="alert" className="text-bright">{error}</div>}
+        {error && <div role="alert" className="text-danger">{error}</div>}
     </form>;
 }
 
@@ -155,10 +155,10 @@ export function Publish({ onClosed }) {
 
     const is_refused = state && (state.missing.length > 0 || state.has_mesh);
     const is_ready = state?.person && !is_refused;
-    return <Popup title="Publish in the Gallery" width={520} height={640} onClosed={onClosed} footer={(close) => <>
-        {is_ready && <button type="submit" form="publish_form">Publish</button>}
-        {error && <button type="button" onClick={load}>Try Again</button>}
-        <button type="button" onClick={close}>Cancel</button>
+    return <Popup title="Publish in the gallery" width={520} height={640} onClosed={onClosed} footer={(close) => <>
+        <button type="button" className="btn btn-quiet" onClick={close}>Cancel</button>
+        {error && <button type="button" className="btn" onClick={load}>Try again</button>}
+        {is_ready && <button type="submit" form="publish_form" className="btn btn-main">Publish</button>}
     </>}>
         {(close) => {
             if (error) return <div className={body} role="alert">{error}</div>;

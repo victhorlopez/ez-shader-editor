@@ -30,10 +30,11 @@ test('every node of the palette is explained', async ({ editor, page }) => {
     expect(problems).toEqual([]);
 });
 
-test('the explanation is in Node Details', async ({ editor, page }) => {
+test('the details of a node say what it is, with its page of the documentation', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     await page.evaluate(() => vik.app.inspector.select(vik.app.graph.findNodesByType('core/Output')[0]));
-    await expect(page.locator('#node_help')).toContainText('metalness');
+    await expect(page.locator('#node_help')).toContainText('The material.');
+    await expect(page.locator('#node_help a')).toHaveAttribute('href', '../docs/nodes/output.html');
 });
 
 test('the nodes can be read', async ({ editor, page }) => {
@@ -260,7 +261,7 @@ test('the input is checked', async ({ editor, page }) => {
 
 test('the tab shows what was done, and undoes it', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await page.getByText('Agent', { exact: true }).click();
+    await page.locator('#rail_Agent').click();
     await expect(page.locator('#Agent')).toContainText('Nothing yet');
     await run(page, 'edit_graph', { changes: STONE });
     await expect(page.locator('#agent_actions')).toContainText('Change the graph: 5 new, 1 changed');
@@ -413,7 +414,7 @@ test('the graph is given as a link and as a file', async ({ editor, page }) => {
 
 test('the graph that an agent replaces can be restored, also in another visit', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    await page.getByText('Agent', { exact: true }).click();
+    await page.locator('#rail_Agent').click();
     await run(page, 'open_graph', { example: 'Checkers' });
     await expect(page.locator('#agent_copies')).toHaveCount(0); // there was nothing in it
     await run(page, 'open_graph', { example: 'empty' });
@@ -424,7 +425,6 @@ test('the graph that an agent replaces can be restored, also in another visit', 
     await expect(page.locator('#agent_copies li').first()).toContainText('6 nodes');
 
     await editor.open('empty_graph.json');
-    await page.getByText('Agent', { exact: true }).click();
     await page.locator('#agent_copies li').first().getByRole('button').click();
     await expect.poll(() => getContent(page)).toBe(before);
     await editor.expectCompiled();
@@ -433,7 +433,7 @@ test('the graph that an agent replaces can be restored, also in another visit', 
 test('the tab says if there is an agent', async ({ editor, page }) => {
     await page.addInitScript(() => Object.defineProperty(document, 'modelContext', { value: { registerTool: async () => {} } }));
     await editor.open('empty_graph.json');
-    await page.getByText('Agent', { exact: true }).click();
+    await page.locator('#rail_Agent').click();
     await expect(page.locator('#agent_state')).toContainText('No agent has used');
     await run(page, 'get_graph');
     await expect(page.locator('#agent_state')).toContainText('is using this editor');
@@ -442,7 +442,8 @@ test('the tab says if there is an agent', async ({ editor, page }) => {
 test('there are steps to connect each agent', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
     const setup = page.locator('#agent_setup');
-    await page.locator('#use_agent').click();
+    await page.locator('#rail_Agent').click();
+    await page.locator('#agent_connect').click();
     await expect(setup).toContainText('http://127.0.0.1');
     await expect(setup).not.toContainText('graph=');
     const link = await setup.getByRole('link', { name: 'Write it in ChatGPT' }).getAttribute('href');
@@ -459,7 +460,6 @@ test('there are steps to connect each agent', async ({ editor, page }) => {
     // it is remembered, and the tab opens the same
     await page.mouse.click(20, 600);
     await expect(setup).toHaveCount(0);
-    await page.getByText('Agent', { exact: true }).click();
     await page.locator('#agent_connect').click();
     await expect(setup.getByRole('button', { name: 'Claude Code', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
@@ -473,7 +473,7 @@ test('the person is told that an agent started', async ({ editor, page }) => {
     await expect(page.locator('#agent_actions')).toBeVisible();
     await expect(notice).toHaveCount(0);
     // only once
-    await page.getByText('Palette', { exact: true }).click();
+    await page.locator('#rail_Palette').click();
     await run(page, 'get_graph');
     await expect(notice).toHaveCount(0);
 });

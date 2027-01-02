@@ -90,14 +90,14 @@ function Layout({ editor, agent }) {
     return <CommandContext value={context}>
         {phone ? <PhoneFrame layout={phone} /> : <DesktopFrame layout={desktop} />}
 
-        <Panel {...layout.panels.preview} className="p-[6px]" onDrop={(event) => { event.preventDefault(); editor.preview.addModelFile(event.dataTransfer.files[0]); }}>
+        <Panel {...layout.panels.preview} className={phone ? '' : 'border-l'} onDrop={(event) => { event.preventDefault(); editor.preview.addModelFile(event.dataTransfer.files[0]); }}>
             <PreviewButtons />
             <Credits />
             <MaterialError />
             <div ref={preview} className="h-full w-full" />
         </Panel>
-        <Panel {...layout.panels.details} className="p-[6px]"><Details /></Panel>
-        <Panel {...layout.panels.center} className="p-[5px]">
+        <Panel {...layout.panels.details} className={phone ? '' : 'border-t border-l'}><Details /></Panel>
+        <Panel {...layout.panels.center}>
             {!phone && <Code hidden={layout.center_tab !== 'Code'} />}
             <div ref={graph} className={`h-full w-full ${layout.center_tab === 'Graph' ? '' : 'hidden'}`} />
             <PixelValue area={graph} />
@@ -106,7 +106,7 @@ function Layout({ editor, agent }) {
             <GraphTools hidden={layout.center_tab !== 'Graph'} is_finding={find.is_open} onFind={find.setOpen} />
             <Notices />
         </Panel>
-        <Panel {...layout.panels.side}>
+        <Panel {...layout.panels.side} className={phone ? '' : 'border-r'}>
             <Palette hidden={layout.side_tab !== 'Palette'} onAdd={layout.onAdd} />
             <Properties hidden={layout.side_tab !== 'Properties'} />
             <Agent agent={agent} hidden={layout.side_tab !== 'Agent'} />

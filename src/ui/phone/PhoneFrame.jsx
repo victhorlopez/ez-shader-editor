@@ -1,3 +1,4 @@
+import { Icon } from '../controls/Icon.jsx';
 import { followMouse, onPress } from '../followMouse.js';
 import { Splitter } from '../layout/Splitter.jsx';
 import { MainMenu } from '../panels/MainMenu.jsx';
@@ -6,17 +7,17 @@ import { useCommands } from '../useCommands.js';
 import { useEditor } from '../useEditor.js';
 
 const tabs = [
-    { id: 'Palette', icon: 'fa-plus', title: 'Add' },
-    { id: 'Details', icon: 'fa-sliders', title: 'Node' },
-    { id: 'Properties', icon: 'fa-globe', title: 'Material' },
-    { id: 'Code', icon: 'fa-code', title: 'Code' },
-    { id: 'Agent', icon: 'fa-magic', title: 'Agent' },
+    { id: 'Palette', icon: 'add', title: 'Add' },
+    { id: 'Details', icon: 'node', title: 'Node' },
+    { id: 'Properties', icon: 'material', title: 'Material' },
+    { id: 'Code', icon: 'code', title: 'Code' },
+    { id: 'Agent', icon: 'agent', title: 'Agent' },
 ];
 
 const toStyle = ({ x, y, width, height }) => ({ left: x, top: y, width, height });
 
 function Button({ icon, title, ...props }) {
-    return <button type="button" className="phone-button" title={title} aria-label={title} {...props}><i className={`fa ${icon}`} /></button>;
+    return <button type="button" className="phone-button" title={title} aria-label={title} {...props}><Icon name={icon} size={20} /></button>;
 }
 
 // What is used all the time. The menu has the rest of the bar of the big screens, so nothing is missing here
@@ -25,8 +26,8 @@ function Bar() {
     return <div id="phone_bar">
         <MainMenu className="phone-button" others={['use_agent', 'publish']} />
         <LiveUpdateOff />
-        <Button id="phone_undo" icon="fa-undo" title="Undo" disabled={undo.is_disabled} onClick={undo.run} />
-        <Button id="phone_redo" icon="fa-repeat" title="Redo" disabled={redo.is_disabled} onClick={redo.run} />
+        <Button id="phone_undo" icon="undo" title="Undo" disabled={undo.is_disabled} onClick={undo.run} />
+        <Button id="phone_redo" icon="redo" title="Redo" disabled={redo.is_disabled} onClick={redo.run} />
         <Button id="phone_export" icon={export_code.icon} title="Export" onClick={export_code.run} />
     </div>;
 }
@@ -43,8 +44,8 @@ function SheetHeader({ layout }) {
     }
 
     return <div id="sheet_header" style={toStyle(areas.header)}>
-        <div className="sheet-title touch-none" {...onPress(start)}>{title}<i className={`fa ${layout.is_tall ? 'fa-compress' : 'fa-expand'}`} /></div>
-        <Button id="sheet_close" icon="fa-times" title="Close" onClick={layout.closeSheet} />
+        <div className="sheet-title touch-none" {...onPress(start)}>{title}<Icon name={layout.is_tall ? 'collapse' : 'expand'} size={13} /></div>
+        <Button id="sheet_close" icon="close" title="Close" onClick={layout.closeSheet} />
     </div>;
 }
 
@@ -59,7 +60,7 @@ export function PhoneFrame({ layout }) {
         {areas.header && <SheetHeader layout={layout} />}
         <div id="phone_tabs" className={areas.is_turned ? 'is-turned' : ''} style={toStyle(areas.tabs)}>
             {tabs.map(({ id, icon, title }) => <button key={id} type="button" id={`tab_${id}`} aria-pressed={id === sheet} onClick={() => layout.toggleSheet(id)}>
-                <i className={`fa ${icon}`} /><span>{names[id] || title}</span>
+                <Icon name={icon} size={19} /><span>{names[id] || title}</span>
             </button>)}
         </div>
     </>;

@@ -81,7 +81,7 @@ export class ThreePreview {
         this.main = this.createMesh(this.geometries.box, this.plain_material, 1);
         this.scene.add(this.main);
 
-        this.grid = new THREE.LineSegments(new THREE.GridHelper(50, 49).geometry, new THREE.LineBasicMaterial({ color: 0xffffff }));
+        this.grid = new THREE.LineSegments(new THREE.GridHelper(50, 49).geometry, new THREE.LineBasicMaterial({ color: 0x5c5f66 }));
         this.grid.renderOrder = 1;
         this.scene.add(this.grid);
 

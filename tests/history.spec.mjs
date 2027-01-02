@@ -180,6 +180,7 @@ test('undo is the one of the field while it is being written', async ({ editor, 
     await openWithColor(editor);
     await editor.select('constants/Color');
     await page.evaluate(() => vik.app.inspector.select(testGraph.findNodesByType('core/Output')[0]));
+    await editor.openCredits();
     const input = editor.property('based_on').locator('input');
     await input.click();
     await page.keyboard.type('hello');

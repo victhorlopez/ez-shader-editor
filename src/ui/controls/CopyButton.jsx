@@ -11,5 +11,5 @@ export function CopyButton({ text, label, children }) {
             window.prompt('Copy this text', text);
         }
     };
-    return <button type="button" aria-label={label} className="shrink-0 cursor-pointer rounded-[3px] px-[8px] py-[3px] text-[11px]" onClick={copy}>{is_copied ? 'Copied' : children}</button>;
+    return <button type="button" aria-label={label} className="btn btn-small shrink-0" onClick={copy}>{is_copied ? 'Copied' : children}</button>;
 }

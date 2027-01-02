@@ -58,12 +58,12 @@
         root.innerHTML = `
             <style>
                 section { position: fixed; z-index: 100000; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); box-sizing: border-box; max-width: 620px; margin: 0 auto; padding: 14px 16px;
-                    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; border: 1px solid #555; border-radius: 6px; background: #2b2b2b; color: #ddd; font: 14px/1.5 Verdana, Arial, sans-serif; box-shadow: 0 4px 20px #0008; }
+                    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; border: 1px solid #33363e; border-radius: 10px; background: #1a1b1f; color: #dfe1e7; font: 14px/1.5 'Geist Variable', system-ui, sans-serif; box-shadow: 0 4px 20px #0008; }
                 p { flex: 1 1 300px; margin: 0; }
-                a { color: #5cb8e6; }
+                a { color: inherit; }
                 div { display: flex; flex: 1 0 200px; gap: 10px; }
-                button { flex: 1; min-height: 40px; padding: 0 16px; border: 0; border-radius: 4px; background: #1b6d94; color: #fff; font: inherit; cursor: pointer; }
-                button:hover { background: #2280ad; }
+                button { flex: 1; min-height: 40px; padding: 0 16px; border: 0; border-radius: 6px; background: #33363e; color: #f5f6f8; font: inherit; cursor: pointer; }
+                button:hover { background: #454954; }
                 :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
             </style>
             <section aria-label="Cookies">

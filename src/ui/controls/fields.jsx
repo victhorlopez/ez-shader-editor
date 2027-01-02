@@ -6,8 +6,8 @@ import { followMouse, followSideways, isTouch, onPress } from '../followMouse.js
 import { hexToHsv, hsvToHex, parseColor } from './color.js';
 import { clamp, getDecimals, getStep, round } from './number.js';
 
-const field = 'text-[10px] rounded-[3px] border-0 bg-button text-field outline-none';
-const text_field = `${field} float-right mt-[4px] p-[3px] hover:bg-title focus:bg-title focus:text-white`;
+const field = 'h-[24px] text-small';
+const text_field = `${field} px-[8px]! py-0!`;
 
 export function TextField({ value, onChange, onFinish }) {
     const input = useRef(null);
@@ -99,30 +99,32 @@ export function SliderField(props) {
         followMouse(move, onFinish);
     }
 
+    const part = `${clamp((value - min) / (max - min), 0, 1) * 100}%`;
     return <>
-        <div ref={slider} className="slider group/slider float-left mt-[4px] -ml-[5px] h-[19px] w-[66%] touch-pan-y cursor-ew-resize overflow-hidden bg-line hover:bg-[#666]" {...onPress(start)}>
-            <div className="h-full bg-[#777] group-hover/slider:bg-[#999]" style={{ width: `${(value - min) / (max - min) * 100}%` }} />
+        <div ref={slider} className="slider relative flex h-[22px] min-w-0 flex-1 touch-pan-y cursor-ew-resize items-center" {...onPress(start)}>
+            <div className="h-[4px] w-full overflow-hidden rounded-full bg-hover"><div className="h-full bg-accent" style={{ width: part }} /></div>
+            <div className="absolute h-[12px] w-[12px] -translate-x-1/2 rounded-full bg-bright shadow-[0_1px_3px_rgba(0,0,0,0.5)]" style={{ left: part }} />
         </div>
-        <NumberField {...props} className="w-[30%]" />
+        <NumberField {...props} className="w-[52px]" />
     </>;
 }
 
-export function CheckField({ value, onChange }) {
-    return <input type="checkbox" className="mt-[9px] cursor-pointer" checked={value === true} onChange={() => onChange(!value)}
+export function CheckField({ id, value, onChange }) {
+    return <input id={id} type="checkbox" className="switch" checked={value === true} onChange={() => onChange(!value)}
         onClick={(event) => event.stopPropagation() /* the row is also a button */} />;
 }
 
 // The choices are texts, or {id, label} if what is seen is not the value
 export function ChoiceField({ id, value, choices, onChange }) {
-    return <select id={id} className={`${field} mt-[5px] w-[99%]`} value={value} onChange={(event) => onChange(event.target.value)}>
+    return <select id={id} className={`${field} w-full py-0! pl-[8px]!`} value={value} onChange={(event) => onChange(event.target.value)}>
         {choices.map((choice) => <option key={choice.id ?? choice} value={choice.id ?? choice}>{choice.label ?? choice}</option>)}
     </select>;
 }
 
 // The name of a graph, to choose another one
 export function GraphField({ value, onClick }) {
-    return <button type="button" className={`${field} mt-[4px] h-[19px] w-[99%] cursor-pointer overflow-hidden px-[4px] text-left text-ellipsis whitespace-nowrap hover:bg-title`}
-        onClick={onClick}>{value || 'Choose a graph...'}</button>;
+    return <button type="button" className="btn btn-small w-full justify-start!"
+        onClick={onClick}><span className="truncate">{value || 'Choose a graph...'}</span></button>;
 }
 
 const FIELD_SIZE = 100;
@@ -181,11 +183,11 @@ export function ColorField({ value, onChange }) {
     const pickSaturation = (event) => pick(event, saturation, (s, v) => ({ s, v }));
 
     return <>
-        <input ref={input} type="text" className="float-right mt-[4px] w-full rounded-[3px] border-0 p-[3px] text-center text-[10px] font-bold outline-none"
+        <input ref={input} type="text" className="h-[24px] w-full py-0! text-center text-small font-medium"
             style={{ backgroundColor: color, color: is_dark ? '#fff' : '#000', textShadow: `0 1px 1px rgba(${is_dark ? '0,0,0' : '255,255,255'},.7)` }}
             onKeyDown={(event) => { if (event.key === 'Enter') read(); }} onBlur={read}
             onPointerDown={({ pointerType }) => { is_touched.current = pointerType !== 'mouse'; }} onMouseDown={open} />
-        <div ref={root} className={`selector touch-none absolute z-10 mt-[20px] -ml-[9px] h-[102px] w-[122px] bg-back p-[3px] shadow-[0px_1px_3px_rgba(0,0,0,0.3)] group-hover:block ${dragging || is_open ? 'block' : 'hidden'}`}>
+        <div ref={root} className={`selector touch-none absolute top-full left-0 z-10 box-content! h-[102px] w-[120px] rounded-control bg-hover p-[5px] leading-none shadow-[0_6px_18px_rgba(0,0,0,0.5)] group-hover:block ${dragging || is_open ? 'block' : 'hidden'}`}>
             <div className="absolute z-1 h-[12px] w-[12px] rounded-[12px] border-2 shadow-[0px_1px_3px_rgba(0,0,0,0.5)]" {...onPress(pickSaturation)}
                 style={{ marginLeft: FIELD_SIZE * shown.s - 7, marginTop: FIELD_SIZE * (1 - shown.v) - 7, backgroundColor: color, borderColor: is_dark ? '#fff' : '#000' }} />
             <div ref={saturation} className="saturation-field mr-px inline-block h-[100px] w-[100px] cursor-pointer border border-line" {...onPress(pickSaturation)}

@@ -3,9 +3,20 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { config_file, writeTheme } from './theme.mjs';
+
+// Before each build, also the ones of npm run watch
+const theme = {
+    name: 'theme',
+    enforce: 'pre',
+    async buildStart() {
+        this.addWatchFile(config_file);
+        await writeTheme();
+    },
+};
 
 export default defineConfig({
-    plugins: [react(), tailwindcss()],
+    plugins: [theme, react(), tailwindcss()],
     define: { 'process.env.NODE_ENV': '"production"' },
     publicDir: false,
     build: {

@@ -1,4 +1,4 @@
-// Copies the libraries of libs/ and three.js, that comes from npm, to js/external/ and css/external/.
+// Copies the libraries of libs/, and three.js and the fonts, that come from npm, to js/external/ and css/external/.
 // The ones that are ours are built first, each one with its own build.mjs.
 // Then builds the editor, from src/ to js/editor.bundle.js and css/editor.css, with the options of vite.config.mjs.
 //
@@ -68,6 +68,9 @@ const threeFiles = {
     'examples/jsm/utils/SkeletonUtils.js': 'js/external/three/utils/SkeletonUtils.js',
 };
 
+// Each one has a css with its files, by alphabet: the browser only downloads the ones that the page needs
+const fonts = ['geist', 'geist-mono'];
+
 function fail(message) {
     console.error(`build: ${message}`);
     process.exit(1);
@@ -94,6 +97,12 @@ for (const { repo, files } of libraries) {
     for (const [file, target] of Object.entries(files)) copy(path.join(libsDir, repo, file), target);
 }
 for (const [file, target] of Object.entries(threeFiles)) copy(path.join(threeDir, file), target);
+for (const font of fonts) {
+    const fontDir = path.join(editorDir, 'node_modules', '@fontsource-variable', font);
+    if (!fs.existsSync(fontDir)) fail(`the font ${font} is missing. Run: npm install`);
+    const files = fs.readdirSync(path.join(fontDir, 'files')).filter((file) => file.endsWith('-wght-normal.woff2'));
+    for (const file of ['index.css', 'LICENSE', ...files.map((file) => `files/${file}`)]) copy(path.join(fontDir, file), `css/external/fonts/${font}/${file}`);
+}
 
 try {
     const catalog = readCatalog();
