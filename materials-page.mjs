@@ -30,7 +30,7 @@ const escape = (text) => text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<':
 const getTitle = ({ name }) => name.replaceAll('_', ' ');
 const getId = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const getGraph = ({ name }) => `?graph=${name.toLowerCase()}.json`;
-const getImage = ({ name }) => `graphs/thumbs/${name.toLowerCase()}.jpg`;
+const getImage = ({ name }) => `graphs/thumbs/${name.toLowerCase()}.webp`;
 const getAlt = (example) => `${getTitle(example)} ${example.kind === 'postprocess' ? 'post-process' : 'material'}`;
 
 const getGroups = (catalog) => CATEGORIES

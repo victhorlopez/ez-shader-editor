@@ -17,7 +17,7 @@ const upgrades = {
 };
 
 const fields = ['last_node_id', 'last_link_id', 'nodes', 'links', 'groups', 'config', 'extra', 'version', 'material', 'materials',
-    'mesh', 'camera', 'kind', 'post_process', 'postprocess', 'subject', 'show_grid', 'show_skybox', 'node_flags', 'scene_properties'];
+    'mesh', 'camera', 'kind', 'post_process', 'postprocess', 'subject', 'show_grid', 'show_skybox', 'node_flags', 'scene_properties', 'creation'];
 
 function isObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);

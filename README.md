@@ -36,12 +36,12 @@ Each example opens in the editor, to see how it is made and change it.
 
 Metals reflect the environment, tinted with their color. What changes from one to another is mostly the color, the roughness and the wear.
 
-<a href="https://victhorlopez.github.io/editor/?graph=gold.json"><img src="graphs/thumbs/gold.jpg" width="96" height="96" alt="Gold material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=copper.json"><img src="graphs/thumbs/copper.jpg" width="96" height="96" alt="Copper material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=chrome.json"><img src="graphs/thumbs/chrome.jpg" width="96" height="96" alt="Chrome material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=brushed_metal.json"><img src="graphs/thumbs/brushed_metal.jpg" width="96" height="96" alt="Brushed metal material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=liquid_oil.json"><img src="graphs/thumbs/liquid_oil.jpg" width="96" height="96" alt="Liquid oil material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=armor_panels.json"><img src="graphs/thumbs/armor_panels.jpg" width="96" height="96" alt="Armor panels material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=gold.json"><img src="graphs/thumbs/gold.webp" width="96" height="96" alt="Gold material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=copper.json"><img src="graphs/thumbs/copper.webp" width="96" height="96" alt="Copper material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=chrome.json"><img src="graphs/thumbs/chrome.webp" width="96" height="96" alt="Chrome material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=brushed_metal.json"><img src="graphs/thumbs/brushed_metal.webp" width="96" height="96" alt="Brushed metal material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=liquid_oil.json"><img src="graphs/thumbs/liquid_oil.webp" width="96" height="96" alt="Liquid oil material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=armor_panels.json"><img src="graphs/thumbs/armor_panels.webp" width="96" height="96" alt="Armor panels material"></a>
 
 - [Gold](https://victhorlopez.github.io/editor/?graph=gold.json): Polished gold with small changes in its color and roughness.
 - [Copper](https://victhorlopez.github.io/editor/?graph=copper.json): Worn copper with green patina, which is rougher and not metallic.
@@ -54,14 +54,14 @@ Metals reflect the environment, tinted with their color. What changes from one t
 
 Glass, water and seas, with refraction, foam and waves.
 
-<a href="https://victhorlopez.github.io/editor/?graph=stylized_water.json"><img src="graphs/thumbs/stylized_water.jpg" width="96" height="96" alt="Stylized water material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=glass.json"><img src="graphs/thumbs/glass.jpg" width="96" height="96" alt="Glass material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=cartoon_water.json"><img src="graphs/thumbs/cartoon_water.jpg" width="96" height="96" alt="Cartoon water material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=ocean.json"><img src="graphs/thumbs/ocean.jpg" width="96" height="96" alt="Ocean material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=galaxy_marble.json"><img src="graphs/thumbs/galaxy_marble.jpg" width="96" height="96" alt="Galaxy marble material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=deep_ice.json"><img src="graphs/thumbs/deep_ice.jpg" width="96" height="96" alt="Deep ice material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=diamond.json"><img src="graphs/thumbs/diamond.jpg" width="96" height="96" alt="Diamond material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=rainy_window.json"><img src="graphs/thumbs/rainy_window.jpg" width="96" height="96" alt="Rainy window material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=stylized_water.json"><img src="graphs/thumbs/stylized_water.webp" width="96" height="96" alt="Stylized water material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=glass.json"><img src="graphs/thumbs/glass.webp" width="96" height="96" alt="Glass material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=cartoon_water.json"><img src="graphs/thumbs/cartoon_water.webp" width="96" height="96" alt="Cartoon water material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=ocean.json"><img src="graphs/thumbs/ocean.webp" width="96" height="96" alt="Ocean material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=galaxy_marble.json"><img src="graphs/thumbs/galaxy_marble.webp" width="96" height="96" alt="Galaxy marble material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=deep_ice.json"><img src="graphs/thumbs/deep_ice.webp" width="96" height="96" alt="Deep ice material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=diamond.json"><img src="graphs/thumbs/diamond.webp" width="96" height="96" alt="Diamond material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=rainy_window.json"><img src="graphs/thumbs/rainy_window.webp" width="96" height="96" alt="Rainy window material"></a>
 
 - [Stylized water](https://victhorlopez.github.io/editor/?graph=stylized_water.json): Clear water with foam at the shore, caustics and refraction, that gets darker where it is deep. It uses no images.
 - [Glass](https://victhorlopez.github.io/editor/?graph=glass.json): Transparent glass that bends what is behind it and reflects more at its edges.
@@ -76,12 +76,12 @@ Glass, water and seas, with refraction, foam and waves.
 
 Bricks, marble, lava and gems.
 
-<a href="https://victhorlopez.github.io/editor/?graph=material_physical.json"><img src="graphs/thumbs/material_physical.jpg" width="96" height="96" alt="Material physical material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=lava.json"><img src="graphs/thumbs/lava.jpg" width="96" height="96" alt="Lava material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=lava_rock.json"><img src="graphs/thumbs/lava_rock.jpg" width="96" height="96" alt="Lava rock material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=marble.json"><img src="graphs/thumbs/marble.jpg" width="96" height="96" alt="Marble material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=brick_wall.json"><img src="graphs/thumbs/brick_wall.jpg" width="96" height="96" alt="Brick wall material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=black_opal.json"><img src="graphs/thumbs/black_opal.jpg" width="96" height="96" alt="Black opal material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=material_physical.json"><img src="graphs/thumbs/material_physical.webp" width="96" height="96" alt="Material physical material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=lava.json"><img src="graphs/thumbs/lava.webp" width="96" height="96" alt="Lava material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=lava_rock.json"><img src="graphs/thumbs/lava_rock.webp" width="96" height="96" alt="Lava rock material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=marble.json"><img src="graphs/thumbs/marble.webp" width="96" height="96" alt="Marble material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=brick_wall.json"><img src="graphs/thumbs/brick_wall.webp" width="96" height="96" alt="Brick wall material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=black_opal.json"><img src="graphs/thumbs/black_opal.webp" width="96" height="96" alt="Black opal material"></a>
 
 - [Material physical](https://victhorlopez.github.io/editor/?graph=material_physical.json): Old stone bricks partly covered with gold, with a clear coat on top and real relief.
 - [Lava](https://victhorlopez.github.io/editor/?graph=lava.json): Flowing lava, where the hottest parts become white.
@@ -94,8 +94,8 @@ Bricks, marble, lava and gems.
 
 Cloth with soft edges, made with the sheen of the Physical material or of Subsurface.
 
-<a href="https://victhorlopez.github.io/editor/?graph=velvet.json"><img src="graphs/thumbs/velvet.jpg" width="96" height="96" alt="Velvet material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=cloth.json"><img src="graphs/thumbs/cloth.jpg" width="96" height="96" alt="Cloth material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=velvet.json"><img src="graphs/thumbs/velvet.webp" width="96" height="96" alt="Velvet material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=cloth.json"><img src="graphs/thumbs/cloth.webp" width="96" height="96" alt="Cloth material"></a>
 
 - [Velvet](https://victhorlopez.github.io/editor/?graph=velvet.json): Soft red velvet, with the light edges that fabric has, made with sheen.
 - [Cloth](https://victhorlopez.github.io/editor/?graph=cloth.json): A red curtain with folds that move in the wind, a fine weave and light that passes through.
@@ -104,10 +104,10 @@ Cloth with soft edges, made with the sheen of the Physical material or of Subsur
 
 Smooth surfaces, many of them with a clear coat.
 
-<a href="https://victhorlopez.github.io/editor/?graph=reflection.json"><img src="graphs/thumbs/reflection.jpg" width="96" height="96" alt="Reflection material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=car_paint.json"><img src="graphs/thumbs/car_paint.jpg" width="96" height="96" alt="Car paint material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=carbon_fiber.json"><img src="graphs/thumbs/carbon_fiber.jpg" width="96" height="96" alt="Carbon fiber material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=plastic.json"><img src="graphs/thumbs/plastic.jpg" width="96" height="96" alt="Plastic material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=reflection.json"><img src="graphs/thumbs/reflection.webp" width="96" height="96" alt="Reflection material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=car_paint.json"><img src="graphs/thumbs/car_paint.webp" width="96" height="96" alt="Car paint material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=carbon_fiber.json"><img src="graphs/thumbs/carbon_fiber.webp" width="96" height="96" alt="Carbon fiber material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=plastic.json"><img src="graphs/thumbs/plastic.webp" width="96" height="96" alt="Plastic material"></a>
 
 - [Reflection](https://victhorlopez.github.io/editor/?graph=reflection.json): A shiny blue surface that reflects the sky of a cubemap.
 - [Car paint](https://victhorlopez.github.io/editor/?graph=car_paint.json): Metallic blue car paint with flakes under a clear coat.
@@ -118,11 +118,11 @@ Smooth surfaces, many of them with a clear coat.
 
 Skin, hair, wood and plants.
 
-<a href="https://victhorlopez.github.io/editor/?graph=lee.json"><img src="graphs/thumbs/lee.jpg" width="96" height="96" alt="Lee material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=leaf.json"><img src="graphs/thumbs/leaf.jpg" width="96" height="96" alt="Leaf material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=grass.json"><img src="graphs/thumbs/grass.jpg" width="96" height="96" alt="Grass material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=hair.json"><img src="graphs/thumbs/hair.jpg" width="96" height="96" alt="Hair material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=wood.json"><img src="graphs/thumbs/wood.jpg" width="96" height="96" alt="Wood material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=lee.json"><img src="graphs/thumbs/lee.webp" width="96" height="96" alt="Lee material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=leaf.json"><img src="graphs/thumbs/leaf.webp" width="96" height="96" alt="Leaf material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=grass.json"><img src="graphs/thumbs/grass.webp" width="96" height="96" alt="Grass material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=hair.json"><img src="graphs/thumbs/hair.webp" width="96" height="96" alt="Hair material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=wood.json"><img src="graphs/thumbs/wood.webp" width="96" height="96" alt="Wood material"></a>
 
 - [Lee](https://victhorlopez.github.io/editor/?graph=lee.json): Human skin with light that passes through it, from photos of the color, the normals and the shine.
 - [Leaf](https://victhorlopez.github.io/editor/?graph=leaf.json): A leaf cut out of a flat plane with the transparency of its image.
@@ -134,15 +134,15 @@ Skin, hair, wood and plants.
 
 Materials that do not try to look real: patterns, outlines of light and science fiction.
 
-<a href="https://victhorlopez.github.io/editor/?graph=rim_lighting.json"><img src="graphs/thumbs/rim_lighting.jpg" width="96" height="96" alt="Rim lighting material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=checkers.json"><img src="graphs/thumbs/checkers.jpg" width="96" height="96" alt="Checkers material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=wireframe.json"><img src="graphs/thumbs/wireframe.jpg" width="96" height="96" alt="Wireframe material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=hex_panels.json"><img src="graphs/thumbs/hex_panels.jpg" width="96" height="96" alt="Hex panels material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=reactor_core.json"><img src="graphs/thumbs/reactor_core.jpg" width="96" height="96" alt="Reactor core material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=solar_core.json"><img src="graphs/thumbs/solar_core.jpg" width="96" height="96" alt="Solar core material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=toxic_core.json"><img src="graphs/thumbs/toxic_core.jpg" width="96" height="96" alt="Toxic core material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=warp_core.json"><img src="graphs/thumbs/warp_core.jpg" width="96" height="96" alt="Warp core material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=water_core.json"><img src="graphs/thumbs/water_core.jpg" width="96" height="96" alt="Water core material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=rim_lighting.json"><img src="graphs/thumbs/rim_lighting.webp" width="96" height="96" alt="Rim lighting material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=checkers.json"><img src="graphs/thumbs/checkers.webp" width="96" height="96" alt="Checkers material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=wireframe.json"><img src="graphs/thumbs/wireframe.webp" width="96" height="96" alt="Wireframe material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=hex_panels.json"><img src="graphs/thumbs/hex_panels.webp" width="96" height="96" alt="Hex panels material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=reactor_core.json"><img src="graphs/thumbs/reactor_core.webp" width="96" height="96" alt="Reactor core material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=solar_core.json"><img src="graphs/thumbs/solar_core.webp" width="96" height="96" alt="Solar core material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=toxic_core.json"><img src="graphs/thumbs/toxic_core.webp" width="96" height="96" alt="Toxic core material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=warp_core.json"><img src="graphs/thumbs/warp_core.webp" width="96" height="96" alt="Warp core material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=water_core.json"><img src="graphs/thumbs/water_core.webp" width="96" height="96" alt="Water core material"></a>
 
 - [Rim lighting](https://victhorlopez.github.io/editor/?graph=rim_lighting.json): Skin with a bright blue outline of light, made with a Fresnel effect.
 - [Checkers](https://victhorlopez.github.io/editor/?graph=checkers.json): A yellow and black checkerboard, calculated from the texture coordinates.
@@ -158,19 +158,19 @@ Materials that do not try to look real: patterns, outlines of light and science 
 
 Animated effects for games and scenes, like fire, holograms and energy.
 
-<a href="https://victhorlopez.github.io/editor/?graph=animated_material.json"><img src="graphs/thumbs/animated_material.jpg" width="96" height="96" alt="Animated Material material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=wobbly_ball.json"><img src="graphs/thumbs/wobbly_ball.jpg" width="96" height="96" alt="Wobbly ball material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=dissolve.json"><img src="graphs/thumbs/dissolve.jpg" width="96" height="96" alt="Dissolve material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=explosion.json"><img src="graphs/thumbs/explosion.jpg" width="96" height="96" alt="Explosion material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=fake_volume.json"><img src="graphs/thumbs/fake_volume.jpg" width="96" height="96" alt="Fake volume material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=hologram.json"><img src="graphs/thumbs/hologram.jpg" width="96" height="96" alt="Hologram material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=instancing_grid.json"><img src="graphs/thumbs/instancing_grid.jpg" width="96" height="96" alt="Instancing grid material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=ripple.json"><img src="graphs/thumbs/ripple.jpg" width="96" height="96" alt="Ripple material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=wire_ripple.json"><img src="graphs/thumbs/wire_ripple.jpg" width="96" height="96" alt="Wire ripple material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=plasma.json"><img src="graphs/thumbs/plasma.jpg" width="96" height="96" alt="Plasma material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=burning_ember.json"><img src="graphs/thumbs/burning_ember.jpg" width="96" height="96" alt="Burning ember material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=nebula.json"><img src="graphs/thumbs/nebula.jpg" width="96" height="96" alt="Nebula material"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=black_hole.json"><img src="graphs/thumbs/black_hole.jpg" width="96" height="96" alt="Black hole material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=animated_material.json"><img src="graphs/thumbs/animated_material.webp" width="96" height="96" alt="Animated Material material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=wobbly_ball.json"><img src="graphs/thumbs/wobbly_ball.webp" width="96" height="96" alt="Wobbly ball material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=dissolve.json"><img src="graphs/thumbs/dissolve.webp" width="96" height="96" alt="Dissolve material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=explosion.json"><img src="graphs/thumbs/explosion.webp" width="96" height="96" alt="Explosion material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=fake_volume.json"><img src="graphs/thumbs/fake_volume.webp" width="96" height="96" alt="Fake volume material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=hologram.json"><img src="graphs/thumbs/hologram.webp" width="96" height="96" alt="Hologram material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=instancing_grid.json"><img src="graphs/thumbs/instancing_grid.webp" width="96" height="96" alt="Instancing grid material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=ripple.json"><img src="graphs/thumbs/ripple.webp" width="96" height="96" alt="Ripple material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=wire_ripple.json"><img src="graphs/thumbs/wire_ripple.webp" width="96" height="96" alt="Wire ripple material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=plasma.json"><img src="graphs/thumbs/plasma.webp" width="96" height="96" alt="Plasma material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=burning_ember.json"><img src="graphs/thumbs/burning_ember.webp" width="96" height="96" alt="Burning ember material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=nebula.json"><img src="graphs/thumbs/nebula.webp" width="96" height="96" alt="Nebula material"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=black_hole.json"><img src="graphs/thumbs/black_hole.webp" width="96" height="96" alt="Black hole material"></a>
 
 - [Animated Material](https://victhorlopez.github.io/editor/?graph=animated_material.json): Dark bricks that move in and out, with a blue glow that pulses at their edges.
 - [Wobbly ball](https://victhorlopez.github.io/editor/?graph=wobbly_ball.json): A soft ball that wobbles like jelly, by moving its vertices with a sine wave.
@@ -190,13 +190,13 @@ Animated effects for games and scenes, like fire, holograms and energy.
 
 Effects for the image of the whole scene. Each one can be used alone or together with a material.
 
-<a href="https://victhorlopez.github.io/editor/?graph=vignette.json"><img src="graphs/thumbs/vignette.jpg" width="96" height="96" alt="Vignette post-process"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=pixelate.json"><img src="graphs/thumbs/pixelate.jpg" width="96" height="96" alt="Pixelate post-process"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=chromatic_aberration.json"><img src="graphs/thumbs/chromatic_aberration.jpg" width="96" height="96" alt="Chromatic aberration post-process"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=outline.json"><img src="graphs/thumbs/outline.jpg" width="96" height="96" alt="Outline post-process"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=glow.json"><img src="graphs/thumbs/glow.jpg" width="96" height="96" alt="Glow post-process"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=tilt_shift.json"><img src="graphs/thumbs/tilt_shift.jpg" width="96" height="96" alt="Tilt shift post-process"></a>
-<a href="https://victhorlopez.github.io/editor/?graph=cinematic.json"><img src="graphs/thumbs/cinematic.jpg" width="96" height="96" alt="Cinematic post-process"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=vignette.json"><img src="graphs/thumbs/vignette.webp" width="96" height="96" alt="Vignette post-process"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=pixelate.json"><img src="graphs/thumbs/pixelate.webp" width="96" height="96" alt="Pixelate post-process"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=chromatic_aberration.json"><img src="graphs/thumbs/chromatic_aberration.webp" width="96" height="96" alt="Chromatic aberration post-process"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=outline.json"><img src="graphs/thumbs/outline.webp" width="96" height="96" alt="Outline post-process"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=glow.json"><img src="graphs/thumbs/glow.webp" width="96" height="96" alt="Glow post-process"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=tilt_shift.json"><img src="graphs/thumbs/tilt_shift.webp" width="96" height="96" alt="Tilt shift post-process"></a>
+<a href="https://victhorlopez.github.io/editor/?graph=cinematic.json"><img src="graphs/thumbs/cinematic.webp" width="96" height="96" alt="Cinematic post-process"></a>
 
 - [Vignette](https://victhorlopez.github.io/editor/?graph=vignette.json): An old film look, with dark borders, less color and moving grain.
 - [Pixelate](https://victhorlopez.github.io/editor/?graph=pixelate.json): Turns the image into large pixels, like a retro game.

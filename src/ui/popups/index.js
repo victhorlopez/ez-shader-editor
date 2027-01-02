@@ -6,6 +6,7 @@ import { Alert, New } from './dialogs.jsx';
 import { Download } from './Download.jsx';
 import { Export } from './Export.jsx';
 import { ImagePicker } from './pickers.jsx';
+import { Publish, SignIn } from './Publish.jsx';
 import { Save } from './Save.jsx';
 import { Share } from './Share.jsx';
 
@@ -19,6 +20,8 @@ export const popups = {
     image: ImagePicker,
     material: MaterialChooser,
     new: New,
+    publish: Publish,
     save: Save,
     share: Share,
+    sign_in: SignIn,
 };

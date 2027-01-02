@@ -36,6 +36,10 @@ const libraries = [
             'dist/ez-node-shaderlib.litegraph.js': 'js/external/ez-node-shaderlib.litegraph.js',
         },
     },
+    { // the editor uses its src/, for the materials that people share
+        repo: 'ez-gallery',
+        files: {},
+    },
     {
         repo: 'ez-render',
         build: true,
@@ -113,4 +117,4 @@ console.log('built   graphs/catalog/catalog.json, materials.html, README.md');
 
 const { build } = await import('vite').catch(() => fail('vite is missing. Run: npm install'));
 await build({ root: editorDir, configFile: path.join(editorDir, 'vite.config.mjs'), logLevel: 'warn' });
-console.log('built   js/editor.bundle.js, css/editor.css');
+console.log('built   js/editor.bundle.js, js/gallery.*.bundle.js, css/editor.css');

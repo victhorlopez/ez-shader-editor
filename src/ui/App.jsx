@@ -77,6 +77,8 @@ function Layout({ editor, agent }) {
         editor.on('error', (message) => popups.open('alert', { message }));
         editor.on('pick', (request) => popups.open('image', { kind: request.kind, onPick: (file) => editor.setTexture(request, file) }));
         editor.on('graph', ({ node }) => popups.open('material', { node }));
+        editor.on('sign_in', () => popups.open('sign_in'));
+        editor.on('publish', () => popups.open('publish'));
         editor.on('file', ({ node }) => popups.pickFile((file) => editor.materials.updateFromFile(node, file)));
         editor.start(graph.current, preview.current);
     }, []);

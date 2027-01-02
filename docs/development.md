@@ -21,7 +21,7 @@ three.js is in `js/external/three`, without changes. It comes from npm, and its 
  * `src/ui`: the UI, made with React and Tailwind. It uses the parts of the editor and draws its state again when notified. Every button and shortcut is in `commands.js`, and every window in `popups/index.js`. The colors and fonts are in `theme.css`, and the generic controls in `controls`.
  * `js/renderers`: the engines of the preview, loaded only when they are used.
 
-`npm run build` makes `js/editor.bundle.js` and `css/editor.css` from `src`, so don't edit those two. They are not in git.
+`npm run build` makes `js/editor.bundle.js`, `js/gallery.*.bundle.js` and `css/editor.css` from `src`, so don't edit them. They are not in git.
 `npm run watch` builds them again with each change.
 
 ## Building
@@ -30,6 +30,7 @@ three.js is in `js/external/three`, without changes. It comes from npm, and its 
 three.js comes from npm, `gl-matrix.js` from ez-render, and the other sources are git submodules in `libs`:
 
  * [ez-node-shaderlib](https://github.com/victhorlopez/ez-node-shaderlib): writes the code of the shaders, and has the nodes.
+ * [ez-gallery](https://github.com/victhorlopez/ez-gallery): the gallery. The editor uses the files of its `src` that talk to the backend, it does not build it.
  * [ez-render](https://github.com/victhorlopez/ez-render)
  * [litegraph.js](https://github.com/jagenjo/litegraph.js): the original library, without changes.
 
