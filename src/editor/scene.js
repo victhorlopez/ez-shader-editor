@@ -51,7 +51,6 @@ export const meshes = [
     { id: 'floor', label: 'Floor', is_flat: true },
     { id: 'pool', label: 'Pool, to see through water', is_flat: true, is_hidden: true },
     { id: 'torus', label: 'Torus' },
-    { id: 'suzanne', label: 'Suzanne', is_hidden: true },
     { id: 'grass', label: 'Blade of grass', is_hidden: true },
     { id: 'gem', label: 'Cut stone', is_hidden: true },
 ];

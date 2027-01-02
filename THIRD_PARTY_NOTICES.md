@@ -8,11 +8,10 @@ Some example graphs are based on the work of others. Their address is in `based_
 
 They are not covered by the MIT License of this project, and keep the terms of their authors.
 
-- **All the skies, `snow*.jpg` and `cobbles*.jpg`:** from [Poly Haven](https://polyhaven.com), with the license CC0. See `docs/credits.md`.
-- **`lava.jpg`, `carbon.png` and `carbon_normal.png`:** from the examples of three.js, with its license, below. `flakes_normal.png` was made with its algorithm.
+- **All the skies, `snow*.jpg`, `cobbles*.jpg`, `ancientbrick_*.jpg` and `grass.jpg`:** from [Poly Haven](https://polyhaven.com), with the license CC0. See `docs/credits.md`.
+- **`lava.jpg`, `cloud.png`, `carbon.png` and `carbon_normal.png`:** from the examples of three.js, with its license, below. `flakes_normal.png` was made with its algorithm.
 - **Shader ball:** it has its own section, below.
-
-The license of these ones has not been found yet. Do not use them out of this project: `ancientbrick_albedo.jpg`, `ancientbrick_height.jpg`, `ancientbrick_normal.jpg`, `cloud.png`, `grass.jpg`, `leaf.png`, `noise.png`, `ocean_waves_normal1.jpg`, `ocean_waves_normal2.jpg`, `perlin_noise.jpg`, `perlin_noise.png`, `suzanne_high.obj`, `suzanne_low.obj` and `torus.obj`. The Assets section of the readme has the pages where they were found.
+- **`leaf.png`, `perlin_noise.png`, `ocean_waves_normal1.jpg`, `ocean_waves_normal2.jpg` and `torus.obj`:** made by `made-assets.mjs`, and `cloth.obj` by `cloth.mjs`. They are of this project, with its license.
 
 ## three-shadenodeloader
 

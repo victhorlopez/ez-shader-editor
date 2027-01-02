@@ -137,13 +137,8 @@ function writePage({ page, title, description, content, menu }) {
     <link rel="stylesheet" href="/docs/docs.css"/>
     <script type="module" src="/docs/docs.js"></script>
 
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-TDDP7WC326"></script>
-    <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-TDDP7WC326');
-    </script>
+    <!-- it asks before it loads Google Analytics -->
+    <script defer src="/editor/js/consent.js"></script>
 </head>
 <body>
 <header>
@@ -163,6 +158,7 @@ ${menu(page)}
 </nav>
 <main>
 ${content}
+<p><button type="button" data-cookies>Cookies</button></p>
 </main>
 </div>
 </body>

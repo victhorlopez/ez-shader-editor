@@ -333,7 +333,7 @@ test('New can be refused', async ({ editor, page }) => {
 
 test('a mesh dropped on the preview is shown', async ({ editor, page }) => {
     await editor.open('empty_graph.json');
-    const mesh = fs.readFileSync(new URL('../assets/meshes/suzanne_low.obj', import.meta.url)).toString('base64');
+    const mesh = fs.readFileSync(new URL('../assets/meshes/torus.obj', import.meta.url)).toString('base64');
     await page.evaluate((base64) => {
         const data = new DataTransfer();
         data.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'mine.obj'));
@@ -445,7 +445,7 @@ test('the skybox is hidden until it is asked for, and a graph can choose it and 
     const shown = () => page.evaluate(() => [vik.app.preview.view.show_grid, vik.app.preview.view.show_skybox]);
     const open = async (name) => {
         await page.evaluate((name) => vik.app.files.openGraph(name), name);
-        await expect.poll(() => page.evaluate(() => vik.app.preview.view.mesh)).toBe(name === 'hologram.json' ? 'suzanne' : 'box');
+        await expect.poll(() => page.evaluate(() => vik.app.preview.view.mesh)).toBe(name === 'hologram.json' ? 'shaderball' : 'box');
     };
     await editor.open('hologram.json');
     expect(await shown()).toEqual([false, false]);

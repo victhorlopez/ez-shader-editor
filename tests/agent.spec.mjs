@@ -145,7 +145,7 @@ test('the scene is changed', async ({ editor, page, renderer }) => {
     const { scene } = await run(page, 'set_scene', { mesh: 'box', light_color: '#ff0000', light_direction: [0, 1, 0], environment: 'overcast', show_grid: false, blending: true });
     expect(scene).toMatchObject({ mesh: 'box', light_color: '#ff0000', light_direction: [0, 1, 0], environment: 'overcast', show_grid: false, blending: true });
     expect((await run(page, 'set_scene', { light_direction: [0, 0, 0] })).error).toContain('light_direction');
-    expect((await run(page, 'set_scene', { mesh: 'house' })).error).toContain('suzanne');
+    expect((await run(page, 'set_scene', { mesh: 'house' })).error).toContain('shaderball');
     const { error, scene: { material } = {} } = await run(page, 'set_scene', { material: 'toon' });
     if (renderer === 'three-nodes') expect(material).toBe('toon');
     else expect(error).toContain('raw shader');

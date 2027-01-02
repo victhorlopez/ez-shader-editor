@@ -91,13 +91,8 @@ ${examples.map((example) => `    <li id="${getId(example.name)}">
         .materials p { margin: 0; font-size: 14px; }
     </style>
 
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-TDDP7WC326"></script>
-    <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-TDDP7WC326');
-    </script>
+    <!-- it asks before it loads Google Analytics -->
+    <script defer src="js/consent.js"></script>
 </head>
 <body>
 <p><a class="open" href="./">Open the editor</a></p>
@@ -117,6 +112,7 @@ ${sections}
 ${Object.entries(TYPES).map(([name, text]) => `    <li><b>${name}</b>: ${text}.</li>`).join('\n')}
 </ul>
 </section>
+<p><button type="button" data-cookies>Cookies</button></p>
 </main>
 </body>
 </html>
